@@ -7,6 +7,63 @@
 # etant etabli a partir de la reserve utile) : a confirmer avec Pascal.
 .REPERES_R2 <- c(trophic = 0.36, bioclim = 0.52, hydric = 0.43)
 
+#' IC d'un R² par bootstrap de blocs
+#'
+#' Intervalle de confiance du R² de validation croisée spatiale : les **blocs** carrés de la
+#' validation (même côté que [spatial_cv()], mêmes indices `floor(x / côté)`, `floor(y / côté)`)
+#' sont rééchantillonnés avec remise, et le R² (1 - SCR / SCT, sur les prédictions hors pli
+#' figées) est recalculé à chaque tirage. L'IC est **conditionnel aux prédictions hors pli** :
+#' il rend compte du choix des blocs, pas de la variabilité de l'ajustement ni de la
+#' répartition en plis. Avec peu de blocs (moins de 20), il est peu fiable.
+#'
+#' @param obs,pred Valeurs observées et prédites hors pli (mêmes longueurs ; les paires non
+#'   finies sont écartées).
+#' @param xy Matrice ou `data.frame` à deux colonnes : x (est) puis y (nord), **Lambert-93
+#'   (EPSG:2154), en mètres**, une ligne par valeur.
+#' @param block_m Côté des blocs (m).
+#' @param level Niveau de l'IC bilatéral (0,95).
+#' @param n_boot Nombre de tirages (1 000).
+#' @param seed Graine (l'état du générateur de l'appelant est restitué).
+#' @return Un vecteur nommé `c(bas, haut)`, ou `c(NA, NA)` si moins de deux blocs.
+#' @examples
+#' set.seed(1)
+#' xy <- cbind(runif(200, 1007000, 1030000), runif(200, 6790000, 6810000))
+#' o <- rnorm(200)
+#' r2_block_ci(o, o + rnorm(200, sd = 0.7), xy, block_m = 4000, n_boot = 200)
+#' @export
+r2_block_ci <- function(obs, pred, xy, block_m, level = 0.95, n_boot = 1000L, seed = 1L) {
+  xy <- as.matrix(xy)
+  n <- length(obs)
+  if (length(pred) != n || NROW(xy) != n || NCOL(xy) != 2L) {
+    stop("`obs`, `pred` et `xy` (x = est, y = nord) doivent avoir la même longueur.",
+         call. = FALSE)
+  }
+  if (!is.numeric(block_m) || length(block_m) != 1L || !is.finite(block_m) || block_m <= 0) {
+    stop("`block_m` doit être un nombre positif (mètres).", call. = FALSE)
+  }
+  if (!is.numeric(level) || length(level) != 1L || level <= 0 || level >= 1) {
+    stop("`level` doit être dans ]0, 1[.", call. = FALSE)
+  }
+  ok <- is.finite(obs) & is.finite(pred) & is.finite(xy[, 1]) & is.finite(xy[, 2])
+  obs <- obs[ok]; pred <- pred[ok]; xy <- xy[ok, , drop = FALSE]
+  f <- factor(paste(floor(xy[, 1] / block_m), floor(xy[, 2] / block_m)))
+  nb <- nlevels(f)
+  if (nb < 2L) return(c(bas = NA_real_, haut = NA_real_))
+  # sommes par bloc : le R2 d'un tirage ne depend que des sommes ponderees par les repetitions
+  n_b <- as.numeric(tabulate(f, nb))
+  so <- as.numeric(rowsum(obs, f)); so2 <- as.numeric(rowsum(obs^2, f))
+  sse <- as.numeric(rowsum((obs - pred)^2, f))
+  withr::local_seed(seed)
+  r2 <- vapply(seq_len(n_boot), function(b) {
+    w <- tabulate(sample.int(nb, nb, replace = TRUE), nb)
+    nn <- sum(w * n_b)
+    sct <- sum(w * so2) - sum(w * so)^2 / nn
+    if (!is.finite(sct) || sct <= 0) NA_real_ else 1 - sum(w * sse) / sct
+  }, numeric(1))
+  q <- stats::quantile(r2, c((1 - level) / 2, 1 - (1 - level) / 2), na.rm = TRUE, names = FALSE)
+  c(bas = q[1], haut = q[2])
+}
+
 #' R² et RMSE par gradient, comparés aux repères publiés
 #'
 #' Réunit les résultats de [spatial_cv()] de chaque gradient. Les repères sont ceux du
@@ -22,11 +79,18 @@
 #' @param reperes Vecteur nommé des repères de R² (défaut : ceux du brief).
 #' @param synthetic `TRUE` si les données sont synthétiques (balise reprise en attribut
 #'   et en colonne).
+#' @param donnees `NULL` ou liste **nommée** (un élément par gradient) des points de la
+#'   validation (`sf` en EPSG:2154, ou `data.frame` de colonnes `x` = est et `y` = nord en
+#'   Lambert-93), dans l'ordre des lignes de `cv$predictions`. Sans eux (ou pour un gradient
+#'   absent de la liste), l'IC du R² n'est pas calculé (`NA`).
+#' @param n_boot,level,seed Tirages (1 000), niveau (0,95) et graine de l'IC par bootstrap de
+#'   blocs ([r2_block_ci()]).
 #' @param min_blocs_par_pli Nombre minimal de blocs occupés **par pli** pour que le R² soit
 #'   interprétable (4 par défaut ; **valeur provisoire, à vérifier**, `cv_min_blocs_par_pli`
 #'   de config.yml). Un R² calculé avec moins de `min_blocs_par_pli * k` blocs dépend de
 #'   quelques blocs seulement.
-#' @return Un `data.frame` : `gradient`, `n`, `r2`, `rmse`, `r2_repere`,
+#' @return Un `data.frame` : `gradient`, `n`, `r2`, `r2_ic_bas`, `r2_ic_haut` (IC du R² par
+#'   bootstrap de blocs, `NA` sans `donnees`), `niveau_ic`, `rmse`, `r2_repere`,
 #'   `ecart_r2` (R² moins repère), `atteint` (R² >= repère ; `NA` sans repère),
 #'   `block_size`, `blocs` (blocs occupés, `NA` si plis fournis), `k`, `blocs_insuffisants`
 #'   (`TRUE` si `blocs < min_blocs_par_pli * k`), `alerte` (texte en clair, vide sinon),
@@ -42,7 +106,8 @@
 #' }
 #' @export
 validate_stats <- function(cv_results, reperes = .REPERES_R2, synthetic = FALSE,
-                           min_blocs_par_pli = 4) {
+                           min_blocs_par_pli = 4, donnees = NULL, n_boot = 1000L,
+                           level = 0.95, seed = 1L) {
   if (!is.numeric(min_blocs_par_pli) || length(min_blocs_par_pli) != 1L ||
       !is.finite(min_blocs_par_pli) || min_blocs_par_pli < 0) {
     stop("`min_blocs_par_pli` doit \u00eatre un nombre >= 0.", call. = FALSE)
@@ -66,8 +131,20 @@ validate_stats <- function(cv_results, reperes = .REPERES_R2, synthetic = FALSE,
       paste0("R\u00b2 peu interpr\u00e9table : ", blocs, " blocs pour ", k,
              " plis ; voir la ligne de sensibilit\u00e9")
     } else ""
+    ic <- c(NA_real_, NA_real_)
+    if (!is.null(donnees[[nm]])) {
+      pts <- .as_points_2154(donnees[[nm]])
+      if (nrow(pts) != nrow(cv$predictions)) {
+        stop("`donnees$", nm, "` n'a pas le m\u00eame nombre de lignes que les pr\u00e9dictions.",
+             call. = FALSE)
+      }
+      ic <- unname(r2_block_ci(cv$predictions$observe, cv$predictions$predit, .coords_xy(pts),
+                               cv$block_size, level = level, n_boot = n_boot, seed = seed))
+    }
     data.frame(gradient = nm, n = sum(is.finite(cv$predictions$predit)),
-               r2 = r2, rmse = unname(cv$global[["rmse"]]),
+               r2 = r2, r2_ic_bas = ic[1], r2_ic_haut = ic[2],
+               niveau_ic = if (is.na(ic[1])) NA_real_ else level,
+               rmse = unname(cv$global[["rmse"]]),
                r2_repere = rep, ecart_r2 = r2 - rep, atteint = r2 >= rep,
                block_size = cv$block_size, blocs = blocs, k = k,
                blocs_insuffisants = insuf, alerte = alerte, synthetic = isTRUE(synthetic),
@@ -92,6 +169,10 @@ validate_stats <- function(cv_results, reperes = .REPERES_R2, synthetic = FALSE,
 #' @param local `NULL` ou résultat de [spatial_cv()] du modèle local (trophique, GBIF).
 #' @param min_blocs_par_pli Voir [validate_stats()].
 #' @param synthetic Voir [validate_stats()].
+#' @param donnees Points de chaque gradient (liste nommée, voir [validate_stats()]) ; ils
+#'   servent aussi à la sensibilité (mêmes points, autres blocs). `NULL` : pas d'IC.
+#' @param donnees_local Points des ancrages du modèle local (même ordre que `local$predictions`).
+#' @param n_boot,level,seed Voir [validate_stats()].
 #' @return Un `data.frame` (colonnes de [validate_stats()]).
 #' @examples
 #' set.seed(1)
@@ -104,18 +185,24 @@ validate_stats <- function(cv_results, reperes = .REPERES_R2, synthetic = FALSE,
 #' }
 #' @export
 validation_table <- function(cvs, sensibilite = NULL, local = NULL, min_blocs_par_pli = 4,
-                             synthetic = FALSE) {
-  v <- validate_stats(cvs, synthetic = synthetic, min_blocs_par_pli = min_blocs_par_pli)
+                             synthetic = FALSE, donnees = NULL, donnees_local = NULL,
+                             n_boot = 1000L, level = 0.95, seed = 1L) {
+  ic <- list(n_boot = n_boot, level = level, seed = seed)
+  v <- do.call(validate_stats, c(list(cvs, synthetic = synthetic,
+                                      min_blocs_par_pli = min_blocs_par_pli, donnees = donnees), ic))
   for (g in names(sensibilite)) {
     if (is.null(sensibilite[[g]])) next
-    s <- validate_stats(stats::setNames(list(sensibilite[[g]]), g), synthetic = synthetic,
-                        min_blocs_par_pli = min_blocs_par_pli)
+    s <- do.call(validate_stats, c(list(stats::setNames(list(sensibilite[[g]]), g),
+                                        synthetic = synthetic, min_blocs_par_pli = min_blocs_par_pli,
+                                        donnees = donnees[g]), ic))
     s$gradient <- paste0(g, " (sensibilit\u00e9 : blocs de taille fixe)")
     v <- rbind(v, s)
   }
   if (!is.null(local)) {
-    l <- validate_stats(list(trophic = local), synthetic = synthetic,
-                        min_blocs_par_pli = min_blocs_par_pli)
+    l <- do.call(validate_stats, c(list(list(trophic = local), synthetic = synthetic,
+                                        min_blocs_par_pli = min_blocs_par_pli,
+                                        donnees = if (!is.null(donnees_local))
+                                          list(trophic = donnees_local)), ic))
     l$gradient <- "trophic (local, ancrages GBIF)"
     v <- rbind(v, l)
   }

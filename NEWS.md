@@ -5,6 +5,22 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 046 : suites du run réel 044 (rapport et validation)
+
+- Légende « mailles SAFRAN (8 km) » déplacée dans la marge basse des cartes : plus de
+  chevauchement avec la barre d'échelle ni de données cachées.
+- Texte de la carte hydrique : dit ce que la carte utilise (RU apprise depuis la mission 039,
+  médiane par maille SAFRAN en repli), au lieu de « RU uniforme par maille ».
+- Nouvelle fonction exportée `r2_block_ci()` (IC du R² par bootstrap de blocs, 1 000 tirages,
+  95 %) ; `validate_stats()` et `validation_table()` reçoivent `donnees` (points Lambert-93 de
+  chaque validation) et écrivent `r2_ic_bas`, `r2_ic_haut`, `niveau_ic` dans
+  `validation_stats.csv` ; le rapport affiche une colonne « IC 95 % du R² ». Les IC de 035
+  n'avaient jamais été câblés au pipeline (scripts de session, non versés).
+- Le rapport dit que le bioclimat est calculé, non modélisé, donc sans R² (le repère 0,52 n'a
+  pas de ligne de comparaison) : choix du pipeline, pas une perte.
+- Nouvelles fonctions `safran_cells_touching()` (filtre des mailles qui touchent l'emprise) et
+  `write_safran_mailles()` (écriture du GeoPackage), extraites de `_targets.R` et testées.
+
 ## Mission 044 : contour rouge des mailles SAFRAN sur les cartes du rapport
 
 - Nouvelle fonction exportée `safran_cell_polygons()` (sf, EPSG:2154, colonne `maille`) ; le
