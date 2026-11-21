@@ -13,8 +13,8 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
   hydrique, saturation = bioclimat), plus séparée que l'ancienne palette `Dark 3` pour 25
   types ; le rapport en porte une copie (test d'égalité).
 - État de preuve (étape 6 bis et limite d) : le texte dit la RU réellement utilisée, RU apprise
-  complétée par la RU de maille là où elle manque, ou RU de maille si `ru_carte: maille`
-  (fait `ru_carte` de `evidence_table_real()`). Aucun calcul ne change.
+  complétée par la RU de maille là où elle manque, ou RU de maille si `ru_carte: maille`,
+  formule neutre si le fait `ru_carte` de `evidence_table_real()` est absent. Aucun calcul ne change.
 
 ## Mission 048 : 4 classes par gradient, bornes calculées sur la GRECO
 

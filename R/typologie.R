@@ -656,6 +656,6 @@ type_colours <- function(types) {
   # types voisins, en vision normale et simulee deutan/protan (mission 049)
   teinte <- c(250, 30, 115, 310)[k[1, ]] + c(-15, -6, -2, 44)[k[3, ]]
   clarte <- c(33, 49, 66, 82)[k[2, ]]
-  chroma <- c(20, 50, 95, 95)[k[3, ]]
+  chroma <- c(38, 58, 95, 95)[k[3, ]]
   grDevices::hcl(h = teinte %% 360, c = chroma, l = clarte, fixup = TRUE)
 }

@@ -409,7 +409,7 @@ faire.
 
 ```{r}
 #| label: carte-types
-#| fig-height: 6.0
+#| fig-height: 8.4
 #| fig-width: 6.5
 #| fig-cap: !expr 'paste0("Carte des types de stations. ", legende_crs)'
 tp <- lire_raster("types.tif")
@@ -430,12 +430,12 @@ couleurs_types <- function(types) {
   k <- matrix(as.integer(vapply(m, function(z) z[2:4], character(3))), nrow = 3)
   teinte <- c(250, 30, 115, 310)[k[1, ]] + c(-15, -6, -2, 44)[k[3, ]]
   clarte <- c(33, 49, 66, 82)[k[2, ]]
-  chroma <- c(20, 50, 95, 95)[k[3, ]]
+  chroma <- c(38, 58, 95, 95)[k[3, ]]
   grDevices::hcl(h = teinte %% 360, c = chroma, l = clarte, fixup = TRUE)
 }
 col_types <- couleurs_types(leg$type)
 # la carte occupe le haut de la page, la légende (deux colonnes, libellés entiers) le bas
-graphics::layout(matrix(1:2, ncol = 1), heights = c(3.9, 2.1))
+graphics::layout(matrix(1:2, ncol = 1), heights = c(5.8, 2.6))
 terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 1),
             legend = FALSE)
 echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
