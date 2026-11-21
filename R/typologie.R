@@ -627,13 +627,18 @@ type_labels <- function(types, thresholds, info = NULL, merges = NULL, gradients
 #' Couleurs des types de stations
 #'
 #' Une couleur par type, partagée par toutes les cartes qui dessinent les types (rapport).
-#' Pour un code `Tn-Hn-Bn` : la **teinte** donne la classe trophique (T : bleu, orange, vert, rose), la **clarté** la
-#' classe hydrique (H, la plus sèche la plus sombre) et la **saturation** et un léger décalage
-#' de teinte le bioclimat (B). La clarté, qui ne dépend pas de la teinte, reste lisible pour les
-#' daltoniens et sépare toujours les classes hydriques ; teinte et saturation le sont moins. Deux
-#' types voisins (un seul gradient change) diffèrent donc toujours par l'un des trois
-#' canaux. La séparation n'est **pas garantie** pour toutes les formes de daltonisme : la
-#' légende donne le code de chaque type. Si un code n'a pas la forme `Tn-Hn-Bn` (`n` de 1
+#' Pour un code `Tn-Hn-Bn` : la classe trophique (T) donne la **teinte de base** et un chroma
+#' (bleu, orange, vert, magenta) ; la classe hydrique (H) donne la **clarté** (la plus
+#' sèche la plus sombre) ; le bioclimat (B) décale la teinte, le chroma et un peu la clarté.
+#' Les 24 paramètres ont été cherchés par une recherche locale qui maximise l'écart de
+#' couleur (ΔE, CIELAB) entre types voisins (un seul gradient change d'un cran), en vision
+#' normale **et** simulée deutéranope, protanope et tritanope (`colorspace`, sévérité 1)
+#' (mission 050). Sur les 25 types du run 048 : ΔE >= 10 entre types voisins dans les quatre
+#' visions, et >= 7 entre deux types quelconques. Sur les 64 codes possibles, ΔE >= 9,5 entre
+#' types voisins. Avec 25 couleurs, deux types **non voisins** restent proches pour un daltonien
+#' (le minimum était inférieur à 2 avant la mission 050) : la couleur seule ne suffit donc pas
+#' toujours, et le rapport écrit aussi le numéro du type sur les plages (repère qui ne
+#' dépend pas de la couleur). Si un code n'a pas la forme `Tn-Hn-Bn` (`n` de 1
 #' à 4), tous les types reçoivent la palette qualitative `"Dark 3"` de
 #' [grDevices::hcl.colors()] (repli).
 #'
@@ -652,10 +657,10 @@ type_colours <- function(types) {
     return(unname(stats::setNames(grDevices::hcl.colors(length(u), "Dark 3"), u)[types]))
   }
   k <- matrix(as.integer(vapply(m, function(z) z[2:4], character(3))), nrow = 3)
-  # valeurs retenues par une recherche locale qui maximise l'ecart de couleur (CIELAB) entre
-  # types voisins, en vision normale et simulee deutan/protan (mission 049)
-  teinte <- c(250, 30, 115, 310)[k[1, ]] + c(-15, -6, -2, 44)[k[3, ]]
-  clarte <- c(33, 49, 66, 82)[k[2, ]]
-  chroma <- c(38, 58, 95, 95)[k[3, ]]
+  # valeurs retenues par une recherche locale (mission 050) : maximiser le plus petit ecart de
+  # couleur (CIELAB) entre types voisins, en vision normale et simulee deutan/protan/tritan
+  teinte <- c(260, 19, 130, 329)[k[1, ]] + c(-15, 10, -12, 37)[k[3, ]]
+  clarte <- pmin(c(46, 58, 71, 85)[k[2, ]] + c(14, -9, 5, -9)[k[3, ]], 97)
+  chroma <- c(61, 69, 69, 89)[k[1, ]] + c(19, 3, 6, -5)[k[3, ]]
   grDevices::hcl(h = teinte %% 360, c = chroma, l = clarte, fixup = TRUE)
 }

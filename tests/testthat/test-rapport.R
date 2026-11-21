@@ -194,3 +194,26 @@ test_that("rapport : la légende des types est sous la carte, sur deux colonnes,
   expect_false(grepl("xjust", q, fixed = TRUE))
   expect_match(q, "col = col_types", fixed = TRUE)
 })
+
+# --- Mission 050 : repere hors couleur sur la carte des types ----------------------------------
+test_that("rapport : le numero du type est place au centre de sa plage (Lambert-93, x = est, y = nord)", {
+  skip_if_not_installed("terra")
+  code <- extrait_qmd("^positions_reperes <- function", "^reperes_types <- function")
+  code <- paste(utils::head(strsplit(code, "\n", fixed = TRUE)[[1]], -1L), collapse = "\n")
+  e <- new.env(); eval(parse(text = code, encoding = "UTF-8"), e)
+  r <- terra::rast(nrows = 100, ncols = 100, xmin = 1000000, xmax = 1002000, ymin = 6800000,
+                   ymax = 6802000, crs = "EPSG:2154")    # cellules de 20 m
+  terra::values(r) <- 1L
+  # type 3 : carre de 40 x 40 cellules, colonnes 11-50 (x de 1000200 a 1001000),
+  # lignes 11-50 (y de 6801800 a 6801000 en descendant) ; type 7 : 4 cellules isolees
+  m <- matrix(1L, 100, 100); m[11:50, 11:50] <- 3L; m[90:91, 90:91] <- 7L
+  terra::values(r) <- as.vector(t(m))
+  pos <- e$positions_reperes(r, c(3L, 7L, 9L))
+  expect_setequal(pos$id, c(3L, 7L))        # le type 9 est absent : pas de repere
+  p3 <- pos[pos$id == 3L, ]
+  expect_equal(nrow(p3), 1L)
+  expect_lt(abs(p3$x - 1000600), 20); expect_lt(abs(p3$y - 6801400), 20)
+  # une petite plage est numerotee quand c'est la seule de son type
+  p7 <- pos[pos$id == 7L, ]
+  expect_lt(abs(p7$x - 1001800), 30); expect_lt(abs(p7$y - 6800200), 30)
+})

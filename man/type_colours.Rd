@@ -15,13 +15,18 @@ Un vecteur de couleurs hexadécimales, de même longueur et dans le même ordre 
 }
 \description{
 Une couleur par type, partagée par toutes les cartes qui dessinent les types (rapport).
-Pour un code \code{Tn-Hn-Bn} : la \strong{teinte} donne la classe trophique (T : bleu, orange, vert, rose), la \strong{clarté} la
-classe hydrique (H, la plus sèche la plus sombre) et la \strong{saturation} et un léger décalage
-de teinte le bioclimat (B). La clarté, qui ne dépend pas de la teinte, reste lisible pour les
-daltoniens et sépare toujours les classes hydriques ; teinte et saturation le sont moins. Deux
-types voisins (un seul gradient change) diffèrent donc toujours par l'un des trois
-canaux. La séparation n'est \strong{pas garantie} pour toutes les formes de daltonisme : la
-légende donne le code de chaque type. Si un code n'a pas la forme \code{Tn-Hn-Bn} (\code{n} de 1
+Pour un code \code{Tn-Hn-Bn} : la classe trophique (T) donne la \strong{teinte de base} et un chroma
+(bleu, orange, vert, magenta) ; la classe hydrique (H) donne la \strong{clarté} (la plus
+sèche la plus sombre) ; le bioclimat (B) décale la teinte, le chroma et un peu la clarté.
+Les 24 paramètres ont été cherchés par une recherche locale qui maximise l'écart de
+couleur (ΔE, CIELAB) entre types voisins (un seul gradient change d'un cran), en vision
+normale \strong{et} simulée deutéranope, protanope et tritanope (\code{colorspace}, sévérité 1)
+(mission 050). Sur les 25 types du run 048 : ΔE >= 10 entre types voisins dans les quatre
+visions, et >= 7 entre deux types quelconques. Sur les 64 codes possibles, ΔE >= 9,5 entre
+types voisins. Avec 25 couleurs, deux types \strong{non voisins} restent proches pour un daltonien
+(le minimum était inférieur à 2 avant la mission 050) : la couleur seule ne suffit donc pas
+toujours, et le rapport écrit aussi le numéro du type sur les plages (repère qui ne
+dépend pas de la couleur). Si un code n'a pas la forme \code{Tn-Hn-Bn} (\code{n} de 1
 à 4), tous les types reçoivent la palette qualitative \code{"Dark 3"} de
 \code{\link[grDevices:hcl.colors]{grDevices::hcl.colors()}} (repli).
 }

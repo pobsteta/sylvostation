@@ -418,7 +418,9 @@ tp_f <- terra::as.factor(tp)
 # libellé court à côté du code (mission 047) ; sans colonne de libellé (ancienne sortie) : le code seul
 etiq <- if ("libelle_court" %in% names(leg)) leg$libelle_court else leg$type
 levels(tp_f) <- data.frame(id = leg$id, type = leg$type)
-# couleurs des types (mission 049) : teinte = trophique, clarté = hydrique, saturation = bioclimat.
+# couleurs des types (missions 049 et 050) : teinte = trophique, clarté = hydrique, le bioclimat
+# décale teinte, chroma et clarté ; valeurs choisies pour que deux types voisins restent séparés
+# aussi en vision daltonienne simulée (deutan, protan, tritan).
 # Copie de type_colours() du paquet (le rapport n'appelle pas le paquet) ; un test vérifie l'égalité.
 couleurs_types <- function(types) {
   types <- as.character(types)
@@ -428,10 +430,44 @@ couleurs_types <- function(types) {
     return(unname(stats::setNames(grDevices::hcl.colors(length(u), "Dark 3"), u)[types]))
   }
   k <- matrix(as.integer(vapply(m, function(z) z[2:4], character(3))), nrow = 3)
-  teinte <- c(250, 30, 115, 310)[k[1, ]] + c(-15, -6, -2, 44)[k[3, ]]
-  clarte <- c(33, 49, 66, 82)[k[2, ]]
-  chroma <- c(38, 58, 95, 95)[k[3, ]]
+  teinte <- c(260, 19, 130, 329)[k[1, ]] + c(-15, 10, -12, 37)[k[3, ]]
+  clarte <- pmin(c(46, 58, 71, 85)[k[2, ]] + c(14, -9, 5, -9)[k[3, ]], 97)
+  chroma <- c(61, 69, 69, 89)[k[1, ]] + c(19, 3, 6, -5)[k[3, ]]
   grDevices::hcl(h = teinte %% 360, c = chroma, l = clarte, fixup = TRUE)
+}
+# Repère qui ne dépend pas de la couleur (mission 050) : le numéro du type (colonne `id` de la
+# légende) écrit sur ses plages, en noir sur un liseré blanc. Au plus `max_par_type` plages par
+# type (les plus grandes) ; une plage de moins de `min_cellules` cellules n'est numérotée que si
+# c'est la plus grande de son type, pour que chaque type puisse se retrouver sur la carte.
+positions_reperes <- function(r, ids, min_cellules = 900, max_par_type = 3) {
+  v <- terra::values(r, mat = FALSE)
+  res <- data.frame(id = integer(0), x = numeric(0), y = numeric(0))
+  for (id in ids) {
+    if (!any(v == id, na.rm = TRUE)) next
+    p <- terra::patches(terra::ifel(r == id, 1, NA), directions = 8)
+    pv <- terra::values(p, mat = FALSE)
+    tab_p <- sort(table(pv), decreasing = TRUE)
+    garde <- names(tab_p)[seq_len(min(max_par_type, length(tab_p)))]
+    garde <- garde[tab_p[garde] >= min_cellules | garde == garde[1]]
+    for (g in garde) {
+      xy <- terra::xyFromCell(p, which(pv == as.integer(g)))   # x = est, y = nord (EPSG:2154)
+      c0 <- colMeans(xy)
+      xy0 <- xy[which.min((xy[, 1] - c0[1])^2 + (xy[, 2] - c0[2])^2), ]
+      res[nrow(res) + 1L, ] <- c(id, xy0[1], xy0[2])
+    }
+  }
+  res
+}
+reperes_types <- function(r, ids, cex = 0.55) {
+  pos <- positions_reperes(r, ids)
+  d <- 0.0032 * (terra::xmax(r) - terra::xmin(r))
+  ang <- seq(0, 2 * pi, length.out = 9)[-9]
+  for (i in seq_len(nrow(pos))) {
+    for (a in ang) graphics::text(pos$x[i] + d * cos(a), pos$y[i] + d * sin(a), pos$id[i],
+                                  cex = cex, col = "white", font = 2)
+    graphics::text(pos$x[i], pos$y[i], pos$id[i], cex = cex, col = "black", font = 2)
+  }
+  invisible(pos)
 }
 col_types <- couleurs_types(leg$type)
 # la carte occupe le haut de la page, la légende (deux colonnes, libellés entiers) le bas
@@ -439,9 +475,10 @@ graphics::layout(matrix(1:2, ncol = 1), heights = c(5.8, 2.6))
 terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 1),
             legend = FALSE)
 echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
+reperes_types(tp, leg$id)   # numéro du type sur ses plages (mission 050)
 graphics::par(mar = c(0, 0.5, 1.2, 0.5))
 graphics::plot.new()
-graphics::legend("top", legend = etiq, fill = col_types, cex = 0.58, ncol = 2, bty = "n",
+graphics::legend("top", legend = paste0(leg$id, " \u00b7 ", etiq), fill = col_types, cex = 0.53, ncol = 2, bty = "n",
                  title = if ("libelle_court" %in% names(leg)) "Type (trophie, hydrique, bioclimat ; provisoire)" else "Type",
                  x.intersp = 0.6, text.width = NULL, xpd = NA)
 graphics::layout(1)
