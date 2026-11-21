@@ -63,3 +63,7 @@ dans le modèle hydrique de l'emprise D11 et de la GRECO D ? » ; rendu : `docs/
 ## Qui veille, qui tranche
 
 Relecteur, puis l'orchestrateur (délégation totale) ; Pascal peut reprendre la main.
+
+## Clôture
+
+**Abandonnée le 2026-11-21 sur décision de Pascal (« Abandonne CHELSA »).** Volet acquisition rendu et relu (`docs/referentiels.md` § 42, gardé pour mémoire). Plan de mesure du dev arrêté avant tout résultat (seuls des gdalinfo de contrôle) ; aucun code, aucune donnée CHELSA téléchargée. SAFRAN reste la seule source de pluie.

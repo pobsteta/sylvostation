@@ -25,7 +25,7 @@
 
 ## Planifié
 
-- [045-pluie-chelsa](missions/045-pluie-chelsa.md) · cycle 5 · acquereur puis dev · après le run 044
+
 
 
 
@@ -33,6 +33,8 @@
 
 
 ## Terminé
+
+- [045-pluie-chelsa](missions/045-pluie-chelsa.md) · cycle 5 · acquereur · **abandonnée** par Pascal le 2026-11-21 ; sources gardées (§ 42), aucune mesure
 
 - 037d local contre régional ([fiche 037](missions/037-ancrages-gbif-bdforet.md)) · cycle 5 · dev · local remplace seulement si borne basse de l'IC du gain > 0,02, mêmes variables larges ; run réel : 2 ancrages, comparaison impossible, carte régionale gardée
 - [039-bioclimat-ru-fins](missions/039-bioclimat-ru-fins.md) · cycle 5 · dev · T corrigée par gradient SAFRAN (0,22 → 0,11 °C) ; bioclimat R² +0,08 à +0,10, hydrique +0,01 à +0,05 ; RU apprise 0,11-0,14 ; trophique sans climat ; suite 039b (mineurs, test hors ligne de la branche corrigée)
