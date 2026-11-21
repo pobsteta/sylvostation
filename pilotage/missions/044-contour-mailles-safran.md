@@ -7,7 +7,11 @@ PDF), le contour des mailles SAFRAN de 8 km qui touchent l'emprise, et l'exporte
 pour que Pascal voie d'un coup d'œil si une limite sur la carte suit une maille de climat
 (demande de Pascal, 2026-11-21, avant la relance du run réel).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** tracer en rouge, sans remplissage et en trait fin, le contour des mailles SAFRAN de 8 km
+(carrés centrés sur LAMBX/LAMBY en hectomètres, Lambert II étendu EPSG:27572, reprojetés en
+Lambert-93) qui touchent l'emprise, sur toutes les cartes raster du rapport, avec la légende
+« mailles SAFRAN (8 km) », et exporter ces mailles en `safran_mailles.gpkg`, pour que Pascal
+voie si une limite de la carte suit une maille de climat.
 
 ## Sources
 

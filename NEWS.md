@@ -5,6 +5,15 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 044 : contour rouge des mailles SAFRAN sur les cartes du rapport
+
+- Nouvelle fonction exportée `safran_cell_polygons()` (sf, EPSG:2154, colonne `maille`) ; le
+  code des carrés de 8 km est factorisé avec `safran_cell_altitude()` (aucun calcul changé).
+- Cible `safran_mailles` (mailles qui touchent l'emprise) et export `safran_mailles.gpkg`
+  dans le dossier de sortie.
+- Le rapport (HTML et PDF) trace sur chaque carte raster le contour rouge, sans remplissage,
+  des mailles, légende « mailles SAFRAN (8 km) » ; sans SAFRAN (mode démo), pas de contour.
+
 ## Mission 039 : bioclimat et RU plus fins
 
 - **Changement d'interface :** `lateral_balance()` exige désormais `coef` (sans valeur par

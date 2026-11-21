@@ -132,6 +132,7 @@ reference:
       - compare_gradients
       - comparison_res
       - safran_cell_altitude
+      - safran_cell_polygons
       - safran_lapse_rate
       - safran_weights
       - t_corrected

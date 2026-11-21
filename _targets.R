@@ -386,6 +386,12 @@ if (!isTRUE(cfg$demo)) {
     }),
     tar_target(alt_mailles, if (is.null(mnt_large_file)) NULL else
       sylvostation::safran_cell_altitude(safran, terra::rast(mnt_large_file))),
+    # mailles SAFRAN de 8 km qui touchent l'emprise (contour rouge des cartes du rapport, mission 044)
+    tar_target(safran_mailles, {
+      mm <- sylvostation::safran_cell_polygons(safran)
+      bb <- sf::st_as_sfc(sf::st_bbox(terra::ext(grid), crs = sf::st_crs(2154)))
+      mm[lengths(sf::st_intersects(mm, bb)) > 0, ]
+    }),
     tar_target(t_lapse, if (is.null(alt_mailles)) NULL else
       sylvostation::safran_lapse_rate(safran, alt_mailles)),
     tar_target(t_validation, if (is.null(alt_mailles)) NULL else
@@ -905,7 +911,10 @@ if (!isTRUE(cfg$demo)) {
         temperature_corrigee = t_corr_grid, ru_apprise = ru_map,
         bilan_lateral = if (!is.null(lateral)) lateral$r),
         cfg$out_dir, cfg$ser_code, synthetic = FALSE)
-      c(w$fichier, wh$fichier, wl$fichier)
+      # contour des mailles SAFRAN de 8 km (EPSG:2154), lu par le rapport
+      f_sm <- file.path(cfg$out_dir, cfg$ser_code, "safran_mailles.gpkg")
+      sf::st_write(safran_mailles, f_sm, layer = "safran_mailles", delete_dsn = TRUE, quiet = TRUE)
+      c(w$fichier, wh$fichier, wl$fichier, f_sm)
     }, format = "file"),
     # comparaison a la reference : seulement si reference_path est fourni
     tar_target(comparison_table, if (is.null(src$reference)) NULL else {

@@ -78,7 +78,24 @@ ep <- lire("etat_de_preuve")
 # Les rasters sont en Lambert-93 (EPSG:2154), x = est, y = nord, en mètres.
 raster_ok <- function(nom) file.exists(file.path(dossier, paste0(pre, nom)))
 lire_raster <- function(nom) terra::rast(file.path(dossier, paste0(pre, nom)))
+# Contour rouge (sans remplissage, trait fin) des mailles SAFRAN de 8 km qui touchent
+# l'emprise (mission 044) : lu dans safran_mailles.gpkg (Lambert-93) ; absent en mode démo
+# ou sans SAFRAN, alors aucun contour et aucune erreur.
+f_mailles <- file.path(dossier, "safran_mailles.gpkg")
+mailles_safran <- if (!synth && file.exists(f_mailles)) {
+  tryCatch({
+    v <- terra::vect(f_mailles)
+    if (nrow(v) > 0) v else NULL
+  }, error = function(e) NULL)
+} else NULL
+contour_safran <- function() {
+  if (is.null(mailles_safran)) return(invisible())
+  terra::lines(mailles_safran, col = "red", lwd = 0.8)
+  graphics::legend("bottom", legend = "mailles SAFRAN (8 km)", col = "red", lty = 1,
+                   lwd = 0.8, cex = 0.55, bg = "#FFFFFFCC", box.col = NA, inset = 0.01, xpd = NA)
+}
 echelle_nord <- function(r) {
+  contour_safran()
   larg <- terra::xmax(r) - terra::xmin(r)
   d <- if (larg >= 4000) 1000 else if (larg >= 1000) 500 else if (larg >= 300) 100 else 25
   terra::sbar(d, xy = "bottomleft", type = "bar", divs = 2, below = "m", cex = 0.7)

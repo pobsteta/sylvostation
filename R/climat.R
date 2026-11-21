@@ -226,6 +226,40 @@ safran_weights <- function(x, y, safran) {
   invisible(TRUE)
 }
 
+# Carres de 8 km centres sur (LAMBX, LAMBY) : LAMBX/LAMBY en hectometres, Lambert II etendu
+# (EPSG:27572), reprojetes en Lambert-93. `m` : resultat de .mailles_safran(). Retourne un sfc.
+.safran_carres <- function(m) {
+  sq <- lapply(seq_len(nrow(m)), function(i) {
+    x <- m$LAMBX[i] * 100
+    y <- m$LAMBY[i] * 100
+    sf::st_polygon(list(cbind(c(x - 4000, x + 4000, x + 4000, x - 4000, x - 4000),
+                              c(y - 4000, y - 4000, y + 4000, y + 4000, y - 4000))))
+  })
+  sf::st_transform(sf::st_sfc(sq, crs = 27572), 2154)
+}
+
+#' Polygones des mailles SAFRAN
+#'
+#' Carré de 8 km de chaque maille SAFRAN, centré sur `LAMBX`, `LAMBY` (hectomètres,
+#' Lambert II étendu EPSG:27572, comme dans [safran_cell_altitude()]) puis reprojeté en
+#' Lambert-93. Sert à tracer le contour des mailles sur les cartes du rapport.
+#'
+#' @param safran `data.frame` SIM2 (colonnes `LAMBX`, `LAMBY`).
+#' @return `sf` en EPSG:2154 : une ligne par maille, colonne `maille` (`"LAMBX_LAMBY"`) et
+#'   géométrie `geometry`.
+#' @examples
+#' s <- read_safran(system.file("extdata", "safran_sim2_12mailles_extrait.csv",
+#'                               package = "sylvostation"))
+#' safran_cell_polygons(s)
+#' @export
+safran_cell_polygons <- function(safran) {
+  if (!is.data.frame(safran) || !all(c("LAMBX", "LAMBY") %in% names(safran))) {
+    stop("`safran` doit avoir les colonnes LAMBX et LAMBY.", call. = FALSE)
+  }
+  m <- .mailles_safran(.safran_norm(safran))
+  sf::st_sf(maille = m$maille, geometry = .safran_carres(m))
+}
+
 #' Altitude moyenne des mailles SAFRAN
 #'
 #' Pour chaque maille SAFRAN de 8 km (carré centré sur `LAMBX`, `LAMBY`, en Lambert II
@@ -255,13 +289,7 @@ safran_cell_altitude <- function(safran, dem) {
   if (!inherits(dem, "SpatRaster")) stop("`dem` doit \u00eatre un SpatRaster.", call. = FALSE)
   assert_crs_2154(dem)
   m <- .mailles_safran(.safran_norm(safran))
-  sq <- lapply(seq_len(nrow(m)), function(i) {
-    x <- m$LAMBX[i] * 100
-    y <- m$LAMBY[i] * 100
-    sf::st_polygon(list(cbind(c(x - 4000, x + 4000, x + 4000, x - 4000, x - 4000),
-                              c(y - 4000, y - 4000, y + 4000, y + 4000, y - 4000))))
-  })
-  v <- terra::vect(sf::st_transform(sf::st_sfc(sq, crs = 27572), 2154))
+  v <- terra::vect(.safran_carres(m))
   z <- terra::extract(dem[[1]], v, fun = mean, na.rm = TRUE)[, 2]
   cv <- terra::extract(dem[[1]], v, fun = function(x, ...) mean(!is.na(x)))[, 2]
   z[!is.finite(z)] <- NA_real_
