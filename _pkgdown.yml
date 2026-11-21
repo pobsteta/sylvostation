@@ -174,10 +174,14 @@ reference:
       - apply_merges
       - type_raster
       - real_type_legend
+      - read_type_vocabulary
+      - gradient_info
+      - type_labels
       - cluster_check
       - fertility_by_type
       - real_fertility
       - build_key
+      - key_type_lines
   - title: "9. Validation, état de preuve et sorties"
     contents:
       - validate_maps

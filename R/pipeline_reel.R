@@ -1223,15 +1223,25 @@ gnss_field_gradients <- function(gnss, indicateurs, predictors, axis) {
 #' [merge_rare()].
 #'
 #' @param legend `data.frame` (`id`, `type`).
-#' @return `legend` avec `azonal`.
+#' @param labels Libellés de [type_labels()] (`type`, `libelle_court`, `libelle_long`,
+#'   `libelle_statut`), joints par `type` ; `NULL` : sans libellé.
+#' @return `legend` avec `azonal` et, si `labels` est donné, les colonnes de libellé.
 #' @examples
 #' real_type_legend(data.frame(id = 1:2, type = c("T1-H1-B1", "T2-H1-B1")))
 #' @export
-real_type_legend <- function(legend) {
+real_type_legend <- function(legend, labels = NULL) {
   if (!is.data.frame(legend) || !all(c("id", "type") %in% names(legend))) {
     stop("`legend` doit avoir les colonnes id et type.", call. = FALSE)
   }
   legend$azonal <- FALSE
+  if (!is.null(labels)) {
+    cols <- c("libelle_court", "libelle_long", "libelle_statut")
+    if (!is.data.frame(labels) || !all(c("type", cols) %in% names(labels))) {
+      stop("`labels` doit venir de type_labels().", call. = FALSE)
+    }
+    legend <- cbind(legend, labels[match(legend$type, labels$type), cols, drop = FALSE])
+    rownames(legend) <- NULL
+  }
   legend
 }
 

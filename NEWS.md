@@ -5,6 +5,24 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 047 : un libellé à côté du code de chaque type
+
+- Nouvelles fonctions exportées `type_labels()`, `gradient_info()`, `read_type_vocabulary()`
+  et `key_type_lines()` : chaque type reçoit `libelle_court` (légendes de carte), `libelle_long`
+  (tables, fiches, clé) et `libelle_statut` (« provisoire, seuils par quantiles »), de la forme
+  `Richesse du sol : pauvre (2/4, indice moyen 4,6) · Alimentation en eau : faible (1/3,
+  Istress moyen 39,8) · Climat : chaud (2/2, score moyen 0,851)`.
+- Les mots (nom du gradient pour le forestier, un mot par rang selon le nombre de classes, 2 à
+  6) sont dans `inst/extdata/vocabulaire_types.csv`, pas dans le code : version **neutre et
+  provisoire**, à régler avec Pascal. Aucun nom écologique n'est inventé. Le sens d'un gradient
+  et l'unité de sa moyenne ne sont écrits que s'ils sont établis par le code
+  (`gradient_info()`) ; sinon le libellé dit « classe k sur n ». Le bioclimat est lu dans
+  `bioclim_axis$sens`.
+- Les libellés sont écrits dans `legende_types.csv`, `types.csv`, les polygones de
+  `types.gpkg`, sous la clé terrain, dans la légende de la carte des types, le tableau des
+  types et les fiches du rapport. Un type qui a absorbé des types rares le dit. Aucun seuil,
+  classe, fusion ni modèle n'est changé.
+
 ## Mission 046 : suites du run réel 044 (rapport et validation)
 
 - Légende « mailles SAFRAN (8 km) » déplacée dans la marge basse des cartes : plus de

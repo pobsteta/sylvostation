@@ -89,7 +89,9 @@ evidence_table <- function(n_ifn = NA_integer_, resolution_m = NA_real_) {
 #' @param out_dir Dossier racine des sorties (`read_config()$out_dir`).
 #' @param ser_code Code SER (sous-dossier).
 #' @param types `SpatRaster` à une couche de codes entiers de types (EPSG:2154).
-#' @param type_legend `data.frame` (`id`, `type`) : le type de chaque code de `types`.
+#' @param type_legend `data.frame` (`id`, `type`) : le type de chaque code de `types`. Les
+#'   colonnes `libelle_court`, `libelle_long`, `libelle_statut` ([type_labels()]), si
+#'   présentes, sont écrites dans `legende_types.csv` et dans les polygones de `types.gpkg`.
 #' @param gradients `SpatRaster` des gradients prédits.
 #' @param uncertainty `SpatRaster` d'incertitude (écart-type, zone d'applicabilité...)
 #'   ou `NULL`.
@@ -149,6 +151,9 @@ write_outputs <- function(out_dir, ser_code, types, type_legend, gradients,
   # GeoPackage : carte des types (polygones) + table des types
   poly <- sf::st_as_sf(terra::as.polygons(tp, dissolve = TRUE))
   poly$type <- type_legend$type[match(poly$type_id, type_legend$id)]
+  for (col in intersect(c("libelle_court", "libelle_long", "libelle_statut"), names(type_legend))) {
+    poly[[col]] <- type_legend[[col]][match(poly$type_id, type_legend$id)]  # mission 047
+  }
   poly$area_ha <- as.numeric(sf::st_area(poly)) / 1e4
   poly$synthetic <- isTRUE(synthetic)
   f <- chemin("types.gpkg")

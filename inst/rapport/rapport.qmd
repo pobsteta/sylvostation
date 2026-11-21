@@ -396,7 +396,11 @@ if (raster_ok("types.tif")) {
 
 Types obtenus par croisement de classes aux **seuils provisoires** (quantiles, non
 validés par un écologue), les types rares étant fusionnés avec le plus proche. Le code d'un
-type est `T` (trophique), `H` (hydrique), `B` (bioclimat) suivis du numéro de classe.
+type est `T` (trophique), `H` (hydrique), `B` (bioclimat) suivis du numéro de classe. Chaque
+type porte un **libellé provisoire** (seuils par quantiles, sans nom écologique) : le rang de
+la classe, le sens du gradient quand le code l'établit et les bornes de la classe ; la légende
+de la carte donne, dans l'ordre du code, un mot par gradient (trophie, hydrique, bioclimat ;
+`interm.` pour une classe intermédiaire). Un nom écologique (guides de stations) reste à faire.
 
 ```{r}
 #| label: carte-types
@@ -406,15 +410,18 @@ type est `T` (trophique), `H` (hydrique), `B` (bioclimat) suivis du numéro de c
 tp <- lire_raster("types.tif")
 leg <- lire("legende_types")
 tp_f <- terra::as.factor(tp)
+# libellé court à côté du code (mission 047) ; sans colonne de libellé (ancienne sortie) : le code seul
+etiq <- if ("libelle_court" %in% names(leg)) leg$libelle_court else leg$type
 levels(tp_f) <- data.frame(id = leg$id, type = leg$type)
 col_types <- grDevices::hcl.colors(nrow(leg), "Dark 3")
-terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 7),
+terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 12),
             legend = FALSE)
 echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
 # légende des types tracée APRÈS le contour, dans la marge droite : rien ne passe dessus
 u <- graphics::par("usr")
-graphics::legend(x = u[2], y = mean(u[3:4]), legend = leg$type, fill = col_types, cex = 0.65,
-                 title = "Type", bg = "white", box.col = NA, xjust = 0, yjust = 0.5, xpd = NA)
+graphics::legend(x = u[2], y = mean(u[3:4]), legend = etiq, fill = col_types, cex = 0.5,
+                 title = if ("libelle_court" %in% names(leg)) "Type (trophie, hydrique, bioclimat ; provisoire)" else "Type",
+                 bg = "white", box.col = NA, xjust = 0, yjust = 0.5, xpd = NA)
 ```
 
 **Limites de cette carte.** Les types viennent de seuils provisoires et de modèles
@@ -540,7 +547,20 @@ tab(ep_aff, larg = c(3.4, 2.2, 1.6, 8.6))
 ## Types de stations
 
 ```{r}
-tab(lire("types"))
+ty <- lire("types")
+col_lib <- intersect(c("libelle_court", "libelle_long", "libelle_statut"), names(ty))
+tab(if (is.null(ty)) ty else ty[, setdiff(names(ty), col_lib), drop = FALSE])
+```
+
+```{r}
+#| results: asis
+if (!is.null(ty) && "libelle_long" %in% names(ty)) {
+  cat("**Libellés des types** (provisoires, seuils par quantiles ; `Istress` en unités ",
+      "d'Istress, plus la valeur est grande, plus la contrainte est forte ; bornes dans l'unité ",
+      "du gradient quand elle est établie) :\n\n", sep = "")
+  tab(data.frame(Type = ty$type, `Libellé` = ty$libelle_long, check.names = FALSE),
+      larg = c(2.2, 13.6))
+}
 ```
 
 Géologie dominante dans un rayon égal à la précision des placettes IFN (extrait réel de
@@ -563,6 +583,9 @@ fert <- lire("fertilite")
 for (k in seq_len(lignes(types))) {
   t <- types$type[k]
   cat("\n### Type ", t, "\n\n", sep = "")
+  if ("libelle_long" %in% names(types)) {
+    cat("*", types$libelle_long[k], "* (libellé provisoire, seuils par quantiles).\n\n", sep = "")
+  }
   n_pts <- if ("n_ancrages" %in% names(types)) paste0(types$n_ancrages[k], " points d'ancrage") else
     paste0(types$n_placettes[k], " placettes IFN")
   cat("Surface : ", round(types$area_ha[k], 1), " ha (", round(100 * types$part_surface[k], 1),

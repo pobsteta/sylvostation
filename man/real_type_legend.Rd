@@ -4,13 +4,16 @@
 \alias{real_type_legend}
 \title{Légende des types du mode réel}
 \usage{
-real_type_legend(legend)
+real_type_legend(legend, labels = NULL)
 }
 \arguments{
 \item{legend}{\code{data.frame} (\code{id}, \code{type}).}
+
+\item{labels}{Libellés de \code{\link[=type_labels]{type_labels()}} (\code{type}, \code{libelle_court}, \code{libelle_long},
+\code{libelle_statut}), joints par \code{type} ; \code{NULL} : sans libellé.}
 }
 \value{
-\code{legend} avec \code{azonal}.
+\code{legend} avec \code{azonal} et, si \code{labels} est donné, les colonnes de libellé.
 }
 \description{
 Ajoute à la légende de \code{\link[=type_raster]{type_raster()}} la colonne logique \code{azonal}. Aucune station
