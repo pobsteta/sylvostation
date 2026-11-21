@@ -25,6 +25,8 @@
 
 ## Planifié
 
+- [049-defauts-rapport-048](missions/049-defauts-rapport-048.md) · cycle 5 · dev · légende des types coupée, couleurs, texte RU périmé dans l'état de preuve
+
 
 
 
