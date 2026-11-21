@@ -5,6 +5,23 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 050 : couleurs des types lisibles par les daltoniens
+
+- `type_colours()` : nouvelles valeurs (teinte, clarté et chroma), cherchées pour maximiser
+  l'écart de couleur (ΔE, CIELAB) entre types voisins en vision normale et simulée deutan,
+  protan, tritan. Sur les 25 types du run 048 : ΔE >= 10 entre types voisins dans les quatre
+  visions (avant : 1,5 en deutan), >= 7 entre deux types quelconques (avant : 1,5). La couleur
+  seule ne sépare pas tous les types non voisins ; la carte du rapport écrit donc aussi le
+  numéro du type (colonne `id` de la légende) sur ses plages, repère qui ne dépend pas de la
+  couleur, et la légende donne ce numéro. Aucun calcul, seuil ni libellé ne change.
+- Le bioclimat décale aussi la clarté (de +14 à -9) : en vision normale, la lecture « teinte =
+  trophique, clarté = hydrique » est affaiblie, prix de la lisibilité pour les daltoniens. 32 des
+  64 couleurs sont hors gamut sRGB et recalées (`fixup = TRUE`) : le chroma affiché n'est pas
+  celui du code. T2 va du saumon au rose.
+- Rapport : les numéros ne sont plus posés sur la flèche du nord ni sur la barre d'échelle, et
+  tous les numéros calculés sont dessinés (zone de découpe rétablie après `echelle_nord()`). La
+  légende, à part sous la carte, est sur une colonne en corps d'au moins 7 points à l'impression (mesuré dans le PDF).
+
 ## Mission 049 : défauts du rapport du run 048
 
 - Carte des types du rapport : la légende passe sous la carte, sur deux colonnes, et chaque

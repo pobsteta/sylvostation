@@ -111,17 +111,46 @@ test_that("type_colours : les 64 codes possibles ont 64 couleurs distinctes", {
   expect_equal(length(unique(cl)), 64L)
 })
 
-test_that("type_colours : deux types voisins (un seul gradient change) sont nettement séparés", {
+# ecart de couleur (CIELAB) entre types, apres simulation de chaque vision
+ecarts_vision <- function(cl) {
+  vis <- list(normale = identity, deutan = colorspace::deutan, protan = colorspace::protan,
+              tritan = colorspace::tritan)
+  lapply(vis, function(f) as.matrix(stats::dist(methods::as(colorspace::hex2RGB(f(cl)), "LAB")@coords)))
+}
+min_ecart <- function(d, codes, voisins) {
+  k <- do.call(rbind, lapply(strsplit(sub("T", "", codes), "[-HB]+"), as.integer))
+  man <- as.matrix(stats::dist(k, method = "manhattan"))
+  sel <- upper.tri(man) & (if (voisins) man == 1 else TRUE)
+  vapply(d, function(m) min(m[sel]), numeric(1))
+}
+# les 25 types du run 048 (D11), mission 050
+types_run048 <- c("T1-H1-B2", "T1-H2-B1", "T1-H2-B2", "T1-H3-B1", "T1-H3-B2", "T2-H1-B4", "T2-H2-B1",
+                  "T2-H2-B2", "T2-H2-B3", "T2-H3-B1", "T2-H3-B2", "T3-H1-B3", "T3-H1-B4", "T3-H2-B2",
+                  "T3-H2-B3", "T3-H3-B1", "T3-H3-B2", "T4-H1-B3", "T4-H1-B4", "T4-H2-B1", "T4-H2-B2",
+                  "T4-H2-B3", "T4-H2-B4", "T4-H3-B2", "T4-H3-B3")
+
+test_that("type_colours : types voisins separes d'au moins 10 (CIELAB) en vision normale, deutan, protan, tritan", {
+  skip_if_not_installed("colorspace")
+  d <- ecarts_vision(type_colours(types_run048))
+  expect_true(all(min_ecart(d, types_run048, TRUE) >= 10))
+  # deux types quelconques : au moins 7 dans les quatre visions (avant la mission 050 : 1,5 a 11,6)
+  expect_true(all(min_ecart(d, types_run048, FALSE) >= 7))
+})
+
+test_that("type_colours : les 64 codes, types voisins separes d'au moins 9,5 dans les quatre visions", {
+  skip_if_not_installed("colorspace")
+  d <- ecarts_vision(type_colours(tous_types()))
+  expect_true(all(min_ecart(d, tous_types(), TRUE) >= 9.5))
+})
+
+test_that("type_colours : plus sec = plus sombre, aussi en deutan (clarte moyenne par classe H, ecart >= 10)", {
   skip_if_not_installed("colorspace")
   g <- expand.grid(T = 1:4, H = 1:4, B = 1:4)
   cl <- type_colours(sprintf("T%d-H%d-B%d", g$T, g$H, g$B))
-  lab <- methods::as(colorspace::hex2RGB(cl), "LAB")@coords
-  d <- as.matrix(stats::dist(lab))
-  voisins <- which(as.matrix(stats::dist(g, method = "manhattan")) == 1, arr.ind = TRUE)
-  expect_gt(min(d[voisins]), 8)   # vision normale (CIELAB)
-  # la clarté (H) sépare toujours les classes hydriques, aussi pour un daltonien (deutan)
-  ld <- methods::as(colorspace::hex2RGB(colorspace::deutan(cl)), "LAB")@coords[, 1]
-  expect_true(all(diff(tapply(ld, g$H, mean)) > 10))
+  for (f in list(identity, colorspace::deutan)) {
+    ld <- methods::as(colorspace::hex2RGB(f(cl)), "LAB")@coords[, 1]
+    expect_true(all(diff(as.numeric(tapply(ld, g$H, mean))) >= 10))
+  }
 })
 
 test_that("type_colours : code illisible, repli sur la palette qualitative", {

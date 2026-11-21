@@ -8,7 +8,7 @@ représentation colorée des types et des classes de gradient) lisible par une p
 catalogue (demande de Pascal, 2026-11-22 : « Change les couleurs pour qu'elle soit lisible par
 les daltoniens »).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** rendre la carte des types lisible par un daltonien en séparant au mieux les 25 couleurs (mesures ΔE en vision normale, deutan, protan, tritan) et, là où la couleur seule ne suffit pas, en ajoutant un repère hors couleur (le numéro du type écrit sur les plages), sans changer aucun calcul.
 
 ## Constat de départ (mission 049)
 
