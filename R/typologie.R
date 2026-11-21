@@ -14,18 +14,20 @@
 #'
 #' @param gradients Tableau de gradients (colonnes numériques).
 #' @param n_classes Vecteur nommé : nombre de classes par gradient. Les noms sont
-#'   ceux des colonnes de `gradients`. Défaut provisoire : 4 trophiques, 3 hydriques,
-#'   2 bioclimats (le nombre de bioclimats dépend de l'amplitude altitudinale de la
-#'   SER, 1 à 5 selon le brief).
+#'   ceux des colonnes de `gradients`. Défaut : 4 classes par gradient (mission 048,
+#'   décision de Pascal du 2026-11-21).
 #' @return Une liste nommée de vecteurs de seuils croissants (une classe de plus que
-#'   de seuils), avec l'attribut `provisoire = TRUE`.
+#'   de seuils), avec l'attribut `provisoire = TRUE` et les attributs `source` et `n`
+#'   (vecteurs nommés : d'où viennent les seuils, sur combien de lignes), lus par
+#'   [thresholds_table()]. Ces seuils sont ceux de la **démonstration** : quantiles des
+#'   cellules de l'emprise ; en mode réel, voir [greco_thresholds()].
 #' @examples
 #' set.seed(1)
 #' g <- data.frame(trophic = rnorm(100), hydric = rnorm(100), bioclim = rnorm(100))
 #' default_thresholds(g)
 #' @export
 default_thresholds <- function(gradients,
-                               n_classes = c(trophic = 4L, hydric = 3L, bioclim = 2L)) {
+                               n_classes = c(trophic = 4L, hydric = 4L, bioclim = 4L)) {
   g <- .drop_geom(gradients)
   if (is.null(names(n_classes)) || anyNA(n_classes) || any(n_classes < 1)) {
     stop("`n_classes` doit \u00eatre un vecteur nomm\u00e9 d'entiers >= 1.", call. = FALSE)
@@ -45,7 +47,161 @@ default_thresholds <- function(gradients,
   })
   names(th) <- names(n_classes)
   attr(th, "provisoire") <- TRUE
+  attr(th, "source") <- stats::setNames(
+    rep("quantiles des cellules de l'emprise", length(th)), names(th))
+  attr(th, "n") <- stats::setNames(
+    vapply(names(th), function(nm) sum(!is.na(g[[nm]])), integer(1)), names(th))
   th
+}
+
+#' Seuils des gradients calculés sur les placettes IFN d'une GRECO
+#'
+#' Calcule, pour chaque gradient, des bornes de classes par **quantiles des placettes IFN
+#' de toute la GRECO** (quartiles pour 4 classes), et non plus des cellules de l'emprise :
+#' un même code de type veut ainsi dire la même chose dans toutes les SER d'une GRECO,
+#' y compris pour une forêt à cheval sur deux SER (mission 048). La grille IFN est un
+#' échantillon systématique de la forêt : ses quartiles approchent ceux de la surface
+#' forestière de la GRECO.
+#'
+#' Ce que la fonction reçoit est une **valeur par placette** déjà choisie par l'appelant,
+#' sur l'échelle de la carte (voir [greco_plot_values()]) ; aucune variable fine n'est lue
+#' ici (règle des 700 m). Les NA sont écartés gradient par gradient (le nombre de placettes
+#' peut différer d'un gradient à l'autre). Si les quantiles ne sont pas strictement
+#' croissants (trop d'ex aequo), la fonction s'arrête plutôt que de réduire en silence le
+#' nombre de classes.
+#'
+#' @param placettes Tableau (une ligne par placette) de colonnes numériques, une par
+#'   gradient ; un `sf` est accepté (la géométrie est ignorée).
+#' @param n_classes Vecteur nommé : nombre de classes par gradient (défaut : 4 partout).
+#' @param source Texte : d'où viennent les valeurs (par exemple « placettes IFN de la
+#'   GRECO D, prédiction hors sac du modèle »). Un vecteur nommé par gradient est accepté.
+#' @param min_placettes Effectif minimal par gradient (défaut 100, **provisoire** ; le pipeline réel passe 30 seulement en mode hors ligne, `offline: true`, dont l'extrait n'a que quelques dizaines de placettes) :
+#'   en dessous, la fonction s'arrête (des bornes sur trop peu de placettes ne tiennent pas).
+#' @return Comme [default_thresholds()] : liste nommée de bornes strictement croissantes,
+#'   attributs `provisoire = TRUE` (libellés provisoires), `source` et `n` par gradient.
+#' @examples
+#' set.seed(1)
+#' p <- data.frame(trophic = rnorm(300, 4.5), hydric = rnorm(300, -25, 8),
+#'                 bioclim = rnorm(300))
+#' th <- greco_thresholds(p, source = "placettes d'essai")
+#' thresholds_table(th)
+#' @export
+greco_thresholds <- function(placettes, n_classes = c(trophic = 4L, hydric = 4L, bioclim = 4L),
+                             source = "placettes IFN de la GRECO", min_placettes = 100L) {
+  g <- .drop_geom(placettes)
+  if (is.null(names(n_classes)) || anyNA(n_classes) || any(n_classes < 2)) {
+    stop("`n_classes` doit \u00eatre un vecteur nomm\u00e9 d'entiers >= 2.", call. = FALSE)
+  }
+  absents <- setdiff(names(n_classes), names(g))
+  if (length(absents)) {
+    stop("Gradients absents de `placettes` : ", paste(absents, collapse = ", "), ".",
+         call. = FALSE)
+  }
+  src <- if (length(source) == 1L) stats::setNames(rep(source, length(n_classes)), names(n_classes)) else
+    source[names(n_classes)]
+  if (anyNA(src)) stop("`source` doit \u00eatre un texte ou un vecteur nomm\u00e9 par gradient.",
+                       call. = FALSE)
+  nn <- integer(0)
+  th <- lapply(names(n_classes), function(nm) {
+    x <- g[[nm]]
+    if (!is.numeric(x)) stop("Le gradient `", nm, "` doit \u00eatre num\u00e9rique.", call. = FALSE)
+    x <- x[is.finite(x)]
+    if (length(x) < min_placettes) {
+      stop("Gradient `", nm, "` : ", length(x), " placette(s) seulement (minimum ", min_placettes,
+           ") ; bornes de GRECO non calcul\u00e9es.", call. = FALSE)
+    }
+    k <- as.integer(n_classes[[nm]])
+    b <- unname(stats::quantile(x, probs = seq_len(k - 1L) / k, names = FALSE))
+    if (is.unsorted(b, strictly = TRUE)) {
+      stop("Gradient `", nm, "` : bornes non strictement croissantes (trop de valeurs ",
+           "identiques) ; moins de ", k, " classes distinctes.", call. = FALSE)
+    }
+    nn[[nm]] <<- length(x)
+    b
+  })
+  names(th) <- names(n_classes)
+  attr(th, "provisoire") <- TRUE
+  attr(th, "source") <- src
+  attr(th, "n") <- nn[names(th)]
+  th
+}
+
+#' Table des seuils de la typologie
+#'
+#' Met en table les bornes de [default_thresholds()] ou [greco_thresholds()], avec leur
+#' source et le nombre de lignes sur lesquelles elles sont calculées : c'est la sortie
+#' `seuils_types.csv`, qui dit d'où viennent les bornes.
+#'
+#' @param thresholds Seuils (liste nommée avec attributs `source` et `n`).
+#' @return Un `data.frame` : `gradient`, `n_classes`, `bornes` (valeurs séparées par
+#'   `" | "`, 6 chiffres significatifs), `source`, `n_placettes` (nombre de lignes : placettes
+#'   ou cellules selon la source, dite dans `source`).
+#' @examples
+#' thresholds_table(default_thresholds(data.frame(trophic = 1:100, hydric = 1:100,
+#'                                                bioclim = 1:100)))
+#' @export
+thresholds_table <- function(thresholds) {
+  if (!is.list(thresholds) || is.null(names(thresholds)) || !length(thresholds)) {
+    stop("`thresholds` doit \u00eatre une liste nomm\u00e9e de seuils par gradient.", call. = FALSE)
+  }
+  nm <- names(thresholds)
+  src <- attr(thresholds, "source"); n <- attr(thresholds, "n")
+  data.frame(
+    gradient = nm,
+    n_classes = vapply(thresholds, function(b) length(b) + 1L, integer(1)),
+    bornes = vapply(thresholds, function(b) paste(format(signif(b, 6), trim = TRUE),
+                                                  collapse = " | "), ""),
+    source = if (is.null(src)) NA_character_ else unname(src[nm]),
+    n_placettes = if (is.null(n)) NA_integer_ else as.integer(unname(n[nm])),
+    row.names = NULL, stringsAsFactors = FALSE)
+}
+
+#' Valeur de chaque gradient aux placettes IFN, sur l'échelle de la carte
+#'
+#' Prépare le tableau que [greco_thresholds()] découpe en quartiles. Choix (mission 048,
+#' mesures sur le store de la mission 044) :
+#'
+#' * **trophique** : prédiction **hors sac** (OOB) du modèle aux placettes, c'est-à-dire la
+#'   grandeur cartographiée (sortie d'un modèle, plus resserrée que la valeur observée) ;
+#'   chaque placette est prédite sans l'avoir servi à l'ajuster. L'étanchéité n'est pas totale :
+#'   l'encodage de la lithologie du modèle trophique est fait avec toute la partie d'apprentissage
+#'   (`oof = FALSE`, choix de la mission 035), si bien que la valeur de la placette y entre un peu ;
+#'   la prédiction OOB est donc légèrement optimiste ;
+#' * **hydrique** : l'indice calculé aux placettes (`-Istress`, BILJOU, sans relief fin :
+#'   règle des 700 m). La carte hydrique n'est pas un modèle mais le même calcul avec
+#'   le rayonnement de la pente ; la prédiction du modèle hydrique n'est pas la grandeur
+#'   cartographiée et n'est pas utilisée. Les deux échelles ne sont **pas identiques**
+#'   (relief fin et réserve utile de la maille absents des placettes) ;
+#' * **bioclimat** : le score de [apply_bioclim()] aux placettes (même axe que la carte).
+#'
+#' @param placettes Tableau des placettes (colonnes `id_placette`, `hydric`, `bioclim`) ;
+#'   un `sf` est accepté.
+#' @param modele_trophique Modèle `sylvo_gradient` de méthode `ranger` ([fit_gradient()]).
+#' @param donnees_trophiques Données passées à [fit_gradient()] pour ce modèle (les lignes
+#'   ajustées sont `modele_trophique$rows` ; colonne `id_placette`).
+#' @return Un `data.frame` `trophic`, `hydric`, `bioclim`, une ligne par placette de
+#'   `placettes` (NA là où la valeur manque ou où la placette n'a pas servi au modèle).
+#' @examples
+#' \dontrun{
+#' greco_plot_values(ifn_gradients, models$trophic, train$trophic)
+#' }
+#' @export
+greco_plot_values <- function(placettes, modele_trophique, donnees_trophiques) {
+  if (!inherits(modele_trophique, "sylvo_gradient") || !identical(modele_trophique$method, "ranger")) {
+    stop("`modele_trophique` doit \u00eatre un mod\u00e8le ranger de fit_gradient().", call. = FALSE)
+  }
+  p <- .drop_geom(placettes)
+  d <- .drop_geom(donnees_trophiques)
+  oob <- modele_trophique$fit$predictions
+  if (length(oob) != length(modele_trophique$rows)) {
+    stop("Pr\u00e9dictions hors sac absentes du mod\u00e8le.", call. = FALSE)
+  }
+  if (!all(c("id_placette", "hydric", "bioclim") %in% names(p)) || !"id_placette" %in% names(d)) {
+    stop("`placettes` doit avoir les colonnes id_placette, hydric, bioclim.", call. = FALSE)
+  }
+  id <- d$id_placette[modele_trophique$rows]
+  data.frame(trophic = as.numeric(oob[match(p$id_placette, id)]),
+             hydric = as.numeric(p$hydric), bioclim = as.numeric(p$bioclim))
 }
 
 .prefixes_gradients <- function(noms) {
@@ -378,7 +534,8 @@ gradient_info <- function(methode_hydrique = NULL, bioclim_axis = NULL) {
 #' celle de la **classe du gradient** sur toutes les lignes de `gradients` (toutes les
 #' cellules), **avant fusion** des types rares : ce n'est pas la moyenne du type.
 #' Exemple : `Richesse du sol : pauvre (2/4, indice moyen 4,6)`. Les classes étant des
-#' quantiles provisoires ([default_thresholds()]), les mots sont **provisoires** (version
+#' quantiles provisoires ([default_thresholds()]) ou de quartiles de placettes
+#' ([greco_thresholds()], le libellé de statut le dit), les mots sont **provisoires** (version
 #' neutre) et ne sont pas des noms écologiques ; un gradient dont le sens n'est pas établi est
 #' dit seulement « classe k sur n ». Un type qui a absorbé des types rares ([merge_rare()])
 #' le dit dans le libellé long.
@@ -393,8 +550,9 @@ gradient_info <- function(methode_hydrique = NULL, bioclim_axis = NULL) {
 #'   de chaque classe ; `NULL` : pas de moyenne.
 #' @param vocabulary Vocabulaire ([read_type_vocabulary()]).
 #' @return Un `data.frame` : `type`, `libelle_court` (légendes de carte : `T2-H1-B2 ·
-#'   pauvre (2/4) · faible (1/3) · chaud (2/2)`, mots dans l'ordre du code), `libelle_long`
-#'   (tables, fiches), `libelle_statut` (« provisoire, seuils par quantiles »). Un code qui
+#'   pauvre (2/4) · faible (1/3) · chaud et sec (2/2)`, mots dans l'ordre du code), `libelle_long`
+#'   (tables, fiches), `libelle_statut` (« provisoire, seuils par quantiles » ; « provisoire,
+#'   quartiles des placettes IFN de la GRECO » pour les seuils de [greco_thresholds()]). Un code qui
 #'   ne se lit pas garde le code seul.
 #' @examples
 #' set.seed(1)
@@ -458,6 +616,10 @@ type_labels <- function(types, thresholds, info = NULL, merges = NULL, gradients
     c(paste0(tp, " \u00b7 ", paste(court, collapse = " \u00b7 ")), paste0(tp, " \u00b7 ", l))
   }
   r <- vapply(types, un, character(2))
+  src <- attr(thresholds, "source")
+  statut <- if (!is.null(src) && all(grepl("placettes IFN", src, fixed = TRUE))) {
+    "provisoire, quartiles des placettes IFN de la GRECO"
+  } else "provisoire, seuils par quantiles"
   data.frame(type = types, libelle_court = unname(r[1, ]), libelle_long = unname(r[2, ]),
-             libelle_statut = "provisoire, seuils par quantiles", stringsAsFactors = FALSE)
+             libelle_statut = statut, stringsAsFactors = FALSE)
 }

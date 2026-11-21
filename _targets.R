@@ -254,7 +254,10 @@ pipeline <- list(
       out_dir = cfg$out_dir, ser_code = cfg$ser_code,
       types = type_map$raster, type_legend = type_legend,
       gradients = gradient_map, uncertainty = uncertainty,
-      tables = list(types = type_table, especes_indicatrices = indicator,
+      tables = list(types = type_table,
+                    seuils_types = transform(sylvostation::thresholds_table(thresholds),
+                                             synthetic = TRUE),
+                    especes_indicatrices = indicator,
                     fertilite = fertility, cle_terrain = key_lines,
                     cle_resume = key_summary, validation_stats = val_stats,
                     validation_regional_ifn = val_regional,
@@ -751,7 +754,17 @@ if (!isTRUE(cfg$demo)) {
 
     # --- typologie, caracterisation, cle ------------------------------------------------
     tar_target(cells, terra::as.data.frame(gradient_map, cells = TRUE, na.rm = TRUE)),
-    tar_target(thresholds, sylvostation::default_thresholds(cells[, grad])),
+    # mission 048 : bornes = quartiles des placettes IFN de toute la GRECO (pas des cellules de
+    # l'emprise), pour qu'un code de type ait le meme sens dans toutes les SER de la GRECO.
+    # Valeur aux placettes sur l'echelle de la carte, sans variable fine (regle des 700 m).
+    tar_target(placettes_greco, sylvostation::greco_plot_values(
+      ifn_gradients, models$trophic, train$trophic)),
+    tar_target(thresholds, sylvostation::greco_thresholds(placettes_greco, source = c(
+      trophic = paste0("placettes IFN de la GRECO ", greco, " : prediction hors sac du modele"),
+      hydric = paste0("placettes IFN de la GRECO ", greco, " : -Istress calcule, sans relief fin"),
+      bioclim = paste0("placettes IFN de la GRECO ", greco, " : score de apply_bioclim")),
+      # 100 placettes minimum ; 30 seulement hors ligne (extrait d'une centaine de placettes)
+      min_placettes = if (hors_ligne) 30L else 100L)),
     tar_target(cell_types, sylvostation::discretise(cells[, grad], thresholds)),
     tar_target(plot_types, {
       d <- sf::st_drop_geometry(ifn_gradients)
@@ -855,7 +868,8 @@ if (!isTRUE(cfg$demo)) {
       } else NA,
       ecart_max_abs = if (NROW(hydric_grid$ecart)) max(hydric_grid$ecart$ecart_max_abs) else NA))),
     tar_target(outputs, {
-      tabs <- list(types = type_table, especes_indicatrices = indicator, fertilite = fertility,
+      tabs <- list(types = type_table, seuils_types = sylvostation::thresholds_table(thresholds),
+                   especes_indicatrices = indicator, fertilite = fertility,
                    cle_terrain = key_lines, cle_resume = key_summary,
                    validation_stats = val_stats,
                    fusions_types = attr(merged, "merges"),

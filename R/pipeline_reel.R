@@ -1324,7 +1324,7 @@ evidence_table_real <- function(f) {
              if (off || is.na(n_gbif) || n_gbif == 0) "Composante locale (pr\u00e9dicteurs fins, ancrages GBIF) non ex\u00e9cut\u00e9e." else
                "Composante locale trophique sur les ancrages GBIF.")),
     e("11. Typologie (seuils, fusion des types rares)", reel,
-      paste0(g("n_types"), " type(s) ; seuils provisoires par quantiles ; aucun type azonal reconnu (azonal = FALSE).")),
+      paste0(g("n_types"), " type(s) ; 4 classes par gradient, bornes = quartiles des placettes IFN de la GRECO (seuils_types.csv, libell\u00e9s provisoires ; bornes du mod\u00e8le r\u00e9gional, gard\u00e9es m\u00eame si la carte trophique locale est retenue ; trophique : pr\u00e9diction hors sac, non tout \u00e0 fait \u00e9tanche car l'encodage de la lithologie est fait sans mise \u00e0 l'\u00e9cart des placettes) ; placettes class\u00e9es avec ces bornes sur leur valeur trophique observ\u00e9e (flore), plus dispers\u00e9e que la pr\u00e9diction : classes extr\u00eames plus peupl\u00e9es en placettes qu'en surface ; aucun type azonal reconnu (azonal = FALSE).")),
     e("12. Caract\u00e9risation des types", reel, "Flore et arbres des placettes IFN de la GRECO."),
     e("13. Cl\u00e9 de d\u00e9termination terrain", if (isTRUE(g("key"))) reel else "non ex\u00e9cut\u00e9",
       if (isTRUE(g("key"))) "Observables not\u00e9s par l'IFN (pente, position, humus)." else
@@ -1384,9 +1384,10 @@ evidence_table_real <- function(f) {
     "La couche hydric de la carte est -Istress ", maille, ". Placettes IFN : Istress sans k, sur la ",
     "RU de la placette (r\u00e8gle des 700 m) ; carte et placettes ne sont pas \u00e0 la m\u00eame ",
     "\u00e9chelle (RU de la placette contre m\u00e9diane de la maille, plat contre pente). ",
-    "Les placettes IFN sont discr\u00e9tis\u00e9es avec les seuils de la carte hydrique alors que leur ",
-    "Istress est calcul\u00e9 sans k : cet \u00e9cart d'\u00e9chelle peut d\u00e9placer des placettes d'un type ",
-    "hydrique \u00e0 l'autre et changer les fusions de types rares (merge_rare) ; le calcul n'est ",
+    "Les bornes hydriques sont les quartiles de l'Istress des placettes IFN de la GRECO (mission ",
+    "048), appliqu\u00e9s \u00e0 une carte dont l'Istress est calcul\u00e9 avec k : cet \u00e9cart d'\u00e9chelle ",
+    "d\u00e9place des cellules d'un type hydrique \u00e0 l'autre (classes extr\u00eames in\u00e9gales) et peut ",
+    "changer les fusions de types rares (merge_rare) ; le calcul n'est ",
     "pas corrig\u00e9. TWI, MRVBF et ",
     "hauteur_reseau sont des pr\u00e9dicteurs du seul mod\u00e8le local trophique (ancrages GBIF) ; la ",
     "composante hydrique locale passe par Istress seul. Limites : (a) k en ciel clair appliqu\u00e9 au ",

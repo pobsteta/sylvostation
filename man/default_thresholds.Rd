@@ -6,20 +6,22 @@
 \usage{
 default_thresholds(
   gradients,
-  n_classes = c(trophic = 4L, hydric = 3L, bioclim = 2L)
+  n_classes = c(trophic = 4L, hydric = 4L, bioclim = 4L)
 )
 }
 \arguments{
 \item{gradients}{Tableau de gradients (colonnes numériques).}
 
 \item{n_classes}{Vecteur nommé : nombre de classes par gradient. Les noms sont
-ceux des colonnes de \code{gradients}. Défaut provisoire : 4 trophiques, 3 hydriques,
-2 bioclimats (le nombre de bioclimats dépend de l'amplitude altitudinale de la
-SER, 1 à 5 selon le brief).}
+ceux des colonnes de \code{gradients}. Défaut : 4 classes par gradient (mission 048,
+décision de Pascal du 2026-11-21).}
 }
 \value{
 Une liste nommée de vecteurs de seuils croissants (une classe de plus que
-de seuils), avec l'attribut \code{provisoire = TRUE}.
+de seuils), avec l'attribut \code{provisoire = TRUE} et les attributs \code{source} et \code{n}
+(vecteurs nommés : d'où viennent les seuils, sur combien de lignes), lus par
+\code{\link[=thresholds_table]{thresholds_table()}}. Ces seuils sont ceux de la \strong{démonstration} : quantiles des
+cellules de l'emprise ; en mode réel, voir \code{\link[=greco_thresholds]{greco_thresholds()}}.
 }
 \description{
 Calcule, pour chaque gradient, des seuils par \strong{quantiles} (classes de même

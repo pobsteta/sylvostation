@@ -347,7 +347,9 @@ etapes_tab <- data.frame(
     paste0(if (synth) "200" else "500", " arbres, 5 plis, graine 1"),
     paste0("trouble de Linke 3,0 ; albédo 0,2 ; pas de 0,5 h ; pas de k 0,02 ; 30 cellules de contrôle par maille ; ",
            if (ru_apprise) "réserve utile apprise (médiane par maille en repli)" else "réserve utile par maille"),
-    "seuils par quantiles ; fusion sous 1 % de la surface ou 15 placettes",
+    paste0(if (synth) "4 classes par gradient, quantiles des cellules de l'emprise"
+           else "4 classes par gradient, quartiles des placettes IFN de la GRECO (seuils_types)",
+           " ; fusion sous 1 % de la surface ou 15 placettes"),
     "âge de référence ; essence",
     "profondeur 5 ; accord visé 70 %",
     "repères du brief : R² 0,36 (trophique), 0,43 (hydrique), 0,52 (bioclimat)"),
@@ -357,7 +359,8 @@ etapes_tab <- data.frame(
     "Placettes : prédicteurs à maille large seulement (climat de 8 km).",
     "Modèles des placettes : maille large seulement.",
     "Variable fine calculée sur la grille seule ; Istress des placettes sans k.",
-    "Les placettes sont discrétisées avec les seuils de la carte.",
+    if (synth) "Les placettes sont discrétisées avec les seuils de la carte." else
+      "Bornes calculées sur les placettes (prédiction hors sac pour le trophique, non tout à fait étanche : l'encodage de la lithologie est fait sur toute la partie d'apprentissage ; Istress et score bioclimatique calculés sans variable fine). Si la carte trophique locale est retenue, les bornes restent celles du modèle régional. Les placettes sont classées avec ces bornes sur leur valeur trophique observée (flore), plus dispersée que la prédiction : les classes extrêmes sont plus peuplées en placettes qu'en surface.",
     "Flore et arbres des placettes, aucune variable fine.",
     "Observables du relevé IFN, sans coordonnées.",
     "-"),
@@ -394,8 +397,8 @@ if (raster_ok("types.tif")) {
 
 ### Carte des types de stations
 
-Types obtenus par croisement de classes aux **seuils provisoires** (quantiles, non
-validés par un écologue), les types rares étant fusionnés avec le plus proche. Le code d'un
+Types obtenus par croisement de **4 classes par gradient** (bornes provisoires, non
+validées par un écologue ; d'où elles viennent : tableau ci-dessous), les types rares étant fusionnés avec le plus proche. Le code d'un
 type est `T` (trophique), `H` (hydrique), `B` (bioclimat) suivis du numéro de classe. Chaque
 type porte un **libellé provisoire** (seuils par quantiles, sans nom écologique) : le rang de
 la classe, un mot par gradient quand le code en établit le sens, et la **moyenne de la classe**
@@ -549,6 +552,20 @@ tab(ep_aff, larg = c(3.4, 2.2, 1.6, 8.6))
 ## Types de stations
 
 ```{r}
+#| results: asis
+seuils <- lire("seuils_types")
+if (!is.null(seuils)) {
+  cat(if (synth) paste0("**Bornes des classes** (démonstration : quantiles des cellules de ",
+                        "l'emprise, résultat synthétique) :\n\n") else
+    paste0("**Bornes des classes** : quartiles des placettes IFN de toute la GRECO, et non des ",
+           "cellules de l'emprise, pour qu'un code de type ait le même sens dans toutes les SER de ",
+           "la GRECO. La carte, plus dispersée que les placettes sur l'hydrique (relief fin absent ",
+           "des placettes, règle des 700 m), peuple inégalement les classes extrêmes :\n\n"))
+  tab(seuils, larg = c(2.2, 1.8, 4.5, 6, 1.8))
+}
+```
+
+```{r}
 ty <- lire("types")
 col_lib <- intersect(c("libelle_court", "libelle_long", "libelle_statut"), names(ty))
 tab(if (is.null(ty)) ty else ty[, setdiff(names(ty), col_lib), drop = FALSE])
@@ -557,7 +574,7 @@ tab(if (is.null(ty)) ty else ty[, setdiff(names(ty), col_lib), drop = FALSE])
 ```{r}
 #| results: asis
 if (!is.null(ty) && "libelle_long" %in% names(ty)) {
-  cat("**Libellés des types** (provisoires, seuils par quantiles ; `Istress` en unités ",
+  cat("**Libellés des types** (provisoires, quartiles des placettes IFN de la GRECO en mode réel, quantiles des cellules en démonstration ; `Istress` en unités ",
       "d'Istress, plus la valeur est grande, plus la contrainte est forte ; la valeur moyenne est celle de la ",
       "classe du gradient sur toutes les cellules, avant fusion des types rares, et non la ",
       "moyenne du type ; dans l'unité du gradient quand elle est établie) :\n\n", sep = "")
