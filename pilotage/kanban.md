@@ -27,7 +27,7 @@
 
 - [048-classes-greco](missions/048-classes-greco.md) · cycle 5 · dev · 4 classes par gradient, quartiles sur les placettes IFN de la GRECO ; après 047
 
-- [047-libelles-types](missions/047-libelles-types.md) · cycle 5 · dev · libellé descriptif provisoire à côté du code de type
+
 
 
 
@@ -39,6 +39,8 @@
 
 
 ## Terminé
+
+- [047-libelles-types](missions/047-libelles-types.md) · cycle 5 · dev · libellé « mot (k/n) » à côté de chaque type, mots dans inst/extdata/vocabulaire_types.csv (neutres, à régler avec Pascal)
 
 - [046-suites-run-044](missions/046-suites-run-044.md) · cycle 5 · dev · légende sous la carte, RU apprise dite, IC des R² (trophique 0,231 [0,122 ; 0,317]), bioclimat sans R² par choix ; hausse trophique = climat retiré
 
