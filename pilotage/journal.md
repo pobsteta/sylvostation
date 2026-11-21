@@ -434,3 +434,4 @@
 2026-11-21 · Claude (orchestrateur) · 047 · mineurs renvoyés au dev ; mots du vocabulaire gardés neutres en attendant Pascal.
 2026-11-21 · dev · 047 · retouches de relecture (2e09a1c) : « moyenne de la classe » au lieu de « bornes », « interm. » supprimé, moyenne de classe (et non du type) dite au rapport et au roxygen, SOURCES.md complété ; tests touchés verts, ASCII et check_pkgdown OK.
 2026-11-21 · Claude (orchestrateur) · 047 · intégrée (e91bea4, merge) ; diff des retouches relu. Suite complète lancée sur la tête ; mission 048 lancée sur cette tête.
+2026-11-21 · Pascal · 047/048 · mots du bioclimat : « frais et humide / chaud et sec » (l'axe mêle température et P − ETP). Déclinaison de l'orchestrateur pour 4 classes : très frais et humide / frais et humide / chaud et sec / très chaud et sec ; confiée au dev de 048 (même fichier vocabulaire_types.csv).
