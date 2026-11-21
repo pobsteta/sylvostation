@@ -398,9 +398,11 @@ Types obtenus par croisement de classes aux **seuils provisoires** (quantiles, n
 validés par un écologue), les types rares étant fusionnés avec le plus proche. Le code d'un
 type est `T` (trophique), `H` (hydrique), `B` (bioclimat) suivis du numéro de classe. Chaque
 type porte un **libellé provisoire** (seuils par quantiles, sans nom écologique) : le rang de
-la classe, le sens du gradient quand le code l'établit et les bornes de la classe ; la légende
-de la carte donne, dans l'ordre du code, un mot par gradient (trophie, hydrique, bioclimat ;
-`interm.` pour une classe intermédiaire). Un nom écologique (guides de stations) reste à faire.
+la classe, un mot par gradient quand le code en établit le sens, et la **moyenne de la classe**
+du gradient (sur toutes les cellules, avant fusion des types rares : ce n'est pas la moyenne du
+type). La légende de la carte donne, dans l'ordre du code, le mot et le rang de chaque gradient
+(Richesse du sol, Alimentation en eau, Climat). Un nom écologique (guides de stations) reste à
+faire.
 
 ```{r}
 #| label: carte-types
@@ -556,8 +558,9 @@ tab(if (is.null(ty)) ty else ty[, setdiff(names(ty), col_lib), drop = FALSE])
 #| results: asis
 if (!is.null(ty) && "libelle_long" %in% names(ty)) {
   cat("**Libellés des types** (provisoires, seuils par quantiles ; `Istress` en unités ",
-      "d'Istress, plus la valeur est grande, plus la contrainte est forte ; bornes dans l'unité ",
-      "du gradient quand elle est établie) :\n\n", sep = "")
+      "d'Istress, plus la valeur est grande, plus la contrainte est forte ; la valeur moyenne est celle de la ",
+      "classe du gradient sur toutes les cellules, avant fusion des types rares, et non la ",
+      "moyenne du type ; dans l'unité du gradient quand elle est établie) :\n\n", sep = "")
   tab(data.frame(Type = ty$type, `Libellé` = ty$libelle_long, check.names = FALSE),
       larg = c(2.2, 13.6))
 }

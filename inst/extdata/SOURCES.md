@@ -79,6 +79,14 @@ Extraits le 2026-11-16, mission 001 (voir `docs/referentiels.md`, § 5 et § 7).
   `non_classe`, `validated = FALSE` jusqu'à relecture de Pascal). Les classes ne sont pas
   une nomenclature du BRGM.
 
+## `vocabulaire_types.csv` (mission 047)
+
+- **Nature :** travail de l'équipe (pas une donnée tierce). Mots provisoires et neutres des
+  libellés de types (`gradient`, `nom` du gradient pour le forestier, `n` classes, `rang`,
+  `mot`), lus par `read_type_vocabulary()` : on change un mot sans toucher au code. Ce ne
+  sont pas des noms écologiques ; ils sont à régler avec Pascal.
+- **Licence :** celle du dépôt.
+
 ## `synth_indicateurs.csv` (SYNTHÉTIQUE)
 
 - **Nature :** valeurs indicatrices **fabriquées** (tirage uniforme, graine 2026), colonne

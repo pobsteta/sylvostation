@@ -38,7 +38,9 @@ ne se lit pas garde le code seul.
 Donne à chaque type (\code{T2-H1-B2}) un libellé qui parle au forestier, affiché à côté du
 code : pour chaque gradient, un \strong{mot} du vocabulaire (\code{\link[=read_type_vocabulary]{read_type_vocabulary()}}), le rang
 de la classe (\code{k/n}) et, si \code{gradients} est donné, la \strong{valeur moyenne} de la classe
-dans l'unité du gradient quand elle est établie (\code{\link[=gradient_info]{gradient_info()}}).
+dans l'unité du gradient quand elle est établie (\code{\link[=gradient_info]{gradient_info()}}). Cette moyenne est
+celle de la \strong{classe du gradient} sur toutes les lignes de \code{gradients} (toutes les
+cellules), \strong{avant fusion} des types rares : ce n'est pas la moyenne du type.
 Exemple : \verb{Richesse du sol : pauvre (2/4, indice moyen 4,6)}. Les classes étant des
 quantiles provisoires (\code{\link[=default_thresholds]{default_thresholds()}}), les mots sont \strong{provisoires} (version
 neutre) et ne sont pas des noms écologiques ; un gradient dont le sens n'est pas établi est

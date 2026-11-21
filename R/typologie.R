@@ -374,7 +374,9 @@ gradient_info <- function(methode_hydrique = NULL, bioclim_axis = NULL) {
 #' Donne à chaque type (`T2-H1-B2`) un libellé qui parle au forestier, affiché à côté du
 #' code : pour chaque gradient, un **mot** du vocabulaire ([read_type_vocabulary()]), le rang
 #' de la classe (`k/n`) et, si `gradients` est donné, la **valeur moyenne** de la classe
-#' dans l'unité du gradient quand elle est établie ([gradient_info()]).
+#' dans l'unité du gradient quand elle est établie ([gradient_info()]). Cette moyenne est
+#' celle de la **classe du gradient** sur toutes les lignes de `gradients` (toutes les
+#' cellules), **avant fusion** des types rares : ce n'est pas la moyenne du type.
 #' Exemple : `Richesse du sol : pauvre (2/4, indice moyen 4,6)`. Les classes étant des
 #' quantiles provisoires ([default_thresholds()]), les mots sont **provisoires** (version
 #' neutre) et ne sont pas des noms écologiques ; un gradient dont le sens n'est pas établi est
