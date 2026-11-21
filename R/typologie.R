@@ -623,3 +623,39 @@ type_labels <- function(types, thresholds, info = NULL, merges = NULL, gradients
   data.frame(type = types, libelle_court = unname(r[1, ]), libelle_long = unname(r[2, ]),
              libelle_statut = statut, stringsAsFactors = FALSE)
 }
+
+#' Couleurs des types de stations
+#'
+#' Une couleur par type, partagée par toutes les cartes qui dessinent les types (rapport).
+#' Pour un code `Tn-Hn-Bn` : la **teinte** donne la classe trophique (T : bleu, orange, vert, rose), la **clarté** la
+#' classe hydrique (H, la plus sèche la plus sombre) et la **saturation** et un léger décalage
+#' de teinte le bioclimat (B). La clarté, qui ne dépend pas de la teinte, reste lisible pour les
+#' daltoniens et sépare toujours les classes hydriques ; teinte et saturation le sont moins. Deux
+#' types voisins (un seul gradient change) diffèrent donc toujours par l'un des trois
+#' canaux. La séparation n'est **pas garantie** pour toutes les formes de daltonisme : la
+#' légende donne le code de chaque type. Si un code n'a pas la forme `Tn-Hn-Bn` (`n` de 1
+#' à 4), tous les types reçoivent la palette qualitative `"Dark 3"` de
+#' [grDevices::hcl.colors()] (repli).
+#'
+#' @param types Vecteur de codes de types (`"T1-H2-B3"`), par exemple `legende$type`.
+#' @return Un vecteur de couleurs hexadécimales, de même longueur et dans le même ordre que
+#'   `types` ; deux codes identiques reçoivent la même couleur.
+#' @examples
+#' type_colours(c("T1-H1-B1", "T4-H3-B2"))
+#' @export
+type_colours <- function(types) {
+  types <- as.character(types)
+  if (!length(types)) return(character(0))
+  m <- regmatches(types, regexec("^T([1-4])-H([1-4])-B([1-4])$", types))
+  if (!all(lengths(m) == 4L)) {
+    u <- unique(types)
+    return(unname(stats::setNames(grDevices::hcl.colors(length(u), "Dark 3"), u)[types]))
+  }
+  k <- matrix(as.integer(vapply(m, function(z) z[2:4], character(3))), nrow = 3)
+  # valeurs retenues par une recherche locale qui maximise l'ecart de couleur (CIELAB) entre
+  # types voisins, en vision normale et simulee deutan/protan (mission 049)
+  teinte <- c(250, 30, 115, 310)[k[1, ]] + c(-15, -6, -2, 44)[k[3, ]]
+  clarte <- c(33, 49, 66, 82)[k[2, ]]
+  chroma <- c(20, 50, 95, 95)[k[3, ]]
+  grDevices::hcl(h = teinte %% 360, c = chroma, l = clarte, fixup = TRUE)
+}

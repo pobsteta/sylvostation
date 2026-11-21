@@ -5,6 +5,17 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 049 : défauts du rapport du run 048
+
+- Carte des types du rapport : la légende passe sous la carte, sur deux colonnes, et chaque
+  libellé est lu en entier (il sortait de la page à droite).
+- Nouvelle fonction `type_colours()` : une couleur par type (teinte = trophique, clarté =
+  hydrique, saturation = bioclimat), plus séparée que l'ancienne palette `Dark 3` pour 25
+  types ; le rapport en porte une copie (test d'égalité).
+- État de preuve (étape 6 bis et limite d) : le texte dit la RU réellement utilisée, RU apprise
+  complétée par la RU de maille là où elle manque, ou RU de maille si `ru_carte: maille`
+  (fait `ru_carte` de `evidence_table_real()`). Aucun calcul ne change.
+
 ## Mission 048 : 4 classes par gradient, bornes calculées sur la GRECO
 
 - Les trois gradients (trophique, hydrique, bioclimat) sont découpés en **4 classes**

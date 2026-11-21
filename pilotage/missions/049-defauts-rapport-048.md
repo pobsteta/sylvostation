@@ -7,7 +7,7 @@
 preuve. Le rapport doit être lisible et dire ce que fait vraiment la carte (accord de Pascal,
 2026-11-21).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** corriger dans le rapport du run 048 la légende des types (lisible en entier), la palette des 25 types (mieux séparée, partagée) et le texte de l'état de preuve (RU apprise ou de maille selon `ru_carte`), sans changer aucun calcul.
 
 ## Les trois défauts (constatés par l'orchestrateur, rapport `data/sorties/D11_run048/D11/rapport.pdf`)
 

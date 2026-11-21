@@ -409,7 +409,7 @@ faire.
 
 ```{r}
 #| label: carte-types
-#| fig-height: 5.2
+#| fig-height: 6.0
 #| fig-width: 6.5
 #| fig-cap: !expr 'paste0("Carte des types de stations. ", legende_crs)'
 tp <- lire_raster("types.tif")
@@ -418,15 +418,33 @@ tp_f <- terra::as.factor(tp)
 # libellé court à côté du code (mission 047) ; sans colonne de libellé (ancienne sortie) : le code seul
 etiq <- if ("libelle_court" %in% names(leg)) leg$libelle_court else leg$type
 levels(tp_f) <- data.frame(id = leg$id, type = leg$type)
-col_types <- grDevices::hcl.colors(nrow(leg), "Dark 3")
-terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 12),
+# couleurs des types (mission 049) : teinte = trophique, clarté = hydrique, saturation = bioclimat.
+# Copie de type_colours() du paquet (le rapport n'appelle pas le paquet) ; un test vérifie l'égalité.
+couleurs_types <- function(types) {
+  types <- as.character(types)
+  m <- regmatches(types, regexec("^T([1-4])-H([1-4])-B([1-4])$", types))
+  if (!length(types) || !all(lengths(m) == 4L)) {
+    u <- unique(types)
+    return(unname(stats::setNames(grDevices::hcl.colors(length(u), "Dark 3"), u)[types]))
+  }
+  k <- matrix(as.integer(vapply(m, function(z) z[2:4], character(3))), nrow = 3)
+  teinte <- c(250, 30, 115, 310)[k[1, ]] + c(-15, -6, -2, 44)[k[3, ]]
+  clarte <- c(33, 49, 66, 82)[k[2, ]]
+  chroma <- c(20, 50, 95, 95)[k[3, ]]
+  grDevices::hcl(h = teinte %% 360, c = chroma, l = clarte, fixup = TRUE)
+}
+col_types <- couleurs_types(leg$type)
+# la carte occupe le haut de la page, la légende (deux colonnes, libellés entiers) le bas
+graphics::layout(matrix(1:2, ncol = 1), heights = c(3.9, 2.1))
+terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 1),
             legend = FALSE)
 echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
-# légende des types tracée APRÈS le contour, dans la marge droite : rien ne passe dessus
-u <- graphics::par("usr")
-graphics::legend(x = u[2], y = mean(u[3:4]), legend = etiq, fill = col_types, cex = 0.5,
+graphics::par(mar = c(0, 0.5, 1.2, 0.5))
+graphics::plot.new()
+graphics::legend("top", legend = etiq, fill = col_types, cex = 0.58, ncol = 2, bty = "n",
                  title = if ("libelle_court" %in% names(leg)) "Type (trophie, hydrique, bioclimat ; provisoire)" else "Type",
-                 bg = "white", box.col = NA, xjust = 0, yjust = 0.5, xpd = NA)
+                 x.intersp = 0.6, text.width = NULL, xpd = NA)
+graphics::layout(1)
 ```
 
 **Limites de cette carte.** Les types viennent de seuils provisoires et de modèles
