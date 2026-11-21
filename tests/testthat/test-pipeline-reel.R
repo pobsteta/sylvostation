@@ -819,6 +819,10 @@ test_that("evidence_table_real : ligne 6 bis de la carte hydrique de 25 m (missi
   expect_true(all(e$etat[e$dans_ce_run == "oui"] == "réel réduit"))
   expect_true(grepl("bornes hydriques sont les quartiles", l$detail, fixed = TRUE))
   expect_true(grepl("merge_rare", l$detail, fixed = TRUE))
+  # mission 048 : classement des placettes sur la valeur trophique observee, dit a l'etat de preuve
+  l11 <- e$detail[grepl("^11", e$etape)]
+  expect_true(grepl("valeur trophique observée (flore)", l11, fixed = TRUE))
+  expect_true(grepl("classes extrêmes plus peuplées", l11, fixed = TRUE))
   # toute autre méthode que biljou_topo : état « repli »
   for (m in c("biljou_climatique", "climatique_etp_safran", "repli_ru")) {
     f$methode_hydrique_carte <- m
