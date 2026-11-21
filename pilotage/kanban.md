@@ -25,6 +25,8 @@
 
 ## Planifié
 
+- [045-pluie-chelsa](missions/045-pluie-chelsa.md) · cycle 5 · acquereur puis dev · après le run 044
+
 
 
 
