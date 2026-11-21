@@ -762,7 +762,9 @@ if (!isTRUE(cfg$demo)) {
     tar_target(thresholds, sylvostation::greco_thresholds(placettes_greco, source = c(
       trophic = paste0("placettes IFN de la GRECO ", greco, " : prediction hors sac du modele"),
       hydric = paste0("placettes IFN de la GRECO ", greco, " : -Istress calcule, sans relief fin"),
-      bioclim = paste0("placettes IFN de la GRECO ", greco, " : score de apply_bioclim")))),
+      bioclim = paste0("placettes IFN de la GRECO ", greco, " : score de apply_bioclim")),
+      # 100 placettes minimum ; 30 seulement hors ligne (extrait d'une centaine de placettes)
+      min_placettes = if (hors_ligne) 30L else 100L)),
     tar_target(cell_types, sylvostation::discretise(cells[, grad], thresholds)),
     tar_target(plot_types, {
       d <- sf::st_drop_geometry(ifn_gradients)

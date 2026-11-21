@@ -27,7 +27,10 @@ mesures sur le store de la mission 044) :
 \itemize{
 \item \strong{trophique} : prédiction \strong{hors sac} (OOB) du modèle aux placettes, c'est-à-dire la
 grandeur cartographiée (sortie d'un modèle, plus resserrée que la valeur observée) ;
-chaque placette est prédite sans l'avoir servi à l'ajuster ;
+chaque placette est prédite sans l'avoir servi à l'ajuster. L'étanchéité n'est pas totale :
+l'encodage de la lithologie du modèle trophique est fait avec toute la partie d'apprentissage
+(\code{oof = FALSE}, choix de la mission 035), si bien que la valeur de la placette y entre un peu ;
+la prédiction OOB est donc légèrement optimiste ;
 \item \strong{hydrique} : l'indice calculé aux placettes (\code{-Istress}, BILJOU, sans relief fin :
 règle des 700 m). La carte hydrique n'est pas un modèle mais le même calcul avec
 le rayonnement de la pente ; la prédiction du modèle hydrique n'est pas la grandeur

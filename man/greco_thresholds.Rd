@@ -8,7 +8,7 @@ greco_thresholds(
   placettes,
   n_classes = c(trophic = 4L, hydric = 4L, bioclim = 4L),
   source = "placettes IFN de la GRECO",
-  min_placettes = 30L
+  min_placettes = 100L
 )
 }
 \arguments{
@@ -20,7 +20,7 @@ gradient ; un \code{sf} est accepté (la géométrie est ignorée).}
 \item{source}{Texte : d'où viennent les valeurs (par exemple « placettes IFN de la
 GRECO D, prédiction hors sac du modèle »). Un vecteur nommé par gradient est accepté.}
 
-\item{min_placettes}{Effectif minimal par gradient (défaut 30, \strong{provisoire} ; l'extrait hors ligne n'a que quelques dizaines de placettes) :
+\item{min_placettes}{Effectif minimal par gradient (défaut 100, \strong{provisoire} ; le pipeline réel passe 30 seulement en mode hors ligne, \code{offline: true}, dont l'extrait n'a que quelques dizaines de placettes) :
 en dessous, la fonction s'arrête (des bornes sur trop peu de placettes ne tiennent pas).}
 }
 \value{

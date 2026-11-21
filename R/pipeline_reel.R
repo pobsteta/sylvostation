@@ -1324,7 +1324,7 @@ evidence_table_real <- function(f) {
              if (off || is.na(n_gbif) || n_gbif == 0) "Composante locale (pr\u00e9dicteurs fins, ancrages GBIF) non ex\u00e9cut\u00e9e." else
                "Composante locale trophique sur les ancrages GBIF.")),
     e("11. Typologie (seuils, fusion des types rares)", reel,
-      paste0(g("n_types"), " type(s) ; 4 classes par gradient, bornes = quartiles des placettes IFN de la GRECO (seuils_types.csv, libell\u00e9s provisoires) ; aucun type azonal reconnu (azonal = FALSE).")),
+      paste0(g("n_types"), " type(s) ; 4 classes par gradient, bornes = quartiles des placettes IFN de la GRECO (seuils_types.csv, libell\u00e9s provisoires ; bornes du mod\u00e8le r\u00e9gional, gard\u00e9es m\u00eame si la carte trophique locale est retenue ; trophique : pr\u00e9diction hors sac, non tout \u00e0 fait \u00e9tanche car l'encodage de la lithologie est fait sans mise \u00e0 l'\u00e9cart des placettes) ; aucun type azonal reconnu (azonal = FALSE).")),
     e("12. Caract\u00e9risation des types", reel, "Flore et arbres des placettes IFN de la GRECO."),
     e("13. Cl\u00e9 de d\u00e9termination terrain", if (isTRUE(g("key"))) reel else "non ex\u00e9cut\u00e9",
       if (isTRUE(g("key"))) "Observables not\u00e9s par l'IFN (pente, position, humus)." else

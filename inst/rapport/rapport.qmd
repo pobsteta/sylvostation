@@ -360,7 +360,7 @@ etapes_tab <- data.frame(
     "Modèles des placettes : maille large seulement.",
     "Variable fine calculée sur la grille seule ; Istress des placettes sans k.",
     if (synth) "Les placettes sont discrétisées avec les seuils de la carte." else
-      "Bornes calculées sur les placettes (prédiction hors sac pour le trophique, Istress et score bioclimatique calculés sans variable fine).",
+      "Bornes calculées sur les placettes (prédiction hors sac pour le trophique, non tout à fait étanche : l'encodage de la lithologie est fait sur toute la partie d'apprentissage ; Istress et score bioclimatique calculés sans variable fine). Si la carte trophique locale est retenue, les bornes restent celles du modèle régional.",
     "Flore et arbres des placettes, aucune variable fine.",
     "Observables du relevé IFN, sans coordonnées.",
     "-"),

@@ -18,6 +18,9 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
 - Nouvelle sortie `seuils_types.csv` (`thresholds_table()` : gradient, bornes, source, nombre de
   placettes) ; le rapport dit d'où viennent les bornes ; `libelle_statut` de `type_labels()`
   le dit aussi. Les libellés suivent (vocabulaire `n = 4`).
+- Effectif minimal de placettes par gradient : 100 en mode réel en ligne, 30 seulement en mode
+  hors ligne (`offline: true`, extrait d'une centaine de placettes). La prédiction hors sac du
+  trophique n'est pas tout à fait étanche (encodage de la lithologie sans mise à l'écart, 035).
 - Mots du bioclimat (axe avec température, B1 = plus frais) choisis par Pascal le 2026-11-21 :
   « frais et humide » à « chaud et sec » (`vocabulaire_types.csv`, n = 2 à 6).
 - Limite connue : la carte hydrique (relief fin) est plus dispersée que les placettes ; ses

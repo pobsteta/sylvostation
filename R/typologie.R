@@ -75,7 +75,7 @@ default_thresholds <- function(gradients,
 #' @param n_classes Vecteur nommé : nombre de classes par gradient (défaut : 4 partout).
 #' @param source Texte : d'où viennent les valeurs (par exemple « placettes IFN de la
 #'   GRECO D, prédiction hors sac du modèle »). Un vecteur nommé par gradient est accepté.
-#' @param min_placettes Effectif minimal par gradient (défaut 30, **provisoire** ; l'extrait hors ligne n'a que quelques dizaines de placettes) :
+#' @param min_placettes Effectif minimal par gradient (défaut 100, **provisoire** ; le pipeline réel passe 30 seulement en mode hors ligne, `offline: true`, dont l'extrait n'a que quelques dizaines de placettes) :
 #'   en dessous, la fonction s'arrête (des bornes sur trop peu de placettes ne tiennent pas).
 #' @return Comme [default_thresholds()] : liste nommée de bornes strictement croissantes,
 #'   attributs `provisoire = TRUE` (libellés provisoires), `source` et `n` par gradient.
@@ -87,7 +87,7 @@ default_thresholds <- function(gradients,
 #' thresholds_table(th)
 #' @export
 greco_thresholds <- function(placettes, n_classes = c(trophic = 4L, hydric = 4L, bioclim = 4L),
-                             source = "placettes IFN de la GRECO", min_placettes = 30L) {
+                             source = "placettes IFN de la GRECO", min_placettes = 100L) {
   g <- .drop_geom(placettes)
   if (is.null(names(n_classes)) || anyNA(n_classes) || any(n_classes < 2)) {
     stop("`n_classes` doit \u00eatre un vecteur nomm\u00e9 d'entiers >= 2.", call. = FALSE)
@@ -163,7 +163,10 @@ thresholds_table <- function(thresholds) {
 #'
 #' * **trophique** : prédiction **hors sac** (OOB) du modèle aux placettes, c'est-à-dire la
 #'   grandeur cartographiée (sortie d'un modèle, plus resserrée que la valeur observée) ;
-#'   chaque placette est prédite sans l'avoir servi à l'ajuster ;
+#'   chaque placette est prédite sans l'avoir servi à l'ajuster. L'étanchéité n'est pas totale :
+#'   l'encodage de la lithologie du modèle trophique est fait avec toute la partie d'apprentissage
+#'   (`oof = FALSE`, choix de la mission 035), si bien que la valeur de la placette y entre un peu ;
+#'   la prédiction OOB est donc légèrement optimiste ;
 #' * **hydrique** : l'indice calculé aux placettes (`-Istress`, BILJOU, sans relief fin :
 #'   règle des 700 m). La carte hydrique n'est pas un modèle mais le même calcul avec
 #'   le rayonnement de la pente ; la prédiction du modèle hydrique n'est pas la grandeur
