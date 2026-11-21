@@ -278,12 +278,12 @@ safran_cell_polygons <- function(safran) {
 #' safran_cells_touching(m, b)
 #' @export
 safran_cells_touching <- function(mailles, bbox) {
-  if (!inherits(mailles, "sf")) stop("`mailles` doit être un `sf`.", call. = FALSE)
+  if (!inherits(mailles, "sf")) stop("`mailles` doit \u00eatre un `sf`.", call. = FALSE)
   assert_crs_2154(mailles)
   if (inherits(bbox, "SpatExtent")) bbox <- sf::st_bbox(bbox, crs = sf::st_crs(2154))
-  if (!inherits(bbox, "bbox")) stop("`bbox` doit être une `bbox` sf ou une `SpatExtent`.", call. = FALSE)
-  if (is.na(sf::st_crs(bbox)) || sf::st_crs(bbox)$epsg != 2154) {
-    stop("`bbox` doit être en Lambert-93 (EPSG:2154).", call. = FALSE)
+  if (!inherits(bbox, "bbox")) stop("`bbox` doit \u00eatre une `bbox` sf ou une `SpatExtent`.", call. = FALSE)
+  if (is.na(sf::st_crs(bbox)) || !isTRUE(sf::st_crs(bbox)$epsg == 2154)) {
+    stop("`bbox` doit \u00eatre en Lambert-93 (EPSG:2154).", call. = FALSE)
   }
   zone <- sf::st_as_sfc(bbox)
   mailles[lengths(sf::st_intersects(mailles, zone)) > 0, ]
@@ -303,7 +303,7 @@ safran_cells_touching <- function(mailles, bbox) {
 #' write_safran_mailles(safran_cell_polygons(s), tempdir(), "D11")
 #' @export
 write_safran_mailles <- function(mailles, out_dir, ser_code) {
-  if (!inherits(mailles, "sf")) stop("`mailles` doit être un `sf`.", call. = FALSE)
+  if (!inherits(mailles, "sf")) stop("`mailles` doit \u00eatre un `sf`.", call. = FALSE)
   assert_crs_2154(mailles)
   dir <- file.path(out_dir, ser_code)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)

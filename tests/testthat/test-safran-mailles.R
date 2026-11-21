@@ -96,3 +96,12 @@ test_that("write_safran_mailles : ecrit <dossier>/<SER>/safran_mailles.gpkg relu
   expect_equal(nrow(sf::st_read(f, quiet = TRUE)), 2)
   expect_error(write_safran_mailles(data.frame(a = 1), d, "D11"), "sf")
 })
+
+test_that("safran_cells_touching : CRS sans code EPSG (EPSG NA) -> message prevu, pas d'erreur obscure", {
+  m <- safran_cell_polygons(s12())
+  wkt_local <- 'ENGCRS["local",EDATUM["local"],CS[Cartesian,2],AXIS["x",east],AXIS["y",north],LENGTHUNIT["metre",1]]'
+  b <- sf::st_bbox(c(xmin = 0, ymin = 0, xmax = 1, ymax = 1), crs = sf::st_crs(wkt_local))
+  expect_error(safran_cells_touching(m, b), "Lambert-93")
+  b0 <- sf::st_bbox(c(xmin = 0, ymin = 0, xmax = 1, ymax = 1))   # sans CRS
+  expect_error(safran_cells_touching(m, b0), "Lambert-93")
+})

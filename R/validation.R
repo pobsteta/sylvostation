@@ -35,14 +35,14 @@ r2_block_ci <- function(obs, pred, xy, block_m, level = 0.95, n_boot = 1000L, se
   xy <- as.matrix(xy)
   n <- length(obs)
   if (length(pred) != n || NROW(xy) != n || NCOL(xy) != 2L) {
-    stop("`obs`, `pred` et `xy` (x = est, y = nord) doivent avoir la même longueur.",
+    stop("`obs`, `pred` et `xy` (x = est, y = nord) doivent avoir la m\u00eame longueur.",
          call. = FALSE)
   }
   if (!is.numeric(block_m) || length(block_m) != 1L || !is.finite(block_m) || block_m <= 0) {
-    stop("`block_m` doit être un nombre positif (mètres).", call. = FALSE)
+    stop("`block_m` doit \u00eatre un nombre positif (m\u00e8tres).", call. = FALSE)
   }
   if (!is.numeric(level) || length(level) != 1L || level <= 0 || level >= 1) {
-    stop("`level` doit être dans ]0, 1[.", call. = FALSE)
+    stop("`level` doit \u00eatre dans ]0, 1[.", call. = FALSE)
   }
   ok <- is.finite(obs) & is.finite(pred) & is.finite(xy[, 1]) & is.finite(xy[, 2])
   obs <- obs[ok]; pred <- pred[ok]; xy <- xy[ok, , drop = FALSE]

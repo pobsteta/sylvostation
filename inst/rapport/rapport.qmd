@@ -407,9 +407,14 @@ tp <- lire_raster("types.tif")
 leg <- lire("legende_types")
 tp_f <- terra::as.factor(tp)
 levels(tp_f) <- data.frame(id = leg$id, type = leg$type)
-terra::plot(tp_f, main = "Types de stations", col = grDevices::hcl.colors(nrow(leg), "Dark 3"),
-            mar = c(3, 3, 2.5, 7), plg = list(x = "right", cex = 0.65, title = "Type"))
-echelle_nord(tp)
+col_types <- grDevices::hcl.colors(nrow(leg), "Dark 3")
+terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 7),
+            legend = FALSE)
+echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
+# légende des types tracée APRÈS le contour, dans la marge droite : rien ne passe dessus
+u <- graphics::par("usr")
+graphics::legend(x = u[2], y = mean(u[3:4]), legend = leg$type, fill = col_types, cex = 0.65,
+                 title = "Type", bg = "white", box.col = NA, xjust = 0, yjust = 0.5, xpd = NA)
 ```
 
 **Limites de cette carte.** Les types viennent de seuils provisoires et de modèles
