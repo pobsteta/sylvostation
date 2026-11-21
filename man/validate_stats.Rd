@@ -8,7 +8,11 @@ validate_stats(
   cv_results,
   reperes = .REPERES_R2,
   synthetic = FALSE,
-  min_blocs_par_pli = 4
+  min_blocs_par_pli = 4,
+  donnees = NULL,
+  n_boot = 1000L,
+  level = 0.95,
+  seed = 1L
 )
 }
 \arguments{
@@ -24,9 +28,18 @@ et en colonne).}
 interprétable (4 par défaut ; \strong{valeur provisoire, à vérifier}, \code{cv_min_blocs_par_pli}
 de config.yml). Un R² calculé avec moins de \code{min_blocs_par_pli * k} blocs dépend de
 quelques blocs seulement.}
+
+\item{donnees}{\code{NULL} ou liste \strong{nommée} (un élément par gradient) des points de la
+validation (\code{sf} en EPSG:2154, ou \code{data.frame} de colonnes \code{x} = est et \code{y} = nord en
+Lambert-93), dans l'ordre des lignes de \code{cv$predictions}. Sans eux (ou pour un gradient
+absent de la liste), l'IC du R² n'est pas calculé (\code{NA}).}
+
+\item{n_boot, level, seed}{Tirages (1 000), niveau (0,95) et graine de l'IC par bootstrap de
+blocs (\code{\link[=r2_block_ci]{r2_block_ci()}}).}
 }
 \value{
-Un \code{data.frame} : \code{gradient}, \code{n}, \code{r2}, \code{rmse}, \code{r2_repere},
+Un \code{data.frame} : \code{gradient}, \code{n}, \code{r2}, \code{r2_ic_bas}, \code{r2_ic_haut} (IC du R² par
+bootstrap de blocs, \code{NA} sans \code{donnees}), \code{niveau_ic}, \code{rmse}, \code{r2_repere},
 \code{ecart_r2} (R² moins repère), \code{atteint} (R² >= repère ; \code{NA} sans repère),
 \code{block_size}, \code{blocs} (blocs occupés, \code{NA} si plis fournis), \code{k}, \code{blocs_insuffisants}
 (\code{TRUE} si \code{blocs < min_blocs_par_pli * k}), \code{alerte} (texte en clair, vide sinon),

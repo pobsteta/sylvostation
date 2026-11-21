@@ -133,6 +133,8 @@ reference:
       - comparison_res
       - safran_cell_altitude
       - safran_cell_polygons
+      - safran_cells_touching
+      - write_safran_mailles
       - safran_lapse_rate
       - safran_weights
       - t_corrected
@@ -180,6 +182,7 @@ reference:
     contents:
       - validate_maps
       - validate_stats
+      - r2_block_ci
       - load_reference
       - recode_3digits
       - evidence_table

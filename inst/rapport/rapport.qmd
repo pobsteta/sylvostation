@@ -73,6 +73,14 @@ synth <- identical(pre, "synth_")
 hors_ligne <- isTRUE(params$hors_ligne)
 lignes <- function(x) if (is.null(x)) 0L else nrow(x)
 ep <- lire("etat_de_preuve")
+# Réserve utile (RU) de la carte hydrique (mission 046). Depuis la mission 039 la carte utilise la
+# RU APPRISE (géologie et textures SoilGrids dans 700 m ; cible `ru_map`, table
+# `ru_apprise_validation`) ; la médiane par maille SAFRAN (`ru_mailles`) ne sert qu'à combler les
+# cellules sans RU apprise, ou de RU unique si elle n'a pas pu être apprise (hors ligne).
+ru_apprise <- !is.null(lire("ru_apprise_validation"))
+ru_carte_txt <- if (ru_apprise) paste0(
+  "réserve utile apprise sur la géologie et les textures SoilGrids dans 700 m (médiane par maille ",
+  "SAFRAN là où elle manque ; sa validation par blocs est faible, voir la section Validation)") else "réserve utile uniforme par maille SAFRAN (provisoire)"
 
 # --- cartes : légende, échelle, flèche du nord, système de coordonnées --------------------
 # Les rasters sont en Lambert-93 (EPSG:2154), x = est, y = nord, en mètres.
@@ -88,11 +96,20 @@ mailles_safran <- if (!synth && file.exists(f_mailles)) {
     if (nrow(v) > 0) v else NULL
   }, error = function(e) NULL)
 } else NULL
+# Le contour est tracé depuis `echelle_nord()` (appelée après chaque carte) : une seule
+# fonction à modifier pour toutes les cartes. Sa légende est posée DANS LA MARGE BASSE de la
+# carte, centrée sous l'axe des x (mission 046) : jamais sur la barre d'échelle (en bas à
+# gauche de la carte) ni sur des cellules de données. Les cartes ont une marge basse de 3 lignes.
 contour_safran <- function() {
   if (is.null(mailles_safran)) return(invisible())
   terra::lines(mailles_safran, col = "red", lwd = 0.8)
-  graphics::legend("bottom", legend = "mailles SAFRAN (8 km)", col = "red", lty = 1,
-                   lwd = 0.8, cex = 0.55, bg = "#FFFFFFCC", box.col = NA, inset = 0.01, xpd = NA)
+  u <- graphics::par("usr")
+  # bord bas de la région de la figure (nfc), converti en coordonnées utilisateur : la légende
+  # repose sur ce bord, sous les graduations de l'axe (terra règle ses marges lui-même)
+  y_bas <- graphics::grconvertY(0.004, from = "nfc", to = "user")
+  graphics::legend(x = mean(u[1:2]), y = y_bas,
+                   legend = "mailles SAFRAN (8 km)", col = "red", lty = 1, lwd = 0.8,
+                   cex = 0.55, bty = "n", xjust = 0.5, yjust = 0, xpd = NA)
 }
 echelle_nord <- function(r) {
   contour_safran()
@@ -308,7 +325,7 @@ etapes_tab <- data.frame(
     paste0("Pente, exposition, courbures, TPI, TWI, MRVBF (GRASS) et hauteur au-dessus du réseau TOPAGE, sur la grille de ", maille, ". Masque : cellule forestière si au moins la moitié de ses pixels de MHC dépasse 5 m."),
     "Trophique : moyenne des valeurs indicatrices (Tichý) des espèces du relevé. Hydrique : indice de contrainte BILJOU (`biljouR`) sur SAFRAN, réserve utile par la texture IFN (`euptf2`). Bioclimat : axe 1 de P - ETP et de la température.",
     "Forêt aléatoire (`ranger`), validation croisée spatiale par blocs, zone d'applicabilité (`aoa`), écart-type recalé sur l'erreur de validation croisée (`sd_cv`).",
-    "Istress BILJOU par cellule : ETP de Penman (`biljouR`) sur le rayonnement SAFRAN multiplié par k, rapport du rayonnement `r.sun` (GRASS, ciel clair) de la pente à celui du plat ; réserve utile uniforme par maille SAFRAN. Gradient hydrique = - Istress.",
+    paste0("Istress BILJOU par cellule : ETP de Penman (`biljouR`) sur le rayonnement SAFRAN multiplié par k, rapport du rayonnement `r.sun` (GRASS, ciel clair) de la pente à celui du plat ; ", ru_carte_txt, ". Gradient hydrique = - Istress."),
     "Classes par quantiles sur chaque gradient, croisement des classes, fusion des types rares avec le plus proche.",
     "Espèces indicatrices par type (IndVal, `indicspecies`, 99 permutations) ; fertilité : hauteur dominante ramenée à l'âge de référence.",
     "Arbre de décision (CART, `rpart`) sur les observables notés par l'IFN (pente, position topographique, humus), profondeur limitée.",
@@ -328,7 +345,8 @@ etapes_tab <- data.frame(
     paste0("maille de ", maille, " ; seuil de 5 m ; BD Forêt non branchée"),
     "saison avril-septembre ; axe bioclimatique ; paramètres de végétation ; réserve utile (à vérifier)",
     paste0(if (synth) "200" else "500", " arbres, 5 plis, graine 1"),
-    "trouble de Linke 3,0 ; albédo 0,2 ; pas de 0,5 h ; pas de k 0,02 ; 30 cellules de contrôle par maille ; réserve utile par maille",
+    paste0("trouble de Linke 3,0 ; albédo 0,2 ; pas de 0,5 h ; pas de k 0,02 ; 30 cellules de contrôle par maille ; ",
+           if (ru_apprise) "réserve utile apprise (médiane par maille en repli)" else "réserve utile par maille"),
     "seuils par quantiles ; fusion sous 1 % de la surface ou 15 placettes",
     "âge de référence ; essence",
     "profondeur 5 ; accord visé 70 %",
@@ -389,9 +407,14 @@ tp <- lire_raster("types.tif")
 leg <- lire("legende_types")
 tp_f <- terra::as.factor(tp)
 levels(tp_f) <- data.frame(id = leg$id, type = leg$type)
-terra::plot(tp_f, main = "Types de stations", col = grDevices::hcl.colors(nrow(leg), "Dark 3"),
-            mar = c(3, 3, 2.5, 7), plg = list(x = "right", cex = 0.65, title = "Type"))
-echelle_nord(tp)
+col_types <- grDevices::hcl.colors(nrow(leg), "Dark 3")
+terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 7),
+            legend = FALSE)
+echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
+# légende des types tracée APRÈS le contour, dans la marge droite : rien ne passe dessus
+u <- graphics::par("usr")
+graphics::legend(x = u[2], y = mean(u[3:4]), legend = leg$type, fill = col_types, cex = 0.65,
+                 title = "Type", bg = "white", box.col = NA, xjust = 0, yjust = 0.5, xpd = NA)
 ```
 
 **Limites de cette carte.** Les types viennent de seuils provisoires et de modèles
@@ -431,7 +454,7 @@ if (raster_ok("hydrique.tif")) {
 **Limites de cette carte** (mission 021, adaptation non validée de Dyer 2009) : le facteur
 `k` est calculé en ciel clair et appliqué au rayonnement nuageux, ce qui surestime le
 contraste d'exposition ; les ombres du relief hors de l'emprise ne sont pas vues au bord ;
-la réserve utile est uniforme par maille SAFRAN (provisoire) ; les apports latéraux et
+`r ru_carte_txt` ; les apports latéraux et
 l'engorgement ne sont pas captés ; aucune validation française à cette résolution n'existe. Le pourtour
 de la grille est vide (pente inconnue).
 
@@ -571,23 +594,48 @@ tab(lire("cle_resume"))
 
 ### Statistique : validation croisée spatiale par blocs
 
-R² et RMSE de chaque gradient, comparés aux repères publiés (0,36 trophique, 0,52
-bioclimat, 0,43 réserve utile ; associée ici au gradient hydrique, lecture à confirmer).
+R² et RMSE de chaque modèle régional, comparés aux repères publiés (0,36 trophique, 0,43
+réserve utile ; associée ici au gradient hydrique, lecture à confirmer). Le repère de 0,52
+du **bioclimat** n'a pas de ligne ci-dessous : le bioclimat n'est **pas modélisé** (choix du
+pipeline réel, `_targets.R`), il est *calculé* comme le premier axe de P − ETP et de la
+température, appris sur les placettes puis appliqué à la température de chaque cellule ; il
+n'a donc pas de validation croisée, et le 0,52 de Gégout et al. (2008) n'a rien à
+quoi se comparer ici. Sa cohérence se juge par la carte et, quand elle existe, par la comparaison à la
+référence, pas par un R².
 
 ```{r}
 #| results: asis
 if (synth) cat("Sur des données synthétiques, un R² supérieur au repère **ne prouve rien**.\n\n") else
   cat("Mode réel : modèles **régionaux** calibrés sur les placettes IFN avec des prédicteurs à ",
-      "maille large (climat SAFRAN) ; le bioclimat est calculé à partir du climat, pas modélisé.\n\n")
+      "maille large (climat SAFRAN) ; le bioclimat est calculé à partir du climat, pas modélisé (donc sans R² de validation).\n\n")
 ```
 
 ```{r}
 vs <- lire("validation_stats")
-tab(if (is.null(vs)) NULL else vs[, setdiff(names(vs), "alerte"), drop = FALSE])
+# IC du R² (mission 046) : une seule colonne « IC 95 % », bornes arrondies comme le R²
+vs_aff <- NULL
+if (!is.null(vs)) {
+  vs_aff <- vs[, setdiff(names(vs), c("alerte", "r2_ic_bas", "r2_ic_haut", "niveau_ic")), drop = FALSE]
+  if (all(c("r2_ic_bas", "r2_ic_haut") %in% names(vs))) {
+    niv <- if ("niveau_ic" %in% names(vs) && any(is.finite(vs$niveau_ic))) vs$niveau_ic[is.finite(vs$niveau_ic)][1] else 0.95
+    ic <- ifelse(is.finite(vs$r2_ic_bas), sprintf("[%.2f ; %.2f]", vs$r2_ic_bas, vs$r2_ic_haut), "-")
+    i <- match("r2", names(vs_aff))
+    vs_aff <- cbind(vs_aff[seq_len(i)], ic, vs_aff[-seq_len(i)], stringsAsFactors = FALSE)
+    names(vs_aff)[i + 1L] <- paste0("IC ", round(niv * 100), " % du R²")
+  }
+}
+tab(vs_aff)
 ```
 
 ```{r}
 #| results: asis
+# IC du R² : bootstrap de blocs, conditionnel aux prédictions hors pli (mission 046)
+if (!is.null(vs) && "r2_ic_bas" %in% names(vs) && any(is.finite(vs$r2_ic_bas))) {
+  cat("IC du R² : bootstrap des **blocs** de la validation (1 000 tirages avec remise, graine 1). ",
+      "Il rend compte du choix des blocs, pas de la variabilité de l'ajustement ni du découpage en ",
+      "plis ; avec peu de blocs (le gradient hydrique n'en a que quelques-uns à la portée estimée), ",
+      "il est peu fiable.\n\n", sep = "")
+}
 # R² porté par trop peu de blocs (mission 035) : signalé en clair, avec renvoi à la sensibilité
 if (!is.null(vs) && "alerte" %in% names(vs)) {
   al <- vs[!is.na(vs$alerte) & nzchar(vs$alerte), , drop = FALSE]

@@ -139,3 +139,39 @@ test_that("sans LaTeX : HTML seul, avertissement, aucun PDF ; mode réel avec la
   expect_false(grepl("essence fictive", html, fixed = TRUE))
   expect_match(html, "Données d.entrée")
 })
+
+# --- Mission 046 : texte de la RU et colonne « IC 95 % du R² » (extraits du modele, sans rendu) ----
+extrait_qmd <- function(debut, fin) {
+  l <- readLines(modele_rapport(), encoding = "UTF-8")
+  i <- grep(debut, l)[1]; j <- grep(fin, l)[1]
+  expect_false(is.na(i)); expect_false(is.na(j))
+  paste(l[i:j], collapse = "\n")
+}
+
+test_that("rapport : ru_carte_txt dit RU apprise avec la table de validation, RU par maille sans", {
+  code <- extrait_qmd("^ru_apprise <- ", "^  \"SAFRAN l")
+  evalue <- function(lire) { e <- new.env(); e$lire <- lire; eval(parse(text = code, encoding = "UTF-8"), e); e }
+  avec <- evalue(function(nom) data.frame(validation = "principal", r2 = 0.1))
+  sans <- evalue(function(nom) NULL)
+  expect_true(avec$ru_apprise); expect_false(sans$ru_apprise)
+  expect_match(avec$ru_carte_txt, "apprise")
+  expect_false(grepl("uniforme", avec$ru_carte_txt))
+  expect_match(sans$ru_carte_txt, "uniforme par maille SAFRAN")
+})
+
+test_that("rapport : colonne « IC 95 % du R² » avec IC, « - » en demo (IC absents)", {
+  code <- extrait_qmd("^vs_aff <- NULL", "^tab\\(vs_aff\\)")
+  code <- sub("\ntab\\(vs_aff\\)$", "", code)
+  evalue <- function(vs) { e <- new.env(); e$vs <- vs; eval(parse(text = code, encoding = "UTF-8"), e); e$vs_aff }
+  base <- data.frame(gradient = c("trophic", "hydric"), n = c(10L, 10L), r2 = c(0.231, 0.325),
+                     rmse = c(0.9, 12))
+  avec <- cbind(base[1:3], r2_ic_bas = c(0.122, -0.178), r2_ic_haut = c(0.317, 0.456),
+                niveau_ic = 0.95, base[4])
+  a <- evalue(avec)
+  expect_true("IC 95 % du R²" %in% names(a))
+  expect_equal(a[["IC 95 % du R²"]], c("[0.12 ; 0.32]", "[-0.18 ; 0.46]"))
+  expect_false(any(c("r2_ic_bas", "r2_ic_haut", "niveau_ic") %in% names(a)))
+  expect_equal(match("IC 95 % du R²", names(a)), match("r2", names(a)) + 1L)
+  demo <- avec; demo$r2_ic_bas <- NA_real_; demo$r2_ic_haut <- NA_real_; demo$niveau_ic <- NA_real_
+  expect_equal(evalue(demo)[["IC 95 % du R²"]], c("-", "-"))
+})
