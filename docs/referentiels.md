@@ -2234,3 +2234,135 @@ sont pas remplacés (le run réel n'a pas été relancé).
   d'applicabilité du local rendue.
 - **Mesure :** sur l'emprise test de 018, 2 ancrages valides après `clean_occ` (§ 33.5 bis) : la comparaison est
   impossible et la carte régionale reste publiée. Aucun remplacement n'est mesuré sur données réelles à ce jour.
+
+## 42. Pluie CHELSA (1 km) contre pluie SAFRAN (8 km) et pluviomètres ouverts en GRECO D (mission 045, 2026-11-21)
+
+- **Décision éclairée :** la pluie de CHELSA peut-elle remplacer celle de SAFRAN, pour la pluie seulement, dans le
+  modèle hydrique (emprise D11, `1007000 6790000 1022000 6805000`, et calibration sur placettes IFN de la
+  GRECO D) ? Règle de remplacement : borne basse de l'IC du gain de R² > 0,02 (§ 41, valeur provisoire).
+  La température n'est pas concernée (§ 37, SAFRAN corrigé gardé).
+- **Propriétaire :** Pascal (délégué à l'orchestrateur). **Rédigé par :** `acquereur`, mission 045, consulté le
+  2026-11-21. **Outils de cette passe :** `WebFetch` (page convertie puis résumée par un petit modèle) et
+  `WebSearch` ; **ni `curl`, ni R, ni `gdalinfo`** : aucun fichier raster ni CSV de postes n'a été ouvert, rien n'a été
+  téléchargé. Les listings de seau S3 (clés, tailles) sont lus par `WebFetch` sur des requêtes de liste, pas par
+  des GET de fichier.
+
+### 42.1 CHELSA : CQQCOQP
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Dans une maille SAFRAN de 8 km, la pluie va de 1 497 à 779 mm (mission 033) ; la pluie pèse 82 % de l'empreinte hydrique (Shapley, 033). On cherche si un produit à 1 km la rend plus juste. | journal 033, fiche 045 |
+| **Qui** | Dirk Karger (WSL, Suisse) et al. Modèle : Karger et al. 2017, *Sci. Data* 4:170122, doi 10.1038/sdata.2017.122. Pluie journalière : Karger, Wilson, Mahony, Zimmermann, Jetz 2021, *Sci. Data*, doi 10.1038/s41597-021-01084-6. But : données écologiques à 1 km sur toute la terre émergée. Pas un produit d'observation : une **descente d'échelle d'ERA5** (reanalyse). | **vérifié** (pages `chelsa-climate.org/datasets/chelsa_daily` et `chelsa_monthly`, prépublication arXiv 2012.10108 lue en image, pp. 1-6) |
+| **Quoi** | CHELSA **V2.1**, jeux `CHELSA-daily` (pr au jour) et `CHELSA-monthly` (pr et pet au mois). Tableau 42.2. V1.2 (forçage ERA-Interim) : obsolète (EnviDat). CHELSA-W5E5 (ISIMIP, doi 10.48364/ISIMIP.836809.3) : tas, tasmin, tasmax, pr, rsds, 1979-2016, **pas de pet** ; non retenu, 2016 coupe la période IFN. | **vérifié** (deux pages CHELSA + EnviDat `chelsa-climatologies` + ESSD 15, 2445, 2023) |
+| **Comment** | Pluie journalière : précipitation ERA5 corrigée du biais mensuel par GPCC (grille 0,25°, correction de sous-captation de Beck et al. 2020), puis répartie à 30 secondes d'arc par un indice d'exposition au vent (vent 10 m, hauteur de couche limite, versant au vent / sous le vent, jusqu'à 75 km) et par la fréquence nuageuse MODIS. ETP mensuelle : **Penman-Monteith** (page CHELSA-monthly) ; paramétrage détaillé **à vérifier** (PDF technique non lisible par l'outil). | **vérifié** (arXiv 2012.10108, § Methods ; page monthly) |
+| **Où** | Monde ; maille de **30 secondes d'arc** (1/120° ≈ 0,0083°, soit environ 0,93 km nord-sud et 0,62 km est-ouest à 48° N : calcul, non lu dans un fichier). **Système : WGS84 géographique (EPSG:4326) à vérifier** sur un fichier (`gdalinfo`) ; reprojection en EPSG:2154 dès l'import, comme GBIF (CLAUDE.md). Les pages CHELSA donnent seulement « kilometer-scale ». | résolution **vérifiée** (arXiv et ESSD) ; CRS **à vérifier** |
+| **Quand** | Pas de temps et période : tableau 42.2. Le produit daily est **annoncé 1941-01-01 à 2025-08-29** (page CHELSA) mais le **seau ne contient du pr journalier que de 1941 à 2019** (listing du 2026-11-21) : écart noté en 42.2. | **vérifié** par deux sources qui divergent |
+| **Combien** | Précision : 42.4. Volume : 42.3. Licence : **CC0 1.0** (pages `chelsa_daily`, `chelsa_monthly`, EnviDat). | **vérifié** (trois pages concordent) |
+
+### 42.2 Couverture réelle du seau (listing du 2026-11-21)
+
+Racine : `https://os.unil.cloud.switch.ch/chelsa02/` (seau S3 public, listing lisible ; la page de
+téléchargement `https://envicloud.wsl.ch/#/?bucket=https%3A%2F%2Fos.unil.cloud.switch.ch%2Fchelsa02%2F&prefix=chelsa%2Fglobal%2F`
+n'est qu'une interface de ce seau). Un fichier = une date, GeoTIFF **COG** (page CHELSA ; structure interne tuilée **à vérifier**).
+
+| Jeu | Variable | Motif de clé (lu dans le listing) | Couverture **présente** | Annonce de la page | Taille d'un fichier (monde) |
+|---|---|---|---|---|---|
+| daily | `pr` | `chelsa/global/daily/pr/AAAA/CHELSA_pr_JJ_MM_AAAA_V.2.1.tif` (ex. `CHELSA_pr_31_12_1996_V.2.1.tif`, **jour puis mois**) | **1941-01-01 à 2019-12-31** (dossiers 2020 à 2025 vides ; `.../2019/CHELSA_pr_31_12_2019_V.2.1.tif` existe) | 1941-01-01 à 2025-08-29, « active (incomplete) » | 78 à 103 Mo (1996 : 78-85 ; 2019 : 86-103) |
+| daily | `prec` (ERA5 **non** corrigé) | `daily/prec/` | présent (non listé en détail) | « ne pas mélanger avec pr » | non lu |
+| daily | **`pet`** | **absent** : les 12 dossiers de `chelsa/global/daily/` sont `clt hurs pr prec ps rsds sfcWind tas tasmax tasmin tz we` | **aucune ETP au jour** | n'en annonce pas | |
+| monthly | `pr` | `chelsa/global/monthly/pr/AAAA/CHELSA_pr_MM_AAAA_V.2.1.tif` | **1979-01 à 2021-12** (dossier 2022 vide ; décembre 2021 daté du 2025-09-05) | 1979-01-15 à 2021-12-15 | 145 à 226 Mo |
+| monthly | **`pet`** | `chelsa/global/monthly/pet/AAAA/CHELSA_pet_MM_AAAA_V.2.1.tif` | **1979-02 à 2019-04 seulement** (2019 : 4 fichiers de janvier à avril ; 2020 à 2025 vides ; 1979 sans janvier) | annoncée jusqu'à 2021-12 | 377 à 453 Mo |
+| climatologies | `pr`, `pet` | `chelsa/global/climatologies/pr/1981-2010/CHELSA_pr_MM_1981-2010_V.2.1.tif` | normales 1981-2010 (12 mois) | idem | pr mensuelle : 340 à 347 Mo |
+
+Écarts relevés entre sources (page CHELSA contre seau) : (1) daily `pr` : annonce jusqu'en 2025, seau jusqu'en 2019 ;
+(2) monthly `pet` : annonce jusqu'en 2021, seau jusqu'en avril 2019 ; (3) la prépublication de Karger et al. 2021
+écrit « for the years 2003 onward », la page CHELSA 1941 : la couverture avant 2003 est un prolongement de la
+V2.1 dont la validation n'est **pas lue** (**à vérifier**). Cause probable des écarts 1 et 2 : mise en ligne
+inachevée (« incomplete » sur la page) ; hypothèse, non vérifiée. **À refaire le jour de la mesure** : le seau peut avoir bougé.
+
+Unités (pages CHELSA) : daily `pr` en **kg m⁻² jour⁻¹** (= mm/jour, liquide + solide, corrigée GPCC) ; monthly `pr` et `pet`
+en **kg m⁻² mois⁻¹** (= mm/mois). **Facteur d'échelle et décalage : à vérifier** (la spécification CHELSA dit que
+l'échelle et le décalage sont stockés dans le GeoTIFF, GDAL 2.3 ou plus ; la valeur n'a pas été lue, le PDF
+`chelsa_file_specification.pdf` n'est pas lisible par l'outil). Le dev lit `gdalinfo` sur un fichier avant tout calcul
+(attendu : Scale/Offset non triviaux ; une pluie lue sans échelle serait fausse d'un facteur). Valeur de non-donnée : à vérifier.
+
+Fenêtre du jour : `tasmax` et `tasmin` de CHELSA-daily sont calculés de 06:00 UTC à 06:00 UTC le lendemain (page
+CHELSA) ; celle de `pr` **n'est pas donnée** (**à vérifier**). Le pluviomètre Météo-France (RR) va de 06:00 UTC du jour J à 06:00 UTC
+de J+1 (descriptif des champs, `Q_descriptif_champs_RR-T-Vent.csv`). La fenêtre du jour SAFRAN n'est **pas relue** ici (**à vérifier** ;
+§ 23 ne la donne pas). Un décalage de fenêtre se verrait sur les totaux journaliers, pas sur les cumuls mensuels.
+
+### 42.3 Volume à télécharger
+
+| Quoi | Calcul | Ordre de grandeur |
+|---|---|---|
+| Fichiers entiers, `pr` journalier 1996-2019 | 24 ans, 8 766 fichiers × 78 à 103 Mo | **≈ 0,7 à 0,9 To** : à ne pas faire |
+| Fichiers entiers, `pr` mensuel 1996-2021 | 312 fichiers × 145 à 226 Mo | ≈ 55 à 65 Go |
+| Fichiers entiers, `pet` mensuel 1996-2019-04 | 280 fichiers × 377 à 453 Mo | ≈ 110 à 125 Go |
+| **Lecture fenêtrée d'un COG** (GDAL `/vsicurl/`, un fenêtrage par fichier) | emprise D11 : environ 18 × 26 pixels (15 km + 700 m de marge) ; GRECO D avec la marge de 12 km de § 37.1 (175 × 213 km) : environ 190 × 290 pixels ; 8 766 jours | quelques centaines de Ko par fichier au plus ; 8 766 requêtes par couche : **temps et réussite non mesurés, à vérifier** (le tuilage COG n'est lu nulle part) |
+
+La lecture fenêtrée est l'option raisonnable ; elle repose sur le COG annoncé par les pages CHELSA, **non testé**.
+Option sans fenêtrage : les 12 normales mensuelles 1981-2010 (§ 42.6, option C), ≈ 4 Go.
+
+### 42.4 Biais connus de la pluie CHELSA en montagne
+
+Aucune évaluation de la pluie CHELSA contre les pluviomètres **en France ni dans les Vosges** n'a été trouvée : c'est
+ce que la mission 045 mesurera. Éléments publiés (deux sources indépendantes de CHELSA lui-même) :
+
+| Source | Zone, référence | Constat |
+|---|---|---|
+| Karger et al. 2021 (CHELSA-EarthEnv, arXiv 2012.10108, p. 1 et 3) | global ; auteurs de CHELSA | la pluie ERA5 a un « biais considérable, plus fort en altitude » ; corrigé par GPCC (maille 0,25°, mailles à postes seulement, interpolé ailleurs). Annonce une amélioration « spatiale » en terrain complexe ; chiffres de validation **non lus** (**à vérifier**). |
+| HESS 29, 4153, 2025 (page `hess.copernicus.org/articles/29/4153/2025/`) | Suisse, 97 bassins, référence RhiresD (MétéoSuisse) ; CHELSA V2.1 comparé à ERA5, ERA5-Land, CERRA | pluie moyenne journalière **surestimée** par CHELSA (surtout en été) ; extrêmes (Rx1d, Rx5d, R99pTot) **sous-estimés** à toutes altitudes ; variabilité journalière, mensuelle et interannuelle **sous-estimée** ; jours de pluie mal représentés ; neige **surestimée jusqu'à 75 %** ; sécheresse de 2003 surestimée en intensité. Pas de dépendance nette du biais à l'altitude (été : plus fort au-dessus de 2 000 m et sous 1 000 m). Pas de pourcentage de biais lu pour CHELSA seul. |
+| ESSD 15, 2445, 2023 (CHELSA-W5E5, doi 10.5194/essd-15-2445-2023) | stations GHCN-D, global et Amérique du Nord | la descente d'échelle réduit généralement le biais, surtout en terrain complexe ; **rien de propre à l'Europe** lu. Concerne W5E5, pas la V2.1 daily. |
+
+Conséquence pour la mesure : le biais moyen est un signe attendu positif et la variabilité journalière trop faible ; le
+modèle hydrique dépend des **jours secs et des intensités** (BILJOU : interception, drainage) autant que du cumul. Un bon
+cumul annuel ne suffit pas à conclure : mesurer aussi la fréquence des jours > 1 mm et la variabilité mensuelle.
+Ces trois constats viennent d'un contexte suisse ; leur transfert aux Vosges est une hypothèse.
+
+### 42.5 Pluviomètres ouverts (Vosges, GRECO D)
+
+La GRECO D compte deux SER, D11 et D12 (§ 1) ; les départements qu'elle recoupe sont **à établir** par jointure spatiale
+(le 88 certainement ; 68, 67, 90, 70, 54, 57 probables, **à vérifier**).
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Juger CHELSA et SAFRAN contre la mesure, en relief et hors relief, avant tout gain de R². | fiche 045 |
+| **Qui** | **Météo-France**, réseau de climatologie de base (postes manuels, automatiques et postes complémentaires), contrôlé par un climatologue. But : climatologie d'État, pas la recherche. | **vérifié** (page du jeu) |
+| **Quoi** | « Données climatologiques de base - quotidiennes », jeu `6569b51ae64326786e4e8e1a`, `https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes`. Champ **`RR`** : précipitation sur 24 h, en mm au dixième, de 06 h UTC du jour J à 06 h UTC de J+1, **valeur de J+1 attribuée à J** ; **`QRR`** : code qualité de `RR` (nom non défini dans le descriptif ; 9 filtré, 0 protégé validé par climatologue, 1 validé, 2 douteux). Jeu **voisin** : « stations complémentaires » (`.../donnees-climatologiques-de-base-quotidiennes-stations-complementaires`), **non examiné** (**piste**). Autre jeu **piste** : « Données changement climatique - SQR » (`6569b00fe24fc9e1e482f74e`, séries de référence). | **vérifié** (API data.gouv.fr, descriptif `Q_descriptif_champs_RR-T-Vent.csv`) |
+| **Comment** | Pluviomètre au sol, relevé par poste. La sous-captation de la neige et du vent n'est pas corrigée dans `RR` (comportement général des pluviomètres ; le jeu ne l'écrit pas, **à vérifier**). | partiel |
+| **Où** | Un fichier par **département** et par période. Pour le 88 : `https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/QUOT/Q_88_previous-1950-2024_RR-T-Vent.csv.gz` (7,36 Mo ; 7 357 568 octets) et `.../Q_88_latest-2025-2026_RR-T-Vent.csv.gz` (0,40 Mo) ; avant 1949 : `.../Q_88_avant-1949_RR-T-Vent.csv.gz` (3,06 Mo). Motif : `Q_<NN>_<avant-1949 | previous-1950-2024 | latest-2025-2026>_<RR-T-Vent | autres-parametres>.csv.gz`. Champs de position : `NUM_POSTE` (8 chiffres), `NOM_USUEL`, `LAT`, `LON` (degrés, **millionièmes de degré**), `ALTI` (m, base de l'abri ou du pluviomètre). | **vérifié** (liste des ressources de l'API ; 4 fichiers du 88 lus par leur nom et taille ; contenu non ouvert) |
+| **Quand** | Période : 1950-2024 + 2025-2026 (avant 1949 en plus). Pas de temps : **journalier**. Mise à jour : 1950 à N-2 mensuelle, deux dernières années au jour le jour (page du jeu). Couvre **1996-2025** et la période de calcul du § 23. Une correction d'anomalie datée du 2026-06-15 est signalée (page du jeu). | **vérifié** (page du jeu) |
+| **Combien** | **Licence `lov2` (Licence Ouverte 2.0)**, mention « Source : Météo-France » (même licence que SAFRAN, § 23). **Écart :** la recherche web signale que des fiches station PDF (`FICHECLIM_88…pdf`) portent la mention « redistribution interdite sans accord de Météo-France » ; la métadonnée du jeu fait foi pour les fichiers du jeu, **à vérifier** avant de verser un extrait dans `inst/extdata` (CLAUDE.md : source, licence dans `SOURCES.md`). Coût : quelques fichiers de 0,4 à 8 Mo par département. | licence **vérifiée** sur la métadonnée, réserve notée |
+| **Nombre de postes** | **Non compté** : le décompte exige d'ouvrir les CSV (hors des outils de cette passe). Repères : la table `stations-meteo-france.csv` (jeu `67792c7d376ab98b62b5a83f`, lov2, extrait du 2025-01-04, 14 729 postes, `https://static.data.gouv.fr/resources/stations-meteo-france/20250104-124154/stations-meteo-france.csv`, 2 011 575 octets ; colonnes `id,name,long_name,named_place,station_type,basin,lon,lat,alt,start_date,end_date,is_open,is_public,department_id,is_daily,is_hourly,is_minutely`) donne, dans les seules lignes lues (fichier lu aux 5 % premiers, **partiel**), **10 postes d'`id` 88…** dont Gérardmer (666 m), Plainfaing (915 m), Colroy-la-Grande (540 m), Grandrupt (632 m), Gerbépal (619 m) ; ce n'est **pas un décompte** (les `-SPC` sont des postes du réseau de prévision des crues, présence d'un `RR` journalier non vérifiée). | **à vérifier** |
+| **Précision de localisation** | `LAT`/`LON` en millionièmes de degré : la **résolution du champ** est de l'ordre du décimètre ; l'**exactitude** de la position du poste n'est pas documentée dans les pages lues (**à vérifier**). Altitude `ALTI` en mètres. Les postes sont des **points mesurés, pas des placettes IFN** : l'extraction de la pluie CHELSA à ces points (large, 1 km) ne viole pas la règle des 700 m ; `loc_precision_m` de la table des postes : valeur **à fixer par le dev** (non inventée ici). | **à vérifier** |
+
+**Comptage à faire par le dev (mesure, avant tout calcul de biais) :** (1) lire `stations-meteo-france.csv` en entier ; (2) garder les postes dans la
+GRECO D (`D11`+`D12`, § 1) et dans l'emprise D11 + 10 km ; (3) pour chacun, compter les jours `RR` non vides de 1996-2019 dans
+`Q_<NN>_previous-1950-2024_RR-T-Vent.csv.gz` (`QRR` ≠ 2, jours manquants) ; (4) rendre le nombre de postes **utilisables** (≥ 10 ans, avec sa règle) et leur
+répartition par altitude. Vingt postes bien répartis sur la GRECO D sont un seuil de lisibilité, **valeur provisoire, sans source, à vérifier** (même
+statut que les 20 ancrages du § 41).
+
+### 42.6 Ce que BILJOU reçoit : pluie et ETP au jour
+
+| Besoin de BILJOU | CHELSA le fournit-il ? | Constat |
+|---|---|---|
+| Pluie au jour, au moins 10 ans dans 1996-2025 | **Oui, 24 ans : 1996-2019** (daily `pr`) ; 2020-2025 **non** | listing du 2026-11-21 ; chevauche 24 des 30 ans |
+| ETP au jour | **Non** : pas de `pet` dans `daily/` ; `pet` mensuelle seulement, 1979-02 à 2019-04 | listing ; la page CHELSA ne l'annonce pas au jour non plus |
+
+**Options (non tranchées), toutes gardent l'ETP de SAFRAN (Penman-Monteith, § 23) :**
+
+| Option | Principe | Période | Pour | Contre |
+|---|---|---|---|---|
+| **A** | Pluie journalière CHELSA `pr` + ETP journalière SAFRAN, même jour | 1996-2019 (24 ans) | la plus directe ; teste la pluie CHELSA telle quelle | 8 766 jours à lire par maille ; périodes de 1996-2019 contre 1996-2025 : à aligner pour comparer au R² actuel ; fenêtre du jour **à vérifier** ; jours de pluie de CHELSA mal représentés (§ 42.4) |
+| **B** | Pluie mensuelle CHELSA répartie selon les jours SAFRAN : par maille 1 km et par mois, `P_jour = P_SAFRAN_jour × (P_CHELSA_mois / P_SAFRAN_mois)` | 1996-2021 (26 ans, monthly `pr`) | garde la structure des jours de pluie de SAFRAN ; fenêtre du jour sans objet ; 312 fichiers seulement | si `P_SAFRAN_mois` = 0 ou très faible, le rapport explose : **règle de plafonnement à fixer** ; hérite de la sous-variabilité mensuelle de CHELSA ; coût de calcul : 1 km × 312 mois |
+| **C** | Facteur fixe par pixel : `normale CHELSA 1981-2010 / normale SAFRAN 1981-2010`, appliqué aux jours SAFRAN | tout 1996-2025 | 12 rasters ≈ 4 Go (ou fenêtrés), aucune dérive temporelle | n'apporte que la **structure spatiale moyenne** de la pluie, pas sa variabilité d'une année à l'autre |
+
+La comparaison utile contre les pluviomètres est faite **par mois et par jour** pour A, par mois pour B, en moyenne pour C : le plan de mesure
+choisit les options retenues, pas ce document.
+
+### 42.7 Récapitulatif des points « à vérifier »
+
+Facteur d'échelle, décalage et valeur de non-donnée des GeoTIFF CHELSA ; CRS réel ; tuilage COG et temps de la lecture fenêtrée ;
+fenêtre du jour de `pr` CHELSA et du jour SAFRAN ; validation de CHELSA daily avant 2003 ; seau incomplet (2020-2025, `pet` après 2019-04) à relire le jour
+de la mesure ; décompte des postes `RR` en GRECO D et dans l'emprise + 10 km ; exactitude de position des postes ; mention de non-redistribution
+des fiches station ; postes complémentaires ; seuil de 20 postes ; départements recoupés par la GRECO D ; méthode détaillée de la `pet` mensuelle.

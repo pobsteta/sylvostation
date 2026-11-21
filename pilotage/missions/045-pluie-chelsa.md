@@ -7,7 +7,10 @@ que celle de SAFRAN (8 km) face aux pluviomètres, et si elle améliore le R² d
 hydrique sur les placettes IFN, pour décider de l'utiliser à la place de SAFRAN pour la pluie
 seulement (demande de Pascal, 2026-11-21).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** (acquereur, 2026-11-21) je vérifie à la source, avec deux sources par fait, ce que CHELSA V2.1 donne comme
+pluie et ETP (période, pas de temps, unités, licence, URL, volume) et quels pluviomètres Météo-France sont ouverts
+en GRECO D, pour éclairer la décision « la pluie de CHELSA (1 km) peut-elle remplacer celle de SAFRAN (8 km)
+dans le modèle hydrique de l'emprise D11 et de la GRECO D ? » ; rendu : `docs/referentiels.md` § 42.
 
 ## Sources
 
