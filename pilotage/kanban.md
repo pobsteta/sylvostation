@@ -25,6 +25,8 @@
 
 ## Planifié
 
+- [048-classes-greco](missions/048-classes-greco.md) · cycle 5 · dev · 4 classes par gradient, quartiles sur les placettes IFN de la GRECO ; après 047
+
 - [047-libelles-types](missions/047-libelles-types.md) · cycle 5 · dev · libellé descriptif provisoire à côté du code de type
 
 
