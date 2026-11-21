@@ -25,6 +25,8 @@
 
 ## Planifié
 
+- [047-libelles-types](missions/047-libelles-types.md) · cycle 5 · dev · libellé descriptif provisoire à côté du code de type
+
 
 
 
