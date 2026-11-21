@@ -628,8 +628,12 @@ type_labels <- function(types, thresholds, info = NULL, merges = NULL, gradients
 #'
 #' Une couleur par type, partagée par toutes les cartes qui dessinent les types (rapport).
 #' Pour un code `Tn-Hn-Bn` : la classe trophique (T) donne la **teinte de base** et un chroma
-#' (bleu, orange, vert, magenta) ; la classe hydrique (H) donne la **clarté** (la plus
-#' sèche la plus sombre) ; le bioclimat (B) décale la teinte, le chroma et un peu la clarté.
+#' (T1 bleu-violet, T2 du saumon au rose, T3 vert, T4 magenta) ; la classe hydrique (H) donne la
+#' **clarté** de base (la plus sèche la plus sombre) ; le bioclimat (B) décale la teinte, le
+#' chroma et la clarté (de +14 à -9 points de clarté selon la classe B). En vision normale,
+#' la lecture « teinte = trophique, clarté = hydrique » s'en trouve affaiblie : c'est le prix
+#' de la lisibilité pour les daltoniens. Parmi les 64 couleurs, 32 sont hors du gamut sRGB et
+#' recalées par `fixup = TRUE` : le chroma réellement affiché n'est pas celui du code.
 #' Les 24 paramètres ont été cherchés par une recherche locale qui maximise l'écart de
 #' couleur (ΔE, CIELAB) entre types voisins (un seul gradient change d'un cran), en vision
 #' normale **et** simulée deutéranope, protanope et tritanope (`colorspace`, sévérité 1)

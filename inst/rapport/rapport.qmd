@@ -409,7 +409,7 @@ faire.
 
 ```{r}
 #| label: carte-types
-#| fig-height: 8.4
+#| fig-height: 6.9
 #| fig-width: 6.5
 #| fig-cap: !expr 'paste0("Carte des types de stations. ", legende_crs)'
 tp <- lire_raster("types.tif")
@@ -439,27 +439,60 @@ couleurs_types <- function(types) {
 # légende) écrit sur ses plages, en noir sur un liseré blanc. Au plus `max_par_type` plages par
 # type (les plus grandes) ; une plage de moins de `min_cellules` cellules n'est numérotée que si
 # c'est la plus grande de son type, pour que chaque type puisse se retrouver sur la carte.
-positions_reperes <- function(r, ids, min_cellules = 900, max_par_type = 3) {
+zones_exclues <- function(r) {
+  # zones occupées par la flèche du nord (en haut à gauche) et la barre d'échelle (en bas à
+  # gauche), tracées par echelle_nord() : aucun numéro n'y est posé. Unités de la carte (m).
+  w <- terra::xmax(r) - terra::xmin(r); h <- terra::ymax(r) - terra::ymin(r)
+  data.frame(xmin = terra::xmin(r) + c(0, 0) * w, xmax = terra::xmin(r) + c(0.13, 0.24) * w,
+             ymin = c(terra::ymax(r) - 0.24 * h, terra::ymin(r)),
+             ymax = c(terra::ymax(r), terra::ymin(r) + 0.13 * h))
+}
+positions_reperes <- function(r, ids, min_cellules = 900, max_par_type = 3, zones = zones_exclues(r)) {
   v <- terra::values(r, mat = FALSE)
   res <- data.frame(id = integer(0), x = numeric(0), y = numeric(0))
+  # cellule de la plage la plus proche de son centre, hors des zones exclues (NULL s'il n'y en a pas)
+  point_plage <- function(p, pv, g) {
+    xy <- terra::xyFromCell(p, which(pv == as.integer(g)))   # x = est, y = nord (EPSG:2154)
+    c0 <- colMeans(xy)
+    dans <- rep(FALSE, nrow(xy))
+    for (i in seq_len(nrow(zones))) {
+      dans <- dans | (xy[, 1] >= zones$xmin[i] & xy[, 1] <= zones$xmax[i] &
+                        xy[, 2] >= zones$ymin[i] & xy[, 2] <= zones$ymax[i])
+    }
+    xy <- xy[!dans, , drop = FALSE]
+    if (!nrow(xy)) return(NULL)
+    xy[which.min((xy[, 1] - c0[1])^2 + (xy[, 2] - c0[2])^2), ]
+  }
   for (id in ids) {
     if (!any(v == id, na.rm = TRUE)) next
     p <- terra::patches(terra::ifel(r == id, 1, NA), directions = 8)
     pv <- terra::values(p, mat = FALSE)
     tab_p <- sort(table(pv), decreasing = TRUE)
-    garde <- names(tab_p)[seq_len(min(max_par_type, length(tab_p)))]
+    noms <- names(tab_p)
+    garde <- noms[seq_len(min(max_par_type, length(noms)))]
     garde <- garde[tab_p[garde] >= min_cellules | garde == garde[1]]
+    n_id <- 0L
     for (g in garde) {
-      xy <- terra::xyFromCell(p, which(pv == as.integer(g)))   # x = est, y = nord (EPSG:2154)
-      c0 <- colMeans(xy)
-      xy0 <- xy[which.min((xy[, 1] - c0[1])^2 + (xy[, 2] - c0[2])^2), ]
-      res[nrow(res) + 1L, ] <- c(id, xy0[1], xy0[2])
+      xy0 <- point_plage(p, pv, g)
+      if (is.null(xy0)) next
+      res[nrow(res) + 1L, ] <- c(id, xy0[1], xy0[2]); n_id <- n_id + 1L
+    }
+    # chaque type présent garde au moins un numéro : à défaut, la plage suivante
+    for (g in setdiff(noms, garde)) {
+      if (n_id > 0L) break
+      xy0 <- point_plage(p, pv, g)
+      if (is.null(xy0)) next
+      res[nrow(res) + 1L, ] <- c(id, xy0[1], xy0[2]); n_id <- n_id + 1L
     }
   }
   res
 }
 reperes_types <- function(r, ids, cex = 0.55) {
   pos <- positions_reperes(r, ids)
+  # sbar() et north() (echelle_nord) laissent une zone de découpe réduite : on la rend à toute la
+  # carte, sinon des numéros calculés ne sont pas dessinés
+  usr <- graphics::par("usr")
+  graphics::clip(usr[1], usr[2], usr[3], usr[4])
   d <- 0.0032 * (terra::xmax(r) - terra::xmin(r))
   ang <- seq(0, 2 * pi, length.out = 9)[-9]
   for (i in seq_len(nrow(pos))) {
@@ -467,21 +500,29 @@ reperes_types <- function(r, ids, cex = 0.55) {
                                   cex = cex, col = "white", font = 2)
     graphics::text(pos$x[i], pos$y[i], pos$id[i], cex = cex, col = "black", font = 2)
   }
+  attr(pos, "clip") <- usr
   invisible(pos)
 }
 col_types <- couleurs_types(leg$type)
-# la carte occupe le haut de la page, la légende (deux colonnes, libellés entiers) le bas
-graphics::layout(matrix(1:2, ncol = 1), heights = c(5.8, 2.6))
 terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 1),
             legend = FALSE)
 echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
 reperes_types(tp, leg$id)   # numéro du type sur ses plages (mission 050)
-graphics::par(mar = c(0, 0.5, 1.2, 0.5))
+```
+
+La légende donne, pour chaque numéro porté par la carte, le code du type et son libellé
+provisoire (corps d'au moins 7 points à l'impression).
+
+```{r}
+#| label: legende-types
+#| fig-height: 4.4
+#| fig-width: 6.5
+graphics::par(mar = c(0, 0.5, 0.5, 0.5))
 graphics::plot.new()
-graphics::legend("top", legend = paste0(leg$id, " \u00b7 ", etiq), fill = col_types, cex = 0.53, ncol = 2, bty = "n",
+graphics::legend("top", legend = paste0(leg$id, " \u00b7 ", etiq), fill = col_types, cex = 0.68, ncol = 1,
+                 bty = "n", y.intersp = 0.95,
                  title = if ("libelle_court" %in% names(leg)) "Type (trophie, hydrique, bioclimat ; provisoire)" else "Type",
                  x.intersp = 0.6, text.width = NULL, xpd = NA)
-graphics::layout(1)
 ```
 
 **Limites de cette carte.** Les types viennent de seuils provisoires et de modèles

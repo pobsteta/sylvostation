@@ -186,34 +186,92 @@ test_that("rapport : la palette copiée dans le modèle est celle de type_colour
   expect_identical(e$couleurs_types(c("A", "B")), type_colours(c("A", "B")))
 })
 
-test_that("rapport : la légende des types est sous la carte, sur deux colonnes, sans marge droite", {
-  q <- extrait_qmd("^#\\| label: carte-types", "^graphics::layout\\(1\\)")
-  expect_match(q, "graphics::layout(matrix(1:2, ncol = 1)", fixed = TRUE)
-  expect_match(q, "ncol = 2", fixed = TRUE)
-  expect_false(grepl("mar = c(3, 3, 2.5, 12)", q, fixed = TRUE))
+test_that("rapport : la légende des types a son propre cadre, une colonne, corps d'au moins 7 points", {
+  q <- extrait_qmd("^#\\| label: legende-types", "x.intersp")
+  expect_match(q, "ncol = 1", fixed = TRUE)
+  expect_match(q, "col_types", fixed = TRUE)
   expect_false(grepl("xjust", q, fixed = TRUE))
-  expect_match(q, "col = col_types", fixed = TRUE)
+  cex <- as.numeric(sub(".*cex = ([0-9.]+).*", "\\1", regmatches(q, regexpr("cex = [0-9.]+", q))))
+  expect_gte(cex * 12, 7)      # corps en points (pointsize 12 du device pdf de Quarto)
+  cm <- extrait_qmd("^#\\| label: carte-types", "^reperes_types\\(tp")
+  expect_false(grepl("graphics::legend", cm, fixed = TRUE))
 })
 
 # --- Mission 050 : repere hors couleur sur la carte des types ----------------------------------
-test_that("rapport : le numero du type est place au centre de sa plage (Lambert-93, x = est, y = nord)", {
-  skip_if_not_installed("terra")
-  code <- extrait_qmd("^positions_reperes <- function", "^reperes_types <- function")
+env_reperes <- function() {
+  code <- extrait_qmd("^zones_exclues <- function", "^col_types <- couleurs_types")
   code <- paste(utils::head(strsplit(code, "\n", fixed = TRUE)[[1]], -1L), collapse = "\n")
   e <- new.env(); eval(parse(text = code, encoding = "UTF-8"), e)
+  e
+}
+# grille de 100 x 100 cellules de 20 m en Lambert-93 (x de 1000000 a 1002000, y de 6800000 a 6802000)
+raster_reperes <- function(m) {
   r <- terra::rast(nrows = 100, ncols = 100, xmin = 1000000, xmax = 1002000, ymin = 6800000,
-                   ymax = 6802000, crs = "EPSG:2154")    # cellules de 20 m
-  terra::values(r) <- 1L
-  # type 3 : carre de 40 x 40 cellules, colonnes 11-50 (x de 1000200 a 1001000),
-  # lignes 11-50 (y de 6801800 a 6801000 en descendant) ; type 7 : 4 cellules isolees
-  m <- matrix(1L, 100, 100); m[11:50, 11:50] <- 3L; m[90:91, 90:91] <- 7L
+                   ymax = 6802000, crs = "EPSG:2154")
   terra::values(r) <- as.vector(t(m))
+  r
+}
+
+test_that("positions_reperes : le numero est au centre de sa plage (x = est, y = nord), repetable", {
+  skip_if_not_installed("terra")
+  e <- env_reperes()
+  # type 3 : carre colonnes 11-50 (x 1000200-1001000), lignes 11-50 (y 6801800-6801000) ;
+  # type 7 : 4 cellules isolees (x 1001780-1001820, y 6800200-6800220)
+  m <- matrix(1L, 100, 100); m[11:50, 11:50] <- 3L; m[90:91, 90:91] <- 7L
+  r <- raster_reperes(m)
   pos <- e$positions_reperes(r, c(3L, 7L, 9L))
   expect_setequal(pos$id, c(3L, 7L))        # le type 9 est absent : pas de repere
   p3 <- pos[pos$id == 3L, ]
   expect_equal(nrow(p3), 1L)
   expect_lt(abs(p3$x - 1000600), 20); expect_lt(abs(p3$y - 6801400), 20)
-  # une petite plage est numerotee quand c'est la seule de son type
-  p7 <- pos[pos$id == 7L, ]
+  p7 <- pos[pos$id == 7L, ]               # une petite plage est numerotee si c'est la seule
   expect_lt(abs(p7$x - 1001800), 30); expect_lt(abs(p7$y - 6800200), 30)
+  expect_identical(e$positions_reperes(r, c(3L, 7L, 9L)), pos)   # repetable
+})
+
+test_that("positions_reperes : rien dans la zone de la fleche et de l'echelle, un numero par type present", {
+  skip_if_not_installed("terra")
+  e <- env_reperes()
+  m <- matrix(1L, 100, 100)
+  m[1:20, 1:20] <- 5L          # type 5 : a cheval sur la zone de la fleche (haut gauche)
+  m[1:8, 1:8] <- 6L; m[60:61, 60:61] <- 6L   # type 6 : sa grande plage est toute dans la zone
+  m[95:100, 1:6] <- 8L         # type 8 : seule plage dans la zone de la barre d'echelle
+  r <- raster_reperes(m)
+  z <- e$zones_exclues(r)
+  expect_equal(nrow(z), 2L)
+  pos <- e$positions_reperes(r, c(5L, 6L, 8L))
+  dans <- vapply(seq_len(nrow(pos)), function(i) any(pos$x[i] >= z$xmin & pos$x[i] <= z$xmax &
+                                                         pos$y[i] >= z$ymin & pos$y[i] <= z$ymax), logical(1))
+  expect_false(any(dans))
+  expect_true(5L %in% pos$id)                       # decale hors de la zone
+  p6 <- pos[pos$id == 6L, ]                         # repli sur la plage suivante du type
+  expect_equal(nrow(p6), 1L)
+  expect_lt(abs(p6$x - 1001200), 30); expect_lt(abs(p6$y - 6800800), 30)
+  expect_false(8L %in% pos$id)   # entierement sous l'echelle : aucune cellule libre (cas limite assume)
+})
+
+test_that("reperes_types : tous les numeros calcules sont dessines, meme apres une decoupe reduite", {
+  skip_if_not_installed("terra")
+  skip_if_not_installed("png")
+  e <- env_reperes()
+  m <- matrix(1L, 100, 100)
+  m[11:50, 11:50] <- 3L; m[80:99, 10:40] <- 4L; m[10:40, 70:95] <- 5L; m[85:95, 85:95] <- 6L
+  r <- raster_reperes(m)
+  f <- tempfile(fileext = ".png")
+  grDevices::png(f, width = 400, height = 400, bg = "white")
+  graphics::par(mar = c(0, 0, 0, 0))
+  graphics::plot.new(); graphics::plot.window(xlim = c(1000000, 1002000), ylim = c(6800000, 6802000),
+                                              xaxs = "i", yaxs = "i")
+  graphics::clip(1000000, 1000100, 6800000, 6800100)   # decoupe reduite, comme apres sbar()/north()
+  pos <- e$reperes_types(r, c(3L, 4L, 5L, 6L), cex = 1)
+  px <- graphics::grconvertX(pos$x, "user", "device"); py <- graphics::grconvertY(pos$y, "user", "device")
+  grDevices::dev.off()
+  img <- png::readPNG(f)[, , 1]
+  expect_equal(nrow(pos), 4L)
+  usr <- attr(pos, "clip")
+  expect_true(all(pos$x >= usr[1] & pos$x <= usr[2] & pos$y >= usr[3] & pos$y <= usr[4]))
+  for (i in seq_len(nrow(pos))) {
+    fen <- img[max(1, round(py[i]) - 6):min(400, round(py[i]) + 6), max(1, round(px[i]) - 6):min(400, round(px[i]) + 6)]
+    expect_true(any(fen < 0.5), info = paste("numero", pos$id[i], "non dessine"))
+  }
 })

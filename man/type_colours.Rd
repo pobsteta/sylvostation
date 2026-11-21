@@ -16,8 +16,12 @@ Un vecteur de couleurs hexadécimales, de même longueur et dans le même ordre 
 \description{
 Une couleur par type, partagée par toutes les cartes qui dessinent les types (rapport).
 Pour un code \code{Tn-Hn-Bn} : la classe trophique (T) donne la \strong{teinte de base} et un chroma
-(bleu, orange, vert, magenta) ; la classe hydrique (H) donne la \strong{clarté} (la plus
-sèche la plus sombre) ; le bioclimat (B) décale la teinte, le chroma et un peu la clarté.
+(T1 bleu-violet, T2 du saumon au rose, T3 vert, T4 magenta) ; la classe hydrique (H) donne la
+\strong{clarté} de base (la plus sèche la plus sombre) ; le bioclimat (B) décale la teinte, le
+chroma et la clarté (de +14 à -9 points de clarté selon la classe B). En vision normale,
+la lecture « teinte = trophique, clarté = hydrique » s'en trouve affaiblie : c'est le prix
+de la lisibilité pour les daltoniens. Parmi les 64 couleurs, 32 sont hors du gamut sRGB et
+recalées par \code{fixup = TRUE} : le chroma réellement affiché n'est pas celui du code.
 Les 24 paramètres ont été cherchés par une recherche locale qui maximise l'écart de
 couleur (ΔE, CIELAB) entre types voisins (un seul gradient change d'un cran), en vision
 normale \strong{et} simulée deutéranope, protanope et tritanope (\code{colorspace}, sévérité 1)

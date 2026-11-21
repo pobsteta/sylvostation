@@ -143,6 +143,16 @@ test_that("type_colours : les 64 codes, types voisins separes d'au moins 9,5 dan
   expect_true(all(min_ecart(d, tous_types(), TRUE) >= 9.5))
 })
 
+test_that("type_colours : plus sec = plus sombre, aussi en deutan (clarte moyenne par classe H, ecart >= 10)", {
+  skip_if_not_installed("colorspace")
+  g <- expand.grid(T = 1:4, H = 1:4, B = 1:4)
+  cl <- type_colours(sprintf("T%d-H%d-B%d", g$T, g$H, g$B))
+  for (f in list(identity, colorspace::deutan)) {
+    ld <- methods::as(colorspace::hex2RGB(f(cl)), "LAB")@coords[, 1]
+    expect_true(all(diff(as.numeric(tapply(ld, g$H, mean))) >= 10))
+  }
+})
+
 test_that("type_colours : code illisible, repli sur la palette qualitative", {
   cl <- type_colours(c("A", "B", "A"))
   expect_identical(cl, unname(grDevices::hcl.colors(2, "Dark 3")[c(1, 2, 1)]))
