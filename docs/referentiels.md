@@ -2286,6 +2286,15 @@ l'échelle et le décalage sont stockés dans le GeoTIFF, GDAL 2.3 ou plus ; la 
 `chelsa_file_specification.pdf` n'est pas lisible par l'outil). Le dev lit `gdalinfo` sur un fichier avant tout calcul
 (attendu : Scale/Offset non triviaux ; une pluie lue sans échelle serait fausse d'un facteur). Valeur de non-donnée : à vérifier.
 
+**Constat du relecteur (2026-11-21, `gdalinfo /vsicurl/`, GDAL 3.11.4) :** tous les fichiers lus sont en EPSG:4326
+(pixel 0,0083333°), COG en blocs de 512 × 512, DEFLATE, UInt16, **NoData 65535**. Échelles **différentes selon le jeu** :
+`pr` journalier 0,1 ; normales `pr` 1981-2010 0,1 ; `pet` mensuelle 0,01 ; **`pr` mensuel : aucune échelle, mm entiers**
+(contrôle à Gérardmer, 6,87 E ; 48,07 N, décembre 2019 : 132 en brut mensuel contre 1 327 × 0,1 = 132,7 mm en somme
+journalière). Ne jamais appliquer 0,1 au `pr` mensuel. GDAL avertit sur la définition d'EPSG:4326 du journalier :
+poser `GTIFF_SRS_SOURCE=EPSG`. Citations portées par les fichiers : EnviDat doi 10.16904/envidat.228.v2.1 (journalier,
+pr corrigé par GPCC Full Data Monthly V2022) et doi 10.16904/envidat.686 (mensuel), pour `SOURCES.md`.
+Emprise GRECO D en pixels : environ 229 × 282 (ou 188 × 343 selon l'orientation), et non 190 × 290.
+
 Fenêtre du jour : `tasmax` et `tasmin` de CHELSA-daily sont calculés de 06:00 UTC à 06:00 UTC le lendemain (page
 CHELSA) ; celle de `pr` **n'est pas donnée** (**à vérifier**). Le pluviomètre Météo-France (RR) va de 06:00 UTC du jour J à 06:00 UTC
 de J+1 (descriptif des champs, `Q_descriptif_champs_RR-T-Vent.csv`). La fenêtre du jour SAFRAN n'est **pas relue** ici (**à vérifier** ;
