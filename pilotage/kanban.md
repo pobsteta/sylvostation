@@ -25,7 +25,6 @@
 
 ## Planifié
 
-- [049-defauts-rapport-048](missions/049-defauts-rapport-048.md) · cycle 5 · dev · légende des types coupée, couleurs, texte RU périmé dans l'état de preuve
 
 
 
@@ -41,6 +40,8 @@
 
 
 ## Terminé
+
+- [049-defauts-rapport-048](missions/049-defauts-rapport-048.md) · cycle 5 · dev · légende des types sous la carte, palette type_colours(), texte RU de l'état de preuve selon ru_carte
 
 - [048-classes-greco](missions/048-classes-greco.md) · cycle 5 · dev · 4 classes par gradient, bornes = quartiles des placettes IFN de la GRECO D ; D11 : 25 types ; H4 fusionné (1 % de D11)
 
