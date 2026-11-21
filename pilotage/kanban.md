@@ -25,7 +25,7 @@
 
 ## Planifié
 
-- [046-suites-run-044](missions/046-suites-run-044.md) · cycle 5 · dev · légende, texte hydrique, IC des R², R² bioclimat, écart trophique
+
 
 
 
@@ -35,6 +35,8 @@
 
 
 ## Terminé
+
+- [046-suites-run-044](missions/046-suites-run-044.md) · cycle 5 · dev · légende sous la carte, RU apprise dite, IC des R² (trophique 0,231 [0,122 ; 0,317]), bioclimat sans R² par choix ; hausse trophique = climat retiré
 
 - [045-pluie-chelsa](missions/045-pluie-chelsa.md) · cycle 5 · acquereur · **abandonnée** par Pascal le 2026-11-21 ; sources gardées (§ 42), aucune mesure
 
