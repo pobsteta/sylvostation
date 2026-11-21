@@ -24,7 +24,9 @@ write_outputs(
 
 \item{types}{\code{SpatRaster} à une couche de codes entiers de types (EPSG:2154).}
 
-\item{type_legend}{\code{data.frame} (\code{id}, \code{type}) : le type de chaque code de \code{types}.}
+\item{type_legend}{\code{data.frame} (\code{id}, \code{type}) : le type de chaque code de \code{types}. Les
+colonnes \code{libelle_court}, \code{libelle_long}, \code{libelle_statut} (\code{\link[=type_labels]{type_labels()}}), si
+présentes, sont écrites dans \code{legende_types.csv} et dans les polygones de \code{types.gpkg}.}
 
 \item{gradients}{\code{SpatRaster} des gradients prédits.}
 

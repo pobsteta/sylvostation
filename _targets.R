@@ -172,8 +172,11 @@ pipeline <- list(
                                                     thresholds)),
   tar_target(merged, sylvostation::merge_rare(cell_types, plots = anchor_types$type)),
   tar_target(type_map, sylvostation::type_raster(gradient_map[[1]], cells$cell, merged$type)),
+  # libelles (mission 047) : gradients synthetiques, sens non etabli -> info = NULL (classe k sur n)
+  tar_target(type_legend, cbind(type_map$legend, sylvostation::type_labels(
+    type_map$legend$type, thresholds, merges = attr(merged, "merges"))[, -1])),
   tar_target(type_table, {
-    leg <- type_map$legend
+    leg <- type_legend
     id <- type_map$raster
     area_ha <- as.numeric(terra::freq(id)[, "count"])[match(leg$id, terra::freq(id)[, "value"])] *
       prod(terra::res(id)) / 1e4
@@ -196,7 +199,8 @@ pipeline <- list(
     d$type <- anchor_types_final
     sylvostation::build_key(d, c("pente_obs", "humus", "position"), maxdepth = 5)
   }),
-  tar_target(key_lines, data.frame(ligne = utils::capture.output(print(key)))),
+  tar_target(key_lines, data.frame(ligne = c(utils::capture.output(print(key)),
+                                              sylvostation::key_type_lines(key, type_legend)))),
   tar_target(key_summary, data.frame(
     accord_ajuste = key$accuracy, accord_validation_croisee = key$accuracy_cv,
     seuil = key$min_accuracy, atteint = key$meets_target, profondeur = key$depth,
@@ -248,7 +252,7 @@ pipeline <- list(
   tar_target(outputs, {
     w <- sylvostation::write_outputs(
       out_dir = cfg$out_dir, ser_code = cfg$ser_code,
-      types = type_map$raster, type_legend = type_map$legend,
+      types = type_map$raster, type_legend = type_legend,
       gradients = gradient_map, uncertainty = uncertainty,
       tables = list(types = type_table, especes_indicatrices = indicator,
                     fertilite = fertility, cle_terrain = key_lines,
@@ -760,7 +764,12 @@ if (!isTRUE(cfg$demo)) {
       sylvostation::merge_rare(cell_types, plots = p)
     }),
     tar_target(type_map, sylvostation::type_raster(gradient_map[[1]], cells$cell, merged$type)),
-    tar_target(type_legend, sylvostation::real_type_legend(type_map$legend)),
+    # libelles (mission 047) : sens et unite lus dans le code (gradient_info), jamais inventes
+    tar_target(type_libelles, sylvostation::type_labels(
+      type_map$legend$type, thresholds,
+      info = sylvostation::gradient_info(hydric_grid$methode, attr(ifn_gradients, "bioclim_axis")),
+      merges = attr(merged, "merges"), gradients = cells[, grad])),
+    tar_target(type_legend, sylvostation::real_type_legend(type_map$legend, type_libelles)),
     tar_target(plot_types_final, {
       t <- sylvostation::apply_merges(plot_types$type, attr(merged, "merges"))
       t[!t %in% type_legend$type] <- NA
@@ -796,7 +805,8 @@ if (!isTRUE(cfg$demo)) {
         sylvostation::build_key(d, c("obs_pente", "obs_topo", "obs_humus"), maxdepth = 5)
     }),
     tar_target(key_lines, if (is.null(key)) data.frame(ligne = character()) else
-      data.frame(ligne = utils::capture.output(print(key)))),
+      data.frame(ligne = c(utils::capture.output(print(key)),
+                           sylvostation::key_type_lines(key, type_legend)))),
     tar_target(key_summary, if (is.null(key)) data.frame(
       accord_ajuste = NA_real_, accord_validation_croisee = NA_real_, seuil = 0.7,
       atteint = NA, profondeur = NA_integer_,

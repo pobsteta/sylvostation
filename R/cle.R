@@ -165,3 +165,29 @@ print.sylvo_key <- function(x, ...) {
   }
   invisible(x)
 }
+
+#' Lignes de légende des types d'une clé
+#'
+#' Texte à placer sous la clé : pour chaque type que la clé peut rendre, son libellé long
+#' ([type_labels()]), pour qu'un forestier lise le type sans table de correspondance.
+#'
+#' @param key Clé de [build_key()] (classe `sylvo_key`) ; ses types sont ceux des feuilles.
+#' @param labels Libellés de [type_labels()] (`type`, `libelle_long`).
+#' @return Un vecteur de lignes de texte (vide si `key` ou `labels` est `NULL`).
+#' @examples
+#' k <- structure(list(tree = structure(list(), ylevels = c("T1-H1-B1", "T2-H1-B1"))),
+#'                class = "sylvo_key")
+#' key_type_lines(k, data.frame(type = c("T1-H1-B1", "T2-H1-B1"),
+#'                              libelle_long = c("T1-H1-B1 : a", "T2-H1-B1 : b")))
+#' @export
+key_type_lines <- function(key, labels) {
+  if (is.null(key) || is.null(labels)) return(character())
+  if (!is.data.frame(labels) || !all(c("type", "libelle_long") %in% names(labels))) {
+    stop("`labels` doit avoir les colonnes type et libelle_long.", call. = FALSE)
+  }
+  lev <- attr(key$tree, "ylevels")
+  lev <- lev[lev %in% labels$type]
+  if (!length(lev)) return(character())
+  c("", "Types de la cl\u00e9 (libell\u00e9s provisoires, seuils par quantiles) :",
+    paste0("  ", labels$libelle_long[match(lev, labels$type)]))
+}

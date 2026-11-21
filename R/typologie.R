@@ -300,3 +300,164 @@ cluster_check <- function(gradients, k = 2:20, types = NULL, max_n = 1500L, seed
        clusters = fits[[best]]$clustering, rows = rows,
        ari = ari_k[best], ari_par_k = stats::setNames(ari_k, k))
 }
+
+#' Vocabulaire des libellés de types
+#'
+#' Lit la table des mots qui servent à libeller les types ([type_labels()]) : un nom de
+#' gradient pour le forestier et un mot par rang de classe selon le nombre de classes. Les
+#' mots sont **provisoires** (version neutre, à régler avec Pascal) ; ils vivent dans un
+#' fichier, pas dans le code : on les change sans toucher aux fonctions.
+#'
+#' @param path Fichier CSV (séparateur `;`, UTF-8) de colonnes `gradient`, `nom`, `n`
+#'   (nombre de classes), `rang` (1 = classe la plus basse du gradient) et `mot`. Défaut :
+#'   `inst/extdata/vocabulaire_types.csv`. Les clés de `gradient` sont `trophic`, `hydric`,
+#'   `bioclim` (sens « plus haut = plus chaud ») et `bioclim_sec` (sens « plus haut = plus
+#'   sec »).
+#' @return Un `data.frame` (`gradient`, `nom`, `n`, `rang`, `mot`).
+#' @examples
+#' head(read_type_vocabulary())
+#' @export
+read_type_vocabulary <- function(path = system.file("extdata", "vocabulaire_types.csv",
+                                                    package = "sylvostation")) {
+  if (!nzchar(path) || !file.exists(path)) {
+    stop("Vocabulaire des types introuvable : ", path, call. = FALSE)
+  }
+  v <- utils::read.csv2(path, stringsAsFactors = FALSE, encoding = "UTF-8")
+  if (!all(c("gradient", "nom", "n", "rang", "mot") %in% names(v))) {
+    stop("Le vocabulaire doit avoir les colonnes gradient, nom, n, rang, mot.", call. = FALSE)
+  }
+  v
+}
+
+#' Sens et unité des gradients, pour libeller les types
+#'
+#' Dit, pour chaque gradient de la typologie, ce que le code **établit** : quelle liste de
+#' mots du vocabulaire ([read_type_vocabulary()]) convient au sens du gradient, et comment
+#' dire sa valeur moyenne. Ce qui n'est pas établi n'est pas écrit : [type_labels()] dit
+#' alors seulement « classe k sur n ».
+#'
+#' * `trophic` : moyenne des valeurs indicatrices `ph` et `azote` (type Ellenberg, Tichý
+#'   et al.) des espèces de la placette ([compute_gradients()]) ; plus haut = plus riche ;
+#'   indice sans unité.
+#' * `hydric` : `-Istress` (BILJOU, ADR 0006), « plus haut = plus humide » ([hydric_stress()]) ;
+#'   la moyenne est dite en `Istress` (signe renversé, unités d'Istress, plus grand = plus
+#'   de contrainte). Si la carte hydrique est en repli (`methode_hydrique = "repli_ru"`), le
+#'   gradient est la réserve utile en mm, plus haut = plus humide.
+#' * `bioclim` : axe 1 de P - ETP et de la température ([bioclim_axis()]) ; le sens est
+#'   lu dans `bioclim_axis$sens` (« plus haut = plus chaud », ou « plus haut = plus sec »
+#'   sans température) ; score centré-réduit, sans unité. Sans `bioclim_axis`, le sens n'est
+#'   pas établi.
+#'
+#' @param methode_hydrique Méthode de la carte hydrique (`hydric_grid$methode`). `NULL` ou
+#'   toute valeur autre que `"repli_ru"` : `-Istress`.
+#' @param bioclim_axis Résultat de [bioclim_axis()] (ou `NULL` : sens non établi).
+#' @return Une liste nommée (`trophic`, `hydric`, `bioclim`) de listes : `cle` (clé du
+#'   vocabulaire, `NA` si le sens n'est pas établi), `mesure` (texte de la valeur moyenne),
+#'   `signe` (+1 ou -1 : valeur dite = `signe` x valeur du gradient).
+#' @examples
+#' gradient_info()$hydric$mesure
+#' @export
+gradient_info <- function(methode_hydrique = NULL, bioclim_axis = NULL) {
+  sens <- if (is.null(bioclim_axis$sens)) "" else as.character(bioclim_axis$sens)[1]
+  cle_bio <- if (grepl("plus haut = plus chaud", sens, fixed = TRUE)) "bioclim" else
+    if (grepl("plus haut = plus sec", sens, fixed = TRUE)) "bioclim_sec" else NA_character_
+  ru <- identical(methode_hydrique, "repli_ru")
+  list(
+    trophic = list(cle = "trophic", mesure = "indice moyen", signe = 1),
+    hydric = list(cle = "hydric", mesure = if (ru) "RU moyenne (mm)" else "Istress moyen",
+                  signe = if (ru) 1 else -1),
+    bioclim = list(cle = cle_bio, mesure = "score moyen", signe = 1))
+}
+
+#' Libellés lisibles des types de stations
+#'
+#' Donne à chaque type (`T2-H1-B2`) un libellé qui parle au forestier, affiché à côté du
+#' code : pour chaque gradient, un **mot** du vocabulaire ([read_type_vocabulary()]), le rang
+#' de la classe (`k/n`) et, si `gradients` est donné, la **valeur moyenne** de la classe
+#' dans l'unité du gradient quand elle est établie ([gradient_info()]). Cette moyenne est
+#' celle de la **classe du gradient** sur toutes les lignes de `gradients` (toutes les
+#' cellules), **avant fusion** des types rares : ce n'est pas la moyenne du type.
+#' Exemple : `Richesse du sol : pauvre (2/4, indice moyen 4,6)`. Les classes étant des
+#' quantiles provisoires ([default_thresholds()]), les mots sont **provisoires** (version
+#' neutre) et ne sont pas des noms écologiques ; un gradient dont le sens n'est pas établi est
+#' dit seulement « classe k sur n ». Un type qui a absorbé des types rares ([merge_rare()])
+#' le dit dans le libellé long.
+#'
+#' @param types Codes de types (caractère), par exemple `legende$type`.
+#' @param thresholds Seuils de [default_thresholds()] (ceux qui ont servi à [discretise()]).
+#' @param info Sens et unités ([gradient_info()]). `NULL` : aucun mot ni unité (« classe k
+#'   sur n »), pour des gradients dont le sens n'est pas établi (démonstration synthétique).
+#' @param merges Table de traçabilité `attr(<merge_rare()>, "merges")` (`de`, `vers`), ou
+#'   `NULL`.
+#' @param gradients Valeurs des gradients (tableau, une ligne par cellule), pour la moyenne
+#'   de chaque classe ; `NULL` : pas de moyenne.
+#' @param vocabulary Vocabulaire ([read_type_vocabulary()]).
+#' @return Un `data.frame` : `type`, `libelle_court` (légendes de carte : `T2-H1-B2 ·
+#'   pauvre (2/4) · faible (1/3) · chaud (2/2)`, mots dans l'ordre du code), `libelle_long`
+#'   (tables, fiches), `libelle_statut` (« provisoire, seuils par quantiles »). Un code qui
+#'   ne se lit pas garde le code seul.
+#' @examples
+#' set.seed(1)
+#' g <- data.frame(trophic = rnorm(200, 4.5), hydric = rnorm(200, -25, 8), bioclim = rnorm(200))
+#' th <- default_thresholds(g)
+#' type_labels(c("T1-H1-B1", "T4-H3-B2"), th, gradient_info(), gradients = g)
+#' @export
+type_labels <- function(types, thresholds, info = NULL, merges = NULL, gradients = NULL,
+                        vocabulary = read_type_vocabulary()) {
+  if (!is.list(thresholds) || is.null(names(thresholds)) || !length(thresholds)) {
+    stop("`thresholds` doit \u00eatre une liste nomm\u00e9e de seuils par gradient.", call. = FALSE)
+  }
+  types <- as.character(types)
+  pref <- .prefixes_gradients(names(thresholds))
+  absorbes <- list()
+  if (!is.null(merges) && NROW(merges)) {
+    absorbes <- split(merges$de, apply_merges(merges$de, merges))
+  }
+  g <- if (is.null(gradients)) NULL else .drop_geom(gradients)
+  f <- function(x) format(signif(x, 3), decimal.mark = ",", trim = TRUE)
+  # moyenne de chaque classe de chaque gradient (valeur dite, signe applique)
+  moy <- function(nm, k, signe) {
+    if (is.null(g) || !is.numeric(g[[nm]])) return(NA_real_)
+    cl <- findInterval(g[[nm]], as.numeric(thresholds[[nm]])) + 1L
+    m <- mean(g[[nm]][cl == k], na.rm = TRUE)
+    if (is.nan(m)) NA_real_ else signe * m
+  }
+  un <- function(tp) {
+    if (is.na(tp)) return(c(NA_character_, NA_character_))
+    p <- strsplit(tp, "-", fixed = TRUE)[[1]]
+    cl <- suppressWarnings(as.integer(substring(p, 2L)))
+    idx <- match(substr(p, 1L, 1L), pref)
+    if (length(p) != length(pref) || anyNA(cl) || anyNA(idx) || anyDuplicated(idx)) {
+      return(c(tp, tp))
+    }
+    court <- character(); long <- character()
+    for (i in seq_along(p)) {
+      nm <- names(thresholds)[idx[i]]
+      n <- length(thresholds[[nm]]) + 1L
+      k <- cl[i]
+      if (k < 1L || k > n) return(c(tp, tp))
+      gi <- if (is.null(info)) NULL else info[[nm]]
+      cle <- if (is.null(gi)) NA_character_ else gi$cle
+      v <- vocabulary[vocabulary$gradient %in% cle & vocabulary$n == n, , drop = FALSE]
+      mot <- v$mot[match(k, v$rang)]
+      if (is.na(cle) || is.na(mot)) {
+        court <- c(court, paste0(k, "/", n))
+        long <- c(long, paste0(if (is.na(cle)) paste("gradient", nm) else v$nom[1],
+                               " : classe ", k, " sur ", n))
+        next
+      }
+      m <- moy(nm, k, gi$signe)
+      court <- c(court, paste0(mot, " (", k, "/", n, ")"))
+      long <- c(long, paste0(vocabulary$nom[match(cle, vocabulary$gradient)], " : ", mot, " (", k, "/", n,
+                             if (!is.na(m)) paste0(", ", gi$mesure, " ", f(m)), ")"))
+    }
+    ab <- absorbes[[tp]]
+    l <- paste(long, collapse = " \u00b7 ")
+    if (length(ab)) l <- paste0(l, " \u00b7 r\u00e9unit aussi ", paste(sort(ab), collapse = ", "),
+                                " (fusion de type rare)")
+    c(paste0(tp, " \u00b7 ", paste(court, collapse = " \u00b7 ")), paste0(tp, " \u00b7 ", l))
+  }
+  r <- vapply(types, un, character(2))
+  data.frame(type = types, libelle_court = unname(r[1, ]), libelle_long = unname(r[2, ]),
+             libelle_statut = "provisoire, seuils par quantiles", stringsAsFactors = FALSE)
+}
