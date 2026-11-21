@@ -2,8 +2,10 @@ test_that("default_thresholds renvoie des seuils provisoires par quantiles", {
   s <- synth_typologie()
   th <- default_thresholds(s$gradients)
   expect_true(isTRUE(attr(th, "provisoire")))
-  expect_equal(lengths(th), c(trophic = 3L, hydric = 2L, bioclim = 1L))
-  expect_equal(unname(th$bioclim), unname(stats::median(s$gradients$bioclim)))
+  expect_equal(lengths(th), c(trophic = 3L, hydric = 3L, bioclim = 3L))
+  expect_equal(unname(th$bioclim[2]), unname(stats::median(s$gradients$bioclim)))
+  expect_match(attr(th, "source")[["trophic"]], "cellules")
+  expect_equal(attr(th, "n")[["trophic"]], nrow(s$gradients))
   expect_error(default_thresholds(s$gradients, c(zzz = 3)), "absents")
 })
 
@@ -24,7 +26,7 @@ test_that("discretise avec seuils par défaut est marquée provisoire et synthé
   expect_true(attr(d, "provisoire"))
   expect_true(attr(d, "synthetic"))
   expect_equal(nrow(d), nrow(s$gradients))
-  expect_lte(length(unique(d$type)), 4 * 3 * 2)
+  expect_lte(length(unique(d$type)), 4 * 4 * 4)
 })
 
 test_that("merge_rare fusionne avec le voisin le plus proche et trace", {

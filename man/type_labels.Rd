@@ -30,8 +30,9 @@ de chaque classe ; \code{NULL} : pas de moyenne.}
 \item{vocabulary}{Vocabulaire (\code{\link[=read_type_vocabulary]{read_type_vocabulary()}}).}
 }
 \value{
-Un \code{data.frame} : \code{type}, \code{libelle_court} (légendes de carte : \verb{T2-H1-B2 · pauvre (2/4) · faible (1/3) · chaud (2/2)}, mots dans l'ordre du code), \code{libelle_long}
-(tables, fiches), \code{libelle_statut} (« provisoire, seuils par quantiles »). Un code qui
+Un \code{data.frame} : \code{type}, \code{libelle_court} (légendes de carte : \verb{T2-H1-B2 · pauvre (2/4) · faible (1/3) · chaud et sec (2/2)}, mots dans l'ordre du code), \code{libelle_long}
+(tables, fiches), \code{libelle_statut} (« provisoire, seuils par quantiles » ; « provisoire,
+quartiles des placettes IFN de la GRECO » pour les seuils de \code{\link[=greco_thresholds]{greco_thresholds()}}). Un code qui
 ne se lit pas garde le code seul.
 }
 \description{
@@ -42,7 +43,8 @@ dans l'unité du gradient quand elle est établie (\code{\link[=gradient_info]{g
 celle de la \strong{classe du gradient} sur toutes les lignes de \code{gradients} (toutes les
 cellules), \strong{avant fusion} des types rares : ce n'est pas la moyenne du type.
 Exemple : \verb{Richesse du sol : pauvre (2/4, indice moyen 4,6)}. Les classes étant des
-quantiles provisoires (\code{\link[=default_thresholds]{default_thresholds()}}), les mots sont \strong{provisoires} (version
+quantiles provisoires (\code{\link[=default_thresholds]{default_thresholds()}}) ou de quartiles de placettes
+(\code{\link[=greco_thresholds]{greco_thresholds()}}, le libellé de statut le dit), les mots sont \strong{provisoires} (version
 neutre) et ne sont pas des noms écologiques ; un gradient dont le sens n'est pas établi est
 dit seulement « classe k sur n ». Un type qui a absorbé des types rares (\code{\link[=merge_rare]{merge_rare()}})
 le dit dans le libellé long.

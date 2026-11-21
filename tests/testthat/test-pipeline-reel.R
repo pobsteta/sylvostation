@@ -817,7 +817,7 @@ test_that("evidence_table_real : ligne 6 bis de la carte hydrique de 25 m (missi
   expect_true(any(grepl("Composante régionale seulement", e$detail)))
   expect_true(any(grepl("validation croisée", e$detail[grepl("^10", e$etape)])))
   expect_true(all(e$etat[e$dans_ce_run == "oui"] == "réel réduit"))
-  expect_true(grepl("seuils de la carte hydrique", l$detail, fixed = TRUE))
+  expect_true(grepl("bornes hydriques sont les quartiles", l$detail, fixed = TRUE))
   expect_true(grepl("merge_rare", l$detail, fixed = TRUE))
   # toute autre méthode que biljou_topo : état « repli »
   for (m in c("biljou_climatique", "climatique_etp_safran", "repli_ru")) {
