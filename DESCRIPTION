@@ -32,6 +32,7 @@ Suggests:
     blockCV,
     CAST,
     clhs,
+    colorspace,
     cluster,
     euptf2,
     happign,

@@ -180,6 +180,7 @@ reference:
       - read_type_vocabulary
       - gradient_info
       - type_labels
+      - type_colours
       - cluster_check
       - fertility_by_type
       - real_fertility

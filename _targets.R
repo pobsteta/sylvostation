@@ -860,6 +860,7 @@ if (!isTRUE(cfg$demo)) {
       taxref_version = cfg$taxref_version,
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
       methode_hydrique_carte = hydric_grid$methode, k_methode = solar_k$methode,
+      ru_carte = if (is.null(ru_map)) "maille" else "apprise",  # RU reellement utilisee (mission 049)
       ru_origine = paste(sprintf("%s : %s mm, %s", ru_mailles$maille, round(ru_mailles$ru_mm),
                                  ru_mailles$origine), collapse = " ; "),
       n_controle = if (NROW(hydric_grid$ecart)) sum(hydric_grid$ecart$n_controle) else NA,

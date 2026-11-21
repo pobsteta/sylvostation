@@ -87,3 +87,44 @@ test_that("indice de Rand ajusté : valeurs connues", {
   expect_equal(sylvostation:::.adjusted_rand(c(1, 1, 2, 2), c("a", "a", "b", "b")), 1)
   expect_equal(sylvostation:::.adjusted_rand(c(1, 1, 2, 2), c(1, 2, 1, 2)), -0.5)
 })
+
+# --- Mission 049 : couleurs des types --------------------------------------------------------
+tous_types <- function() {
+  g <- expand.grid(T = 1:4, H = 1:4, B = 1:4)
+  sprintf("T%d-H%d-B%d", g$T, g$H, g$B)
+}
+
+test_that("type_colours : une couleur hexadécimale par type, ordre conservé, doublons identiques", {
+  t <- c("T1-H1-B1", "T4-H3-B2", "T1-H1-B1")
+  cl <- type_colours(t)
+  expect_length(cl, 3L)
+  expect_true(all(grepl("^#[0-9A-F]{6}$", cl)))
+  expect_identical(cl[1], cl[3])
+  expect_false(cl[1] == cl[2])
+  expect_identical(type_colours(character(0)), character(0))
+  # l'ordre suit celui des types : permuter les types permute les couleurs
+  expect_identical(type_colours(rev(t)), rev(cl))
+})
+
+test_that("type_colours : les 64 codes possibles ont 64 couleurs distinctes", {
+  cl <- type_colours(tous_types())
+  expect_equal(length(unique(cl)), 64L)
+})
+
+test_that("type_colours : deux types voisins (un seul gradient change) sont nettement séparés", {
+  skip_if_not_installed("colorspace")
+  g <- expand.grid(T = 1:4, H = 1:4, B = 1:4)
+  cl <- type_colours(sprintf("T%d-H%d-B%d", g$T, g$H, g$B))
+  lab <- methods::as(colorspace::hex2RGB(cl), "LAB")@coords
+  d <- as.matrix(stats::dist(lab))
+  voisins <- which(as.matrix(stats::dist(g, method = "manhattan")) == 1, arr.ind = TRUE)
+  expect_gt(min(d[voisins]), 8)   # vision normale (CIELAB)
+  # la clarté (H) sépare toujours les classes hydriques, aussi pour un daltonien (deutan)
+  ld <- methods::as(colorspace::hex2RGB(colorspace::deutan(cl)), "LAB")@coords[, 1]
+  expect_true(all(diff(tapply(ld, g$H, mean)) > 10))
+})
+
+test_that("type_colours : code illisible, repli sur la palette qualitative", {
+  cl <- type_colours(c("A", "B", "A"))
+  expect_identical(cl, unname(grDevices::hcl.colors(2, "Dark 3")[c(1, 2, 1)]))
+})

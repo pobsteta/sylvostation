@@ -1258,7 +1258,7 @@ real_type_legend <- function(legend, labels = NULL) {
 #'   (`NA` hors ligne), `soils` (logique), `forest_mask` (logique), `n_cells`,
 #'   `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
-#'   `methode_hydrique_carte`, `k_methode`, `ru_origine` (texte), `ecart_moyen_abs`,
+#'   `methode_hydrique_carte`, `k_methode`, `ru_carte` (`"apprise"` ou `"maille"` : la RU réellement utilisée par la carte), `ru_origine` (texte), `ecart_moyen_abs`,
 #'   `ecart_max_abs`, `n_controle`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
 #'   que la carte n'a pas été calculée.
 #' @return Un `data.frame` : `etape`, `etat`, `dans_ce_run`, `detail`.
@@ -1352,6 +1352,41 @@ evidence_table_real <- function(f) {
   )
 }
 
+# Texte de l'etat de preuve sur la RU de la carte hydrique (missions 049). `ru_carte` : "apprise"
+# (RU apprise, completee par la RU de maille la ou elle manque), "maille" (RU de maille seule) ;
+# fait absent ou autre : formule neutre, on ne suppose rien.
+.ru_mode <- function(ru_carte) {
+  if (identical(ru_carte, "apprise")) "apprise" else if (identical(ru_carte, "maille")) "maille" else "inconnu"
+}
+.ru_entree_txt <- function(ru_carte) {
+  switch(.ru_mode(ru_carte), apprise = "RU de la carte (RU apprise, compl\u00e9t\u00e9e par la RU de maille)",
+         maille = "RU de la maille SAFRAN", inconnu = "RU de la carte")
+}
+.ru_comparaison_txt <- function(ru_carte) {
+  switch(.ru_mode(ru_carte),
+         apprise = "RU de la placette contre RU apprise de la cellule, plat contre pente",
+         maille = "RU de la placette contre m\u00e9diane de la maille, plat contre pente",
+         inconnu = "RU de la placette contre RU de la carte, plat contre pente")
+}
+.ru_carte_txt <- function(ru_carte, ru_origine) {
+  maille <- paste0("RU de la maille SAFRAN, provisoire : m\u00e9diane euptf2 des placettes IFN de la ",
+                   "maille (", if (is.null(ru_origine)) "NA" else ru_origine, ")")
+  switch(.ru_mode(ru_carte),
+    apprise = paste0("RU de la carte : RU apprise (for\u00eat al\u00e9atoire sur la g\u00e9ologie et SoilGrids ",
+           "dans un rayon de 700 m, mission 039), compl\u00e9t\u00e9e par la ", maille,
+           " l\u00e0 o\u00f9 elle manque (ru_fill_by_cell). Elle varie avec la g\u00e9ologie et les sols, ",
+           "jamais avec la topographie fine."),
+    maille = paste0("RU de la carte : ", maille, ", uniforme par maille, jamais modul\u00e9e par la ",
+           "topographie (RU apprise non utilis\u00e9e : ru_carte = maille, ou SoilGrids absent)."),
+    inconnu = "RU de la carte non renseign\u00e9e (fait ru_carte absent).")
+}
+.ru_limite_txt <- function(ru_carte) {
+  switch(.ru_mode(ru_carte),
+    apprise = "RU apprise (mod\u00e8le r\u00e9gional, provisoire), compl\u00e9t\u00e9e par la RU de maille l\u00e0 o\u00f9 elle manque",
+    maille = "RU uniforme par maille, provisoire",
+    inconnu = "RU de la carte non renseign\u00e9e (fait ru_carte absent)")
+}
+
 # Ligne « 6 bis » de l'etat de preuve : carte hydrique (mission 021).
 .evidence_hydric_grid <- function(f, reel, e) {
   maille <- .res_txt(f$resolution_m)
@@ -1373,17 +1408,16 @@ evidence_table_real <- function(f) {
   # etat \u00ab repli \u00bb des que la carte n'est pas modulee par le rayonnement r.sun
   etat <- if (identical(m, "biljou_topo")) reel else "repli"
   e(etape, etat, paste0(
-    "Istress ", maille, " = BILJOU(ETP, P et RU de la maille SAFRAN) ; m\u00e9thode ", m, " (", quoi,
+    "Istress ", maille, " = BILJOU(ETP, P et ", .ru_entree_txt(f$ru_carte), ") ; m\u00e9thode ", m, " (", quoi,
     ") ; k : ", if (is.null(f$k_methode)) "NA" else f$k_methode,
     ". Plat de r\u00e9f\u00e9rence par la m\u00eame formule (k = 1). ",
-    "RU uniforme par maille SAFRAN, provisoire : m\u00e9diane euptf2 des placettes IFN de la maille (",
-    if (is.null(f$ru_origine)) "NA" else f$ru_origine,
-    "), jamais modul\u00e9e par la topographie. \u00c9cart de la table au calcul direct (",
+    .ru_carte_txt(f$ru_carte, f$ru_origine),
+    " \u00c9cart de la table au calcul direct (",
     chiffre(f$n_controle), " cellule(s) de contr\u00f4le) : moyen ", chiffre(f$ecart_moyen_abs),
     ", maximal ", chiffre(f$ecart_max_abs), " (unit\u00e9s d'Istress). ",
     "La couche hydric de la carte est -Istress ", maille, ". Placettes IFN : Istress sans k, sur la ",
     "RU de la placette (r\u00e8gle des 700 m) ; carte et placettes ne sont pas \u00e0 la m\u00eame ",
-    "\u00e9chelle (RU de la placette contre m\u00e9diane de la maille, plat contre pente). ",
+    "\u00e9chelle (", .ru_comparaison_txt(f$ru_carte), "). ",
     "Les bornes hydriques sont les quartiles de l'Istress des placettes IFN de la GRECO (mission ",
     "048), appliqu\u00e9s \u00e0 une carte dont l'Istress est calcul\u00e9 avec k : cet \u00e9cart d'\u00e9chelle ",
     "d\u00e9place des cellules d'un type hydrique \u00e0 l'autre (classes extr\u00eames in\u00e9gales) et peut ",
@@ -1393,7 +1427,7 @@ evidence_table_real <- function(f) {
     "composante hydrique locale passe par Istress seul. Limites : (a) k en ciel clair appliqu\u00e9 au ",
     "rayonnement nuageux, contraste d'exposition surestim\u00e9 ; (b) ombres du relief hors de ",
     "l'emprise non vues au bord ; (c) le Penman de biljouR plafonne rg/rso \u00e0 1 : au-del\u00e0, le ",
-    "terme de grandes ondes ne suit plus k ; (d) RU uniforme par maille, provisoire ; (e) aucune ",
+    "terme de grandes ondes ne suit plus k ; (d) ", .ru_limite_txt(f$ru_carte), " ; (e) aucune ",
     "validation fran\u00e7aise \u00e0 cette r\u00e9solution (adaptation non valid\u00e9e de Dyer 2009) ; apports lat\u00e9raux et ",
     "engorgement non capt\u00e9s. Valeurs provisoires : r\u00e9f\u00e9rentiels \u00a7 25.5."))
 }

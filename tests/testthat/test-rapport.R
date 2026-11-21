@@ -175,3 +175,22 @@ test_that("rapport : colonne « IC 95 % du R² » avec IC, « - » en demo (IC a
   demo <- avec; demo$r2_ic_bas <- NA_real_; demo$r2_ic_haut <- NA_real_; demo$niveau_ic <- NA_real_
   expect_equal(evalue(demo)[["IC 95 % du R²"]], c("-", "-"))
 })
+
+# --- Mission 049 : couleurs et légende des types dans le modèle de rapport ----------------------
+test_that("rapport : la palette copiée dans le modèle est celle de type_colours()", {
+  code <- paste0(extrait_qmd("^couleurs_types <- function", "^  grDevices::hcl\\(h = teinte"), "\n}")
+  e <- new.env(); eval(parse(text = code, encoding = "UTF-8"), e)
+  g <- expand.grid(T = 1:4, H = 1:4, B = 1:4)
+  t <- sprintf("T%d-H%d-B%d", g$T, g$H, g$B)
+  expect_identical(e$couleurs_types(t), type_colours(t))
+  expect_identical(e$couleurs_types(c("A", "B")), type_colours(c("A", "B")))
+})
+
+test_that("rapport : la légende des types est sous la carte, sur deux colonnes, sans marge droite", {
+  q <- extrait_qmd("^#\\| label: carte-types", "^graphics::layout\\(1\\)")
+  expect_match(q, "graphics::layout(matrix(1:2, ncol = 1)", fixed = TRUE)
+  expect_match(q, "ncol = 2", fixed = TRUE)
+  expect_false(grepl("mar = c(3, 3, 2.5, 12)", q, fixed = TRUE))
+  expect_false(grepl("xjust", q, fixed = TRUE))
+  expect_match(q, "col = col_types", fixed = TRUE)
+})

@@ -803,12 +803,13 @@ test_that("evidence_table_real : ligne 6 bis de la carte hydrique de 25 m (missi
   expect_identical(l$etat, "non exécuté")
   expect_identical(l$dans_ce_run, "non")
   f <- list(offline = TRUE, ser_code = "D11", methode_hydrique_carte = "biljou_topo",
-            k_methode = "r.sun", ru_origine = "9640_23610 : 68 mm, placettes de la maille",
+            k_methode = "r.sun", ru_carte = "maille", ru_origine = "9640_23610 : 68 mm, placettes de la maille",
             n_controle = 4, ecart_moyen_abs = 0.06, ecart_max_abs = 0.16)
   e <- evidence_table_real(f)
   l <- e[grepl("6 bis", e$etape), ]
   expect_identical(l$etat, "réel réduit")
-  for (motif in c("RU uniforme par maille SAFRAN, provisoire", "jamais modulée",
+  # mode maille : la RU de maille, dite telle quelle (mission 049)
+  for (motif in c("RU de la maille SAFRAN, provisoire", "jamais modulée", "(d) RU uniforme par maille",
                   "0.06", "0.16", "Placettes IFN : Istress sans k", "même échelle",
                   "TWI, MRVBF et hauteur_reseau", "Istress seul", "ciel clair",
                   "hors de l'emprise", "rg/rso", "aucune validation française")) {
@@ -833,6 +834,45 @@ test_that("evidence_table_real : ligne 6 bis de la carte hydrique de 25 m (missi
   }
   f$methode_hydrique_carte <- "biljou_climatique"
   expect_match(evidence_table_real(f)$detail[grepl("6 bis", e$etape)], "GRASS absent")
+})
+
+test_that("evidence_table_real : texte de la RU suit ru_carte (apprise ou maille, mission 049)", {
+  f <- list(offline = TRUE, ser_code = "D11", methode_hydrique_carte = "biljou_topo",
+            k_methode = "r.sun", ru_origine = "9640_23610 : 68 mm, placettes de la maille")
+  d6 <- function(f) {
+    e <- evidence_table_real(f)
+    e$detail[grepl("6 bis", e$etape)]
+  }
+  f$ru_carte <- "apprise"
+  a <- d6(f)
+  expect_match(a, "RU apprise", fixed = TRUE)
+  expect_match(a, "complétée par la RU de la maille SAFRAN", fixed = TRUE)
+  expect_match(a, "ru_fill_by_cell", fixed = TRUE)
+  expect_match(a, "9640_23610 : 68 mm", fixed = TRUE)
+  expect_match(a, "(d) RU apprise (modèle régional, provisoire), complétée par la RU de maille là où elle manque",
+               fixed = TRUE)
+  expect_match(a, "BILJOU(ETP, P et RU de la carte (RU apprise", fixed = TRUE)
+  expect_match(a, "RU de la placette contre RU apprise de la cellule", fixed = TRUE)
+  # les formulations propres au mode maille ont disparu
+  expect_false(grepl("RU uniforme par maille", a, fixed = TRUE))
+  expect_false(grepl("P et RU de la maille SAFRAN)", a, fixed = TRUE))
+  expect_false(grepl("contre médiane de la maille", a, fixed = TRUE))
+  f$ru_carte <- "maille"
+  m <- d6(f)
+  expect_match(m, "RU de la carte : RU de la maille SAFRAN", fixed = TRUE)
+  expect_match(m, "uniforme par maille, jamais modul", fixed = TRUE)
+  expect_match(m, "(d) RU uniforme par maille, provisoire", fixed = TRUE)
+  expect_match(m, "BILJOU(ETP, P et RU de la maille SAFRAN)", fixed = TRUE)
+  expect_match(m, "RU de la placette contre médiane de la maille", fixed = TRUE)
+  expect_false(grepl("RU apprise (for", m, fixed = TRUE))
+  # fait absent : formule neutre, ni mode apprise ni mode maille
+  f$ru_carte <- NULL
+  n <- d6(f)
+  expect_match(n, "RU de la carte non renseignée (fait ru_carte absent)", fixed = TRUE)
+  expect_match(n, "(d) RU de la carte non renseignée (fait ru_carte absent)", fixed = TRUE)
+  expect_false(grepl("RU uniforme par maille", n, fixed = TRUE))
+  expect_false(grepl("RU apprise", n, fixed = TRUE))
+  expect_false(grepl("médiane de la maille", n, fixed = TRUE))
 })
 
 test_that("write_hydric_grid : COG ou GeoTIFF, prefixe synth_, masque forestier", {
