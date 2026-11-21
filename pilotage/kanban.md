@@ -25,7 +25,7 @@
 
 ## Planifié
 
-- [048-classes-greco](missions/048-classes-greco.md) · cycle 5 · dev · 4 classes par gradient, quartiles sur les placettes IFN de la GRECO ; après 047
+
 
 
 
@@ -39,6 +39,8 @@
 
 
 ## Terminé
+
+- [048-classes-greco](missions/048-classes-greco.md) · cycle 5 · dev · 4 classes par gradient, bornes = quartiles des placettes IFN de la GRECO D ; D11 : 25 types ; H4 fusionné (1 % de D11)
 
 - [047-libelles-types](missions/047-libelles-types.md) · cycle 5 · dev · libellé « mot (k/n) » à côté de chaque type, mots dans inst/extdata/vocabulaire_types.csv (neutres, à régler avec Pascal)
 
