@@ -601,7 +601,12 @@ trames_azonales <- function(a, pos = NULL, ecart_mm = 1.8, lwd = 0.6, fact = 4) 
     h <- terra::intersect(li, poly)
     if (!is.null(gomme) && nrow(h) > 0) h <- terra::erase(h, gomme)
     if (nrow(h) == 0) next
-    terra::lines(h, col = grDevices::rgb(0.1, 0.1, 0.1, 0.75), lwd = lwd)
+    # tracé par graphics::lines (et non terra::lines, dont la dispatch S4 peut ne rien dessiner dans une
+    # session de tests déjà chargée de nombreux paquets, mission 055)
+    g <- as.data.frame(terra::geom(h))
+    xs <- unlist(lapply(split(g, paste(g$geom, g$part)), function(d) c(d$x, NA)), use.names = FALSE)
+    ys <- unlist(lapply(split(g, paste(g$geom, g$part)), function(d) c(d$y, NA)), use.names = FALSE)
+    graphics::lines(xs, ys, col = grDevices::rgb(0.1, 0.1, 0.1, 0.75), lwd = lwd)
   }
   invisible(NULL)
 }
@@ -1237,7 +1242,7 @@ if (!synth) {
 
 Limites propres à cette version :
 
-- **Stations azonales** (alluviales, tourbeuses, forêts humides, éboulis) : reprises de polygones
+- **Stations marginales et azonales** (alluviales, tourbeuses, forêts humides, éboulis) : reprises de polygones
   cartographiés (BD Charm-50 au 1/50 000, ZDH CIGAL au 1/10 000, images de 2001 à 2008), non
   modélisées ni confirmées sur le terrain (voir « Stations azonales » : surfaces, classe tourbeuse
   éventuellement vide, critère de 1 %). Un type zonal de moins de 1 % est fusionné **avant** le
