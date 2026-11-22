@@ -8,7 +8,10 @@ comment elles recouvrent la carte des types. Les modèles à gradients ne voient
 (nappe, crues, engorgement, sol instable), et le brief technique demande de les traiter à part
 (étape 6, `docs/brief-technique.md:105`, et critère `:241`) (accord de Pascal, 2026-11-22).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent (acquereur, 2026-11-22) :** trouver et vérifier, pour l'emprise D11 et la GRECO D, les
+couches ouvertes qui désignent directement les stations alluviales, tourbeuses et d'éboulis, afin que le `dev`
+sache lesquelles croiser avec la carte des types et laquelle retenir par famille ; la décision éclairée est la
+règle azonale (classe qui prend le pas sur le type, ou type annoté). Rendu : `docs/referentiels.md` § 43.
 
 ## Contexte
 

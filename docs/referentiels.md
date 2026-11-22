@@ -2375,3 +2375,203 @@ Facteur d'échelle, décalage et valeur de non-donnée des GeoTIFF CHELSA ; CRS 
 fenêtre du jour de `pr` CHELSA et du jour SAFRAN ; validation de CHELSA daily avant 2003 ; seau incomplet (2020-2025, `pet` après 2019-04) à relire le jour
 de la mesure ; décompte des postes `RR` en GRECO D et dans l'emprise + 10 km ; exactitude de position des postes ; mention de non-redistribution
 des fiches station ; postes complémentaires ; seuil de 20 postes ; départements recoupés par la GRECO D ; méthode détaillée de la `pet` mensuelle.
+
+## 43. Stations azonales : couches alluviales, tourbeuses et d'éboulis (mission 053, 2026-11-22)
+
+- **Décision éclairée :** quelles couches ouvertes le `dev` de la mission 053 peut croiser avec la carte des
+  types de l'emprise D11 (`1007000 6790000 1022000 6805000`, EPSG:2154) pour désigner directement les stations
+  alluviales, tourbeuses et d'éboulis, que les modèles à gradients ne voient pas (brief technique, étape 6,
+  `docs/brief-technique.md:105` et critère `:241`), et laquelle retenir par famille.
+- **Propriétaire :** Pascal (délégué à l'orchestrateur). **Rédigé par :** `acquereur`, mission 053, consulté le 2026-11-22.
+- **Outils de cette passe :** `WebFetch` (page convertie puis résumée par un petit modèle), `WebSearch`, lecture en
+  image de PDF enregistrés par l'outil. **Ni `curl`, ni R** dans la passe de l'acquéreur : les premières surfaces
+  (lecture de `lithologie_massif_test.csv`, sommes de `SURF` par le résumeur) ont été **remplacées par les recalculs `sf`
+  du relecteur** (voir ci-dessous). Les décomptes `numberMatched` sont ceux du serveur.
+- **Reprise du 2026-11-22 (relecture).** Surfaces **recalculées avec `sf`** par le relecteur, à partir de
+  `data/cache/bdcharm/GEO050K_HARM_0{67,68,88}.zip` (couche `S_FGEOL_2154`) et du WFS ZDH ; scripts dans
+  `/tmp/claude-1000/-home-pascal-dev-sylvostation/4785dffe-232f-4569-9563-5d88e9fb9d46/scratchpad/` : `recalc.R`, `zdh.R`, `ov.R`, `tourbe.R`, `eb.R`.
+  Ces chiffres remplacent ceux lus dans `lithologie_massif_test.csv` et les sommes non découpées de la ZDH (`SURF` est en m² : aire `sf` = 0,9986 × `SURF`).
+- **Règle des 700 m :** ces couches sont des polygones cartographiés, pas des placettes IFN. Les croiser avec la
+  **carte** est permis ; avec les placettes IFN, non (CLAUDE.md).
+
+### 43.1 Constat d'ensemble
+
+| Famille | Couche qui désigne directement | Présence mesurée dans l'emprise D11 | Verdict |
+|---|---|---|---|
+| Alluviale | BD Charm-50, notations des alluvions ; ZDH CIGAL classe 1.1 ; zones inondables DDT 68 | BD Charm (recalcul `sf`) : alluvions `F*` **10,924 km²**, dont fonds de vallée **6,728 km²** ; ZDH 1.1 découpée : **6,376 km²** | **présente dans la BD Charm ; la ZDH 1.1 ne la contrôle pas (couches presque disjointes, § 43.2)** |
+| Tourbeuse | BD Charm-50 `Tz` ; ZDH CIGAL classe 3.1 « Tourbières à sphaignes » | **BD Charm : aucune notation de tourbe dans l'emprise** (recalcul `sf`, `tourbe.R`) ; **ZDH : aucun polygone 3.1** (classes vues : 1.1, 1.2, 2.1, 3.2, 4.1, 5.1, 6.1) | **vide dans l'emprise, par deux sources indépendantes** |
+| Éboulis | BD Charm-50 `E` (et `JA`) ; OCS GE `CS1.2.1.2` (à vérifier) | BD Charm (recalcul `sf`) : `E` **1,175 km²** (7 polygones), `Cp` 1,052, `CFz` 0,335 ; `JA` absente | **présente, petite, une seule source vérifiée** |
+
+L'emprise est à **97,5 % dans le Haut-Rhin** (219,302 km² sur 225, § 5) : la couche alsacienne ZDH la couvre ; 067 (3,93 km²)
+et 088 (1,77 km²) sont marginaux.
+
+### 43.2 Alluviale
+
+**BD Charm-50 (BRGM), notations des alluvions : source principale.**
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Désigner les fonds de vallée soumis à la nappe alluviale et aux crues. | fiche 053 |
+| **Qui** | BRGM, harmonisation des cartes à 1/50 000 par département (BRGM/RP-56029-FR, Haut-Rhin, février 2008 ; BRGM/RP-56439-FR, Vosges, juin 2008, **non lu**). But : une légende unique par département. | **vérifié** (couverture et sommaire du PDF 068 lus en image) |
+| **Quoi** | Table `S_FGEOL`, champs `NOTATION`, `DESCR` (§ 5). Notations du Haut-Rhin (Tableau 3, pp. 25-28) : `Fz` « Alluvions actuelles à subactuelles indifférenciées (Holocène) », `Fz3R` rhénanes, `FzI` limons de débordement de l'Ill, `Fz3V` « Alluvions récentes des rivières vosgiennes » (Holocène), `Fy-zV` « Alluvions vosgiennes de fond de vallée (Weichsélien à Holocène) », `Fy-z1R` Rhin, `Fy-zI` Ill, `FyR` basse terrasse rhénane, `FyV` « basses terrasses des vallées vosgiennes (Weichsélien) », `Fy` basses terrasses mixtes ; plus anciennes : `Fx`, `FwR`, `FwV`, `Fv-wV`, `FvR`, `FvV`, `F` ; cônes : `FJy-z` « Cônes alluviaux », `FJy`, `FJx-y`, `FJx`, `FJw`, `FJ`, `FJG` ; fluvio-glaciaire `FGy`, `FGx`. | **vérifié** (Haut-Rhin) ; Vosges et Bas-Rhin : mêmes familles de notations vues dans `lithologie_notations.csv`, **légende 088 non lue** |
+| **Comment** | Compilation et harmonisation des cartes géologiques de terrain, polygones de formation. | vérifié |
+| **Où** | 3 départements pour D11 (067, 068, 088) ; 7 pour la GRECO D (54, 57, 67, 68, 70, 88, 90, § 40). | **vérifié** (§ 5, § 40) |
+| **Quand** | Cartes levées à des époques différentes, harmonisées en 2008 ; fichiers de 2019 (§ 5). | vérifié |
+| **Combien** | Échelle 1/50 000 ; **licence : `notspecified` sur data.gouv.fr, mais métadonnée « Aucune condition ne s'applique / Données ouvertes »** (§ 5). Accès : fichier par département `https://infoterre.brgm.fr/telechargements/BDCharm50/GEO050K_HARM_0DD.zip` (14,6 à 36,8 Mo, § 5) ; **site InfoTerre fermé depuis le 2026-10-21, URL susceptible de changer** (§ 5) ; **relevé du relecteur : le portail affiche « momentanément indisponible » avec un « rétablissement partiel » le 17/11, et le zip du 068 répond pourtant 200**. Les 7 archives sont **déjà dans `data/cache/bdcharm/`** : l'accès ne bloque pas la mesure. | licence : **écart noté** ; accès futur à surveiller |
+
+Surfaces dans l'emprise, **recalculées avec `sf` par le relecteur** (`recalc.R`, couche `S_FGEOL_2154` des archives 067, 068, 088) :
+alluvions `F*` **10,924 km²** (dont, d'après la lecture du fichier du dépôt `lithologie_massif_test.csv`, `Fy-zV` 4,652 ; `FJy` 2,423 ; `FyV` 1,992 ; `FGy` 0,833 ; `FGx` 0,370 ;
+`FJx` 0,255 ; `FJw` 0,093 ; `Fx` 0,081 ; `Fz3V` 0,076 ; `F` 0,058 ; `FJ` 0,045 ; `FJG` 0,035, première lecture non recalculée par notation) ; fonds de vallée actuel
+ou basse terrasse (`Fy-zV`, `FyV`, `Fz3V`) : **6,728 km² (2,99 %)**. **Le choix de ce qui est « alluvial azonal »** (fond de vallée seul, ou aussi terrasses,
+cônes, fluvio-glaciaire) **est une question de sens**, laissée à la mesure du dev et à l'orchestrateur : la classe `alluvions` de la table
+lithologique (§ 40) réunit déjà tout cela.
+
+**ZDH CIGAL, classe 1.1 « Forêts et fourrés humides » : couche voisine, qui ne contrôle pas les alluvions (voir § 43.3 pour la fiche complète).** Le guide
+méthodologique range les « Forêts alluviales » (habitat 91E0) dans la classe 1.1 (p. 8). Dans l'emprise : 267 polygones, **6,376 km² une fois découpée**
+(`zdh.R` ; `SURF` est en m², aire `sf` = 0,9986 × `SURF` ; la valeur d'environ 7,1 km² de la première version venait de polygones entiers non découpés). La classe 1.2
+« Boisements linéaires humides » (172 polygones) est une **bande tampon de 10 m** autour des tronçons de la BD TOPO
+(guide, p. 44) : **un artefact de méthode, pas une observation de ripisylve**.
+
+**Écart relevé : les deux couches sont presque disjointes** (recouvrement recalculé, `ov.R`). ZDH 1.1 ∩ fonds de vallée BD Charm : **0,30 km²** (Jaccard 0,024) ; seuls
+**4,7 %** de la ZDH 1.1 tombent dans ces fonds. Avec l'ensemble des alluvions `F*` : Jaccard 0,028 ; même avec une marge de 250 m autour des `F*`, elles ne couvrent que **22 %** de la
+ZDH 1.1. **La ZDH 1.1 ne contrôle donc pas les alluvions de la BD Charm** : ce sont deux couches de nature différente (substrat alluvial cartographié contre végétation humide photo-interprétée
+en 2001-2008). **Question ouverte :** la ZDH 1.1 désigne-t-elle d'autres lieux humides, par exemple des forêts humides de versant ou de bas de pente ? Ni la surface ni le guide ne le disent ; à regarder sur le terrain et par la mesure du dev.
+
+**Zones inondables.** Jeu « Zones inondables en dehors des zones réglementaires des PPRI dans le Haut-Rhin » (DDT 68, `lov2`,
+`https://www.data.gouv.fr/datasets/zones-inondables-en-dehors-des-zones-reglementaires-des-ppri-dans-le-haut-rhin`, couche
+`N_INOND_HORSPPRI_ZINF_S_068` selon une page de recherche, **à vérifier**) : « zones enveloppes de toutes les crues connues, par modélisation
+ou par constat » ; provenance `Scan 25` ; échelle **non fournie** ; emprise EPSG:2154. **Écarts : (1) il exclut les zones des PPRI**, donc seul il rate
+les lits majeurs réglementés ; la couche PPRI du 068 n'a pas été trouvée (celle du 067 existe : `n_inond_ppri_zinf_s_067`) ; **(2) data.gouv.fr l'a archivé le
+2025-03-06 (« not-on-remote »)**, modifié le 2025-02-20 : accès WFS/Atom à revérifier avant tout code.** Côté Lorraine (088, 1,77 km²
+de l'emprise) : « Surfaces inondables par méthode hydrogéomorphologique » (DREAL Grand Est, `lov2`, échelle 1/250 000 déclarée, précision par objet dans les attributs,
+`https://www.data.gouv.fr/datasets/surfaces-inondables-etablies-par-methodes-hydrogeomorphologiques-en-lorraine-et-sur-la-circonscription-administrative-de-bassin-rhin-meuse-1`, Atom shapefile) :
+couvre le 088 mais pas l'Alsace ; **trop grossier** (1/250 000) pour l'emprise.
+
+**SER alluviales (IGN).** `ser_ar_l93.zip` (§ 1) : 5 SER `L1` à `L5`, 1 048 polygones, 1/200 000, mise à jour 03/2011 ; **`L2` « Vallées du bassin Rhin-Meuse »
+recoupe l'emprise sur 2,437 km²** (§ 1). Mêmes deux sources que le § 1 (page IFN, métadonnée ISO) ; autre jeu data.gouv.fr en WMTS
+(`LANDCOVER.SYLVOECOREGIONS.ALLUVIUM`, `lov2`, image seulement). **Trop grossière** pour désigner des stations (1/200 000) : un
+contexte, pas un masque.
+
+**Recommandation alluviale.** Masque **BD Charm-50** (notations ci-dessus, déjà lues par le pipeline, licence « aucune condition »), **seule couche alluviale** retenue. La ZDH 1.1 n'est **pas** un contrôle (couches presque disjointes, ci-dessus) : à traiter comme une famille
+« forêts humides » distincte, dont la règle (classe, annotation ou rien) est à trancher par la mesure. Zones inondables : à n'utiliser qu'après revérification de l'accès ; SER alluviales : seulement en contexte.
+
+### 43.3 Tourbeuse (et zones humides)
+
+**Constat : dans l'emprise D11, les deux sources qui nomment la tourbe n'en montrent pas.**
+
+| Source | Ce qu'elle nomme | Dans l'emprise |
+|---|---|---|
+| BD Charm-50 `Tz` « Alluvions tourbeuses et tourbes (Weichsélien à actuel) » (Haut-Rhin, Tableau 3, p. 25, code 3) | tourbe | **aucune notation de tourbe** (`Tz`, `T`, `Tx-y`) dans l'emprise (94 notations ; recalcul `tourbe.R`) |
+| Autres départements de la GRECO D, tables DBF (relevé du relecteur) | tourbe | 088 : `Tz` et `Tx-y` « Dépôts tourbeux du Pléistocène moyen à supérieur » ; 070 : `T` « Tourbes et alluvions tourbeuses récentes » ; 090 : `T` « Tourbe » ; 057 : `Tz` « Dépôts tourbeux récents » (pas dans l'emprise) |
+| ZDH CIGAL, classe 3.1 « Tourbières à sphaignes » | tourbière | **0 polygone** sur 781 (classes présentes : 1.1 ×267, 1.2 ×172, 2.1 ×223, 3.2 ×27, 4.1 ×4, 5.1 ×8, 6.1 ×80 ; page par page, total 781 = `numberMatched`) |
+
+Deux sources produites par des procédés différents (géologue de terrain contre photo-interprétation d'images 2001-2008) concordent. **Ce n'est
+pas une preuve d'absence de tourbe** : les petites tourbières de versant sous le seuil de collecte (ZDH : 0,2 ha, p. 43) ou sous l'échelle du 1/50 000
+peuvent manquer des deux. À noter : la ZDH classe 3.2 « Roselières, cariçaies, mégaphorbiaies » (27 polygones, **0,158 km²** découpée, `zdh.R`), un
+proxy de marais, pas de tourbe.
+
+**Écart de nomenclature interne.** `Tx-y` (088, « Dépôts tourbeux ») est classée `non_classe / laisse` dans `inst/extdata/lithologie_notations.csv` (§ 40), alors que son
+libellé BRGM est une tourbe. **Reclassement non tranché ici : à faire par le dev.** La question du § 43.7 sur `Tx-y` est tranchée par le DBF : c'est une tourbe.
+
+**ZDH CIGAL (« BdZDH2008-CIGAL ») : source principale des zones humides alsaciennes.**
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Désigner zones humides et tourbières de l'emprise (et du reste de l'Alsace). | fiche 053 |
+| **Qui** | Cartographie : CIGAL (Coopération pour l'Information Géographique en Alsace), réalisée par Memoris (« Guide méthodologique », mars 2011) ; publiée par la **DDT 68**. But : repérer les « zones à dominante humide », **pas une délimitation réglementaire** (guide, p. 4 : impossible de certifier à 100 % sans relevé de terrain). | **vérifié** (guide lu en image, pp. 1-10, 42-44, 54-55) |
+| **Quoi** | Polygones ; nomenclature niveau 3 : 1.1 Forêts et fourrés humides, 1.2 Boisements linéaires humides, 2.1 Prairies humides, 3.1 Tourbières à sphaignes, 3.2 Roselières, cariçaies, mégaphorbiaies, 4.1 Eaux courantes, 4.2 Plans d'eau, 4.3 Annexes hydrauliques, 5.1 Terres arables, 6.1 Territoires artificialisés (guide, p. 43 ; « landes humides » supprimée). Champs WFS : `ID, CODE_CLASS, CLASS_N2, CLASS_N3, SURF, PERIMETRE, COMMENT, FIAB_GEOM, FIAB_THEME` (`DescribeFeatureType`, couche `ms:L_CIGAL_ZDH_068`). `FIAB_GEOM` : 1 bon, 2 moyen, 3 mauvais, 4 zones tirées de la BD Sol ARAA (guide, p. 54) ; seul `1` vu sur 349 polygones lus. | **vérifié** (champs) ; sommes de `SURF` : **à vérifier** |
+| **Comment** | Photo-interprétation assistée par ordinateur de la BD Ortho IGN (2007 Alsace ; 2004 Vosges du Nord ; **2001-2003 Ballons des Vosges**) et de SPOT5 (2007-2008), masques de facteurs (inventaires de zones humides, BD Sol ARAA, Natura 2000, ZNIEFF). | **vérifié** |
+| **Où** | Région Alsace et parcs naturels des Vosges du Nord et des Ballons des Vosges ; boîte WGS84 6,82-7,65 E, 47,41-48,32 N ; Lambert-93 (service) . **Le Bas-Rhin et la Moselle** : la boîte monte à 48,32 N, **couverture exacte du 067 non vérifiée** ; **copie régionale DataGrandEst sur data.gouv.fr, id `67e3454d072f32777a388bdc`, « BdZDH2008-CIGAL-V1 - Alsace »** (relevé du relecteur) : sa licence est marquée `notspecified`, mais le PDF de la Licence Ouverte Etalab est publié parmi ses ressources : **écart noté**, la licence retenue reste la Licence Ouverte 2.0 de la fiche DDT 68 ; D12 (« Collines périvosgiennes et Warndt ») : **à vérifier**. | emprise D11 : **vérifié** (781 polygones) |
+| **Quand** | Images de 2001 à 2008 ; guide de mars 2011 ; fichiers mis à jour le 2025-01-21 (dernière moisson du catalogue : 2026-11-22). **Donnée vieille de 18 à 25 ans selon le secteur.** | vérifié |
+| **Combien** | Échelle de restitution **1/10 000** (interprétation à 1/5 000-1/7 500, guide p. 43) ; unité minimale 0,2 ha (0,5 ha pour forêts et terres arables) ; largeur minimale des linéaires 12 m. **Licence : Licence Ouverte 2.0 (`lov2`)**, citer la DDT du Haut-Rhin et la date de mise à jour. Accès : **WFS** `https://ogc.geo-ide.developpement-durable.gouv.fr/wxs?map=/opt/data/stack/mapfiles/1.4/org_38078/8a70cc31-d121-42fd-ade3-40804142879e.internet.map&SERVICE=WFS&REQUEST=GetCapabilities` (WFS 2.0.0, couche `ms:L_CIGAL_ZDH_068`, sortie **GML seulement** ; pagination `STARTINDEX` : lue ; **781 objets dans la boîte de l'emprise**) ; téléchargement Atom shapefile (id `8a70cc31-d121-42fd-ade3-40804142879e`), taille **non indiquée**. | **vérifié** (licence, accès, décompte) |
+
+**Milieux potentiellement humides, MPH (INRA / Agrocampus Ouest, 2014) : enveloppe nationale, pas un inventaire.**
+Raster GeoTIFF **50 m**, 22 941 × 21 321 pixels, EPSG:2154, métropole ; trois classes de probabilité « assez forte, forte, très forte » (valeurs numériques
+des pixels **non lues**) ; échelle d'usage **1/100 000** (notice, p. 2) ; modélisation par indice topographique et enveloppes d'inondation, sans tenir compte du drainage ni de
+l'occupation du sol ; « les zones karstiques, les plateaux et les zones humides de pente restent difficiles à caractériser » (notice, p. 2),
+**ce qui vise le relief vosgien**. Publié le 2014-10 (page) ; métadonnée PIGMA du 2021-06-24 ; téléchargement `https://geosas.fr/metadata/download/MPH_FR.tif`
+(taille non indiquée). **Écart de licence :** la métadonnée PIGMA donne Licence Ouverte (Etalab), mention « Source : UMR 1069 SAS INRAE - Agrocampus Ouest / US 1106 InfoSol INRAE » ; la page
+GeoSAS et la page du Pôle Lagunes **ne donnent aucune licence** ; la copie dérivée sur data.gouv.fr est `notspecified`. **Licence ouverte retenue sur la foi de PIGMA, à vérifier** avant versement dans `inst/extdata`
+(rien ne doit y entrer sans licence nommée). Validation par région hydro-écologique : notice pp. 36-39, **non lue**.
+Elle ne désigne **pas** la tourbe : au mieux, un indice de zone humide potentielle, utile pour la GRECO D hors Alsace.
+
+**Autres couches examinées.**
+
+| Couche | Constat | Retenue ? |
+|---|---|---|
+| Inventaire des tourbières d'Alsace 2006-2009 (Conservatoire des Sites Alsaciens, fiche du Pôle-relais tourbières, novembre 2009 : 89 tourbières, 5 176 ha) | fiche publiée ; **aucune couche SIG ouverte trouvée** ; fiche lorraine 2009 jumelle | non (non ouverte) ; piste : demander au CSA |
+| Atlas des tourbières de 1949, numérisé (dat@UBFC, 2021) | **images géoréférencées (TIFF)**, pas de polygones ; licence non lue | non |
+| Zones humides remarquables du SDAGE Rhin-Meuse 2016-2021 (data.gouv.fr) | jeu **linéaire**, périmètres issus d'inventaires départementaux et de ZNIEFF ; non examiné en détail | piste, **à vérifier** pour le 088 |
+| Inventaire des zones humides remarquables du Bas-Rhin (1995) | ancien, sur geo.data.gouv.fr (plateforme « plus maintenue ») | non |
+| Corine Land Cover 2018 (classe 412 « Tourbières ») | maille de 25 ha, précision de position 100 m (data.gouv.fr, licence `other-at` : source à citer, financement UE à mentionner) ; **non examiné en emprise** | non pour l'emprise (trop grossier pour des tourbières de 1 à 15 ha) ; **à vérifier** pour la GRECO D |
+| ZNIEFF / habitats Natura 2000 (INPN) | l'hôte `inpn.mnhn.fr` était refusé dans la session du 2026-11-16 (en-tête du document ; non retesté ici) ; non lus | piste |
+
+**Recommandation tourbeuse.** Garder la famille dans le code, alimentée par les notations de tourbe de la BD Charm (**`Tz`, `T` et `Tx-y`** : 088 `Tz` et `Tx-y`, 070 `T`, 090 `T`, 057 `Tz`) **et** la classe ZDH 3.1, mais **annoncer qu'elle est vide en D11** : la
+mesure du dev chiffrera 0 km², et le brief (critère `:241`, « justifié comme station azonale ») ne pourra pas s'y appuyer sur cette emprise. Pour les zones humides au
+sens large : **ZDH 1.1 + 2.1 + 3.2** (Alsace), **MPH** hors Alsace. Aucune couche ouverte de **polygones de tourbières** n'a été trouvée pour les Vosges lorraines.
+
+### 43.4 Éboulis
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Désigner les stations de sol instable, rocheux et peu évolué que ni le climat ni le relief lissé ne captent. | fiche 053 |
+| **Qui** | BRGM (même table que § 43.2). | vérifié |
+| **Quoi** | `E` « Eboulis, cryoclastes et éboulis assistés avec éventuellement, indication de la formation éboulée (Pléistocène à Holocène) » (Haut-Rhin, Tableau 3, p. 28, code 51) ; `JA` « Ancien cône d'avalanche » (code 50) ; `Cp` « Dépôts soliflués » ; `CFz` « Colluvions de fonds de vallons et vallées » ; `C` colluvions indifférenciées. **Seules `E` (et à la rigueur `JA`) désignent des éboulis ; `Cp`, `CFz`, `C` sont des dépôts de pente** (classés `colluvions_eboulis` par la règle 8 et 9.2, § 40, ce qui **mélange** les deux). | **vérifié** (Haut-Rhin) |
+| **Où / Combien** | Dans l'emprise, **recalcul `sf`** (`eb.R`) : **`E` 1,175 km², 7 polygones** ; `Cp` 1,052 ; `CFz` 0,335 ; `JA` absente (la GRECO D en porte une en 68 et en 88, `lithologie_notations.csv` : `JA`, `JAy-z`, `GPx-y`). La classe `colluvions_eboulis` seule : 2,56 km² (1,14 %, lecture du fichier du dépôt, non recalculée). Échelle 1/50 000 ; licence et accès : voir § 43.2. | **vérifié** (`sf`) |
+
+**`E` ne veut pas dire la même chose partout** (relevé du relecteur, DBF de la GRECO D). Dans le 054 et le 057, `E` désigne « éboulis, colluvions » mêlés ; il existe aussi `E-GP` (054) et
+`GEx-y` (088, complexe éboulis-moraines). **Dans D11, la description de `E` est la même dans le 067 et le 068** (« Eboulis, cryoclastes et éboulis assistés… »). Le masque `E` vaut donc tel quel en D11,
+mais **pas sans relecture des descriptions** sur le reste de la GRECO D.
+
+**BD TOPO (IGN), `detail_orographique` : pas de polygones d'éboulis.** Couche de **points** (`DescribeFeatureType` : `nature`, `nature_detaillee`,
+`precision_planimetrique`, géométrie `PointPropertyType`). Dans la boîte de l'emprise : 120 points (décompte du serveur), dont 51 de nature `Rochers` ; 50 de
+détail « Bloc rocheux isolé » ; **aucune nature « éboulis »** vue (répartition lue par le résumeur, **à vérifier**) ; précision planimétrique de 2,5 à 30 m. Le seul objet utile est le bloc isolé, pas la
+nappe d'éboulis. La classe `zone_de_vegetation` n'a pas de valeur d'éboulis dans les documents lus (liste complète des valeurs **non lue**, **à vérifier**). BD Forêt V2 : pas de classe d'éboulis (liste des 21 `code_tfv` de l'emprise, § 4).
+
+**OCS GE (IGN) : candidate à vérifier.** Nomenclature de couverture : `CS1.2.1.2` « Pierres (galets, éboulis…) » et `CS1.2.1.3` « Rochers (falaises, chaos rocheux…) » sous
+`CS1.2.1` « Sols nus » (relevé dans une page de recherche, **document officiel non ouvert**, **à vérifier**). Couches de la Géoplateforme nommées `OCSGE.COUVERTURE.2021-2023`, `OCSGE.COUVERTURE.2017-2020`,
+`OCSGE.COUVERTURE.2024-2026`, etc. (jeu data.gouv.fr « OCS GE », IGN, `lov2`, 26 ressources, modifié le 2026-10-22 ; **millésime 2024-2026 existe** dans les titres de ressources). **Non vérifié : présence du 067, 068, 088 dans ces millésimes ; accès WFS** (une requête WFS sur
+`OCSGE.COUVERTURE.2021-2023` a répondu 400, nom de couche WFS **inconnu** ; le chemin de téléchargement `geoservices.ign.fr/ocsge` redirige vers `cartes.gouv.fr`). Seuil de collecte et précision de
+position : **non lus**.
+
+**Recommandation éboulis.** Masque **BD Charm-50 `E` (+ `JA`)**, séparé des dépôts de pente (`Cp`, `CFz`, `C`) que la classe actuelle `colluvions_eboulis` réunit.
+Surface (`sf`) : 1,175 km² dans l'emprise (0,5 %), donc **loin du seuil de 1 % de la surface forestière** du critère `:241`, sauf justification comme station azonale. Seconde source à
+tester : OCS GE `CS1.2.1.2` (si disponible) et un **indice LiDAR** déjà calculé par le pipeline (pente forte et rugosité), à comparer à `E`.
+
+### 43.5 Tableau des couches retenues, avec licence
+
+| Famille | Couche retenue | Producteur | Licence | Accès | Échelle / précision | Millésime |
+|---|---|---|---|---|---|---|
+| Alluviale | BD Charm-50, `Fz*`, `Fy-zV`, `FyV` (et terrasses, cônes selon règle) | BRGM | `notspecified` sur data.gouv.fr ; métadonnée « aucune condition ne s'applique » (§ 5) | téléchargement par département (InfoTerre, à revérifier) | 1/50 000 | 2008 (harmonisation), fichiers 2019 |
+| Forêts humides (**pas un contrôle alluvial**, 6,376 km² découpée) | ZDH CIGAL, classe 1.1 | DDT 68 / CIGAL | Licence Ouverte 2.0 (copie DataGrandEst `notspecified` : écart noté) | WFS `ms:L_CIGAL_ZDH_068`, Atom shapefile | 1/10 000 | 2001-2008 |
+| Tourbeuse | BD Charm-50 `Tz`, `T`, `Tx-y` ; ZDH classe 3.1 (**vides en D11**) | BRGM ; DDT 68 / CIGAL | idem | idem | idem | idem |
+| Zones humides (large) | ZDH 1.1, 2.1, 3.2 ; hors Alsace : MPH 50 m | DDT 68 / CIGAL ; INRAE-Agrocampus | Licence Ouverte 2.0 ; MPH : Etalab selon PIGMA, **à vérifier** | WFS ; `MPH_FR.tif` | 1/10 000 ; 1/100 000 | 2001-2008 ; 2014 |
+| Éboulis | BD Charm-50 `E` (+ `JA`) | BRGM | idem alluviale | idem | 1/50 000 | idem |
+| Éboulis (contrôle) | OCS GE `CS1.2.1.2` (**à vérifier**) ; indice LiDAR du pipeline | IGN | `lov2` (jeu data.gouv.fr) | à établir | à lire | 2021-2023 et 2024-2026 (à vérifier) |
+
+### 43.6 Écarts relevés entre sources
+
+1. **Alluvions contre ZDH 1.1 :** BD Charm (6,728 km² de fonds de vallée ; 10,924 km² pour `F*`) contre ZDH 1.1 (6,376 km² découpée) : **couches presque disjointes** (recouvrement 0,30 km², Jaccard 0,024 avec les fonds de vallée, 0,028 avec `F*` ; 22 % de la ZDH 1.1 à moins de 250 m de `F*` ; `ov.R`). La ZDH 1.1 ne contrôle pas les alluvions ; ce qu'elle désigne est une question ouverte.
+2. **Tourbe :** BD Charm et ZDH concordent sur l'absence dans l'emprise ; elles ne prouvent pas l'absence réelle (seuils de collecte). **`Tx-y` (088, « Dépôts tourbeux ») est `non_classe / laisse` dans `lithologie_notations.csv` (§ 40)** alors que son libellé BRGM est une tourbe : reclassement au dev.
+7. **Licence de la ZDH :** Licence Ouverte 2.0 sur la fiche DDT 68 ; `notspecified` sur la copie DataGrandEst (id `67e3454d072f32777a388bdc`), qui publie pourtant le PDF de la Licence Ouverte Etalab.
+8. **`E` de la BD Charm :** « éboulis » en D11 (067 et 068 identiques), mais « éboulis, colluvions » mêlés dans le 054 et le 057 ; `E-GP` (054), `GEx-y` (088).
+3. **Licence MPH :** PIGMA (Etalab) contre GeoSAS et Pôle Lagunes (aucune) contre data.gouv.fr dérivé (`notspecified`).
+4. **Licence BD Charm-50 :** `notspecified` (data.gouv.fr) contre « aucune condition ne s'applique » (métadonnée BRGM) ; déjà notée au § 5.
+5. **Zones inondables DDT 68 :** archivé sur data.gouv.fr depuis le 2025-03-06 alors que le service WFS répondait 200 ; et seulement hors PPRI.
+6. **Classe `colluvions_eboulis` de la table lithologique (§ 40)** réunit éboulis vrais et dépôts de pente : 2,56 km² dans l'emprise contre 1,175 km² pour `E` seule.
+
+### 43.7 Récapitulatif des points « à vérifier »
+
+Couverture de la ZDH hors Haut-Rhin (067 et D12 ; copie régionale DataGrandEst `67e3454d072f32777a388bdc` à examiner) ; légende BD Charm du 067 et du 088 non lue (**`Tx-y` est une tourbe : tranché par le DBF**) ; accès futur au téléchargement BD Charm
+(les 7 archives sont dans `data/cache/bdcharm/`, ne bloque pas la mesure) ; nature des lieux désignés par la ZDH 1.1 (forêts humides de versant ?) ; couche PPRI du 068 et état du WFS des zones inondables
+DDT 68 ; licence du MPH ; valeurs de pixel et validation du MPH ; présence et WFS de l'OCS GE en 67, 68, 88, définition de `CS1.2.1.2`, seuil de collecte ; valeurs de `zone_de_vegetation` de la BD TOPO ;
+couches ZNIEFF / habitats Natura 2000 de l'INPN (hôte refusé) ; couche SIG de l'inventaire des tourbières d'Alsace (CSA).
+
+### 43.8 Ce que le dev pourra mesurer ensuite
+
+1. Surfaces par famille **dans la forêt** (BD Forêt, § 4 ; 165,7 km²) : dans l'emprise elles sont déjà recalculées (§ 43, reprise).
+2. Types de la carte du run 048 recouverts par chaque famille (recouvrement `types.tif` contre masques).
+3. Recouvrement BD Charm alluvions contre `HAND`/MRVBF du § 28 ; ce que désigne la ZDH 1.1 (topographie, position de versant), puisqu'elle ne recoupe pas les alluvions.
+4. Dans quelle mesure `E` coïncide avec un indice LiDAR (pente, rugosité) : validation indirecte de la famille éboulis.
+5. Surface de la classe 3.1 et des notations de tourbe (`Tz`, `T`, `Tx-y`) sur la **GRECO D** (BD Charm des 7 départements) si l'orchestrateur veut la tourbe hors emprise ; reclassement de `Tx-y` dans la table lithologique.
+6. Effet sur la règle azonale : classe prenant le pas sur le type, ou type annoté (à proposer, mesures à l'appui).
