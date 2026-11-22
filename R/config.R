@@ -20,7 +20,9 @@
 #'   provisoires) : `solar_linke` (3), `solar_albedo` (0,2), `solar_step_h` (0,5),
 #'   `hydric_pas_k` (0,02), `hydric_n_controle` (30), la descente d'échelle du climat
 #'   (mission 033, provisoires) : `safran_interpolation` (`"bilineaire"` ou `"proche"`),
-#'   `hydric_node_res_m` (1000), `ru_min_placettes` (5), la calibration sur la GRECO
+#'   `hydric_node_res_m` (1000), `ru_min_placettes` (5), `etp_carte` (mission 054 :
+#'   `"safran_rapport"` par défaut, ETP SAFRAN modulée par le rapport de Penman, ou `"penman"`,
+#'   Penman de `biljouR` seul, comportement d'avant 054), la calibration sur la GRECO
 #'   (mission 035, provisoires) : `litho_min_cover` (0,5), `litho_encoding_k` (10), `soilgrids_ph` (`TRUE`), `cv_block_m` (`NULL` : portée
 #'   estimée de la réponse) `cv_block_sensibilite_m` (8 358 m) et `cv_min_blocs_par_pli` (4),
 #'   les choix de la mission 039 : `climat_temperature` (`"corrigee"` ou `"bilineaire"`),
@@ -117,6 +119,8 @@ read_config <- function(path = "config.yml") {
   hydric_n_controle = 30L,
   # descente d'echelle du climat SAFRAN (mission 033), valeurs provisoires
   safran_interpolation = "bilineaire", hydric_node_res_m = 1000, ru_min_placettes = 5L,
+  # ETP de la carte hydrique (mission 054) : ETP SAFRAN x rapport de Penman, ou Penman seul
+  etp_carte = "safran_rapport",
   # calibration sur la GRECO (mission 035), valeurs provisoires : part minimale du disque de
   # 700 m couverte par la geologie, poids (en placettes) de la moyenne generale dans
   # l'encodage de la lithologie
@@ -196,6 +200,9 @@ read_config <- function(path = "config.yml") {
   if (!est_chaine_cfg(cfg$safran_interpolation) ||
       !cfg$safran_interpolation %in% c("bilineaire", "proche")) {
     stop("`safran_interpolation` doit valoir bilineaire ou proche.", call. = FALSE)
+  }
+  if (!est_chaine_cfg(cfg$etp_carte) || !cfg$etp_carte %in% c("safran_rapport", "penman")) {
+    stop("`etp_carte` doit valoir safran_rapport ou penman.", call. = FALSE)
   }
   x <- cfg$hydric_node_res_m
   if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x <= 0) {

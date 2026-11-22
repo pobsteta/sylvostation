@@ -702,6 +702,21 @@ grandes ondes y utilise un rayonnement extraterrestre horizontal, plafonné à 1
 4. `Istress(x)` = BILJOU(ETP(x), P(maille), RU(x)). Calcul : table par maille SAFRAN sur une
    suite de RU **et** une suite de k (extension de l'interpolation de `hydric_stress()`).
 
+**Avenant, mission 054 (2026-11-22) : l'ETP de la carte est l'ETP SAFRAN modulée.** Le
+diagnostic 052 a mesuré que le Penman de 1948 de `biljouR` (sans résistance de surface) dépasse
+l'ETP SAFRAN de 16 à 20 % sur les mailles de la GRECO D, alors que les placettes (donc les
+bornes des classes) utilisent l'ETP SAFRAN : la carte et les bornes n'étaient pas à la même
+échelle (écart de +11,6 d'Istress). Le point 3 devient, par défaut (`etp_carte:
+safran_rapport`) : ETP(x, d) = ETP_SAFRAN(nœud, d) × Penman(k(x), T corrigée, altitude du nœud)
+/ Penman(k = 1, T SAFRAN, altitude des mailles), jour par jour. Sans correction de température
+et pour k = 1, le rapport vaut 1 : l'ETP est l'ETP SAFRAN interpolée ; l'écart `is_topo -
+is_plat` reste purement topographique. Le plat de référence (`is_plat`) est la même formule
+à k = 1 (le rapport ne garde alors que l'effet de la température corrigée). `etp_carte:
+penman` rend l'ancien calcul. **Limite mesurée en 052 :** la RU apprise est trop uniforme
+(r = 0,05 aux placettes) ; la carte penche vers l'humide, ce qui n'est pas un défaut de cet
+avenant. La modulation par le rapport suppose que le Penman de `biljouR` rend bien la
+sensibilité relative de l'ETP à k : **à vérifier** (le terme aérodynamique n'est pas modulé).
+
 **Ce que la méthode ne capte pas (limites).** (a) Les apports latéraux et l'engorgement des
 fonds de vallon : un vallon frais n'y est plus humide que par l'ombre ; l'engorgement reste
 à porter par `hauteur_reseau`, `twi` ou `mrvbf` hors de BILJOU. (b) Le ratio de ciel clair
@@ -1010,7 +1025,9 @@ AgroParisTech reste la référence du brief (§ 9), et les relevés GNSS restent
     Beven et al. (2021) bornent TOPMODEL aux sols minces et pentus.
 23. ETP : SAFRAN publie une ETP Penman-Monteith (§ 23) ; `biljouR::penman_pet()` calcule une
     ETP de Penman (1948). Même sur le plat, les deux diffèrent : la référence plate de la
-    modulation doit venir de la même formule que la cellule modulée (§ 25.4).
+    modulation doit venir de la même formule que la cellule modulée (§ 25.4). Depuis la mission
+    054, la carte passe par le **rapport** des deux Penman appliqué à l'ETP SAFRAN (avenant du
+    § 25.4).
 24. Rayonnement : la couche `rayonnement` de sylvostation est hors atmosphère, sans ombres
     ni diffus ; Piedallu et Gégout (2008, notice) trouvent le rayonnement avec nébulosité bien
     meilleur que le ciel clair (R² 0,78 contre 0,46).

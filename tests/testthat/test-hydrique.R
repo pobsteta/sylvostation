@@ -367,7 +367,7 @@ test_that("hydric_stress_grid : k = 1 donne le plat ; versant sud > plat > versa
   c0 <- centre_maille_l93(9640, 23690)
   k <- grille_k(c0[1], c0[2], rbind(K_SUD, 1, 1, K_NORD))
   ru <- data.frame(maille = "9640_23690", ru_mm = 100)
-  h <- hydric_stress_grid(k, ru, s, n_controle = 4)
+  h <- hydric_stress_grid(k, ru, s, n_controle = 4, etp_carte = "penman")   # ETP d'avant 054
   expect_s4_class(h, "SpatRaster")
   expect_identical(names(h), c("is_topo", "nj_topo", "is_plat", "k_sv", "ru_maille",
                                "grad_hydrique_carte"))
@@ -595,7 +595,7 @@ test_that("hydric_stress_grid : points directs = biljou_run", {
   terra::values(k) <- vapply(1:12, function(j) base * (1 + 0.1 * cos(j)), numeric(terra::ncell(k)))
   names(k) <- sprintf("k_%02d", 1:12)
   ru <- data.frame(maille = c(a$maille, b$maille), ru_mm = c(70, 130))
-  h1 <- hydric_stress_grid(k, ru, s, n_controle = 3)
+  h1 <- hydric_stress_grid(k, ru, s, n_controle = 3, etp_carte = "penman")
   expect_identical(sort(attr(h1, "ecart")$maille), sort(c(a$maille, b$maille)))
   # reference lente : meteo de la maille la plus proche (avant 033)
   # points precis : l'indice direct est celui de biljou_run (reference lente), a 1e-12 pres
@@ -603,7 +603,7 @@ test_that("hydric_stress_grid : points directs = biljou_run", {
   g <- sf::st_as_sf(data.frame(id = 1:2, x = xy[, 1], y = xy[, 2]),
                     coords = c("x", "y"), crs = 2154)
   g$loc_precision_m <- 5
-  pr <- hydric_stress_grid(k, ru, s, points = g, interpolation = "proche")
+  pr <- hydric_stress_grid(k, ru, s, points = g, interpolation = "proche", etp_carte = "penman")
   Kp <- terra::extract(k, xy)[, names(k)]
   for (i in 1:2) {
     mm <- list(a, b)[[i]]
@@ -620,4 +620,59 @@ test_that("hydric_stress_grid : points directs = biljou_run", {
                                           ru$ru_mm[i], p)
     expect_equal(pr$is_plat[i], unname(ref1[1, "is"]), tolerance = 1e-12)
   }
+})
+
+test_that("hydric_stress_grid (mission 054) : k = 1 donne l'ETP SAFRAN interpolee ; k module l'ETP par le rapport de Penman", {
+  skip_if_not_installed("biljouR")
+  s <- safran12()
+  m <- sylvostation:::.mailles_safran(s)
+  a <- m[m$maille == "9640_23690", ]
+  c0 <- centre_maille_l93(9640, 23690)
+  ru <- data.frame(maille = a$maille, ru_mm = 100)
+  p <- list(lai_max = 6, forest_type = "broadleaved", budburst = 110, leaf_fall = 300)
+  sm <- s[s$LAMBX == a$LAMBX & s$LAMBY == a$LAMBY, ]
+  sm <- sm[order(sm$DATE), ]
+  # (1) k = 1 partout : ETP de la carte = ETP SAFRAN, donc BILJOU sur la colonne ETP
+  k1 <- grille_k(c0[1], c0[2], matrix(1, 4, 12))
+  h1 <- hydric_stress_grid(k1, ru, s, n_controle = 0, interpolation = "proche")
+  expect_identical(attr(h1, "parametres")$etp_carte, "safran_rapport")
+  met <- biljouR::safran_to_meteo(sm, cols = list(date = "DATE", rain_liq = "PRELIQ",
+                                                  rain_sol = "PRENEI", pet = "ETP"))
+  ref <- .biljou_ru_ref(met, 100, p)
+  v1 <- terra::values(h1)
+  expect_equal(unname(v1[, "is_topo"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-12)
+  expect_equal(unname(v1[, "is_plat"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-12)
+  # bilineaire au centre d'une maille : meme serie (poids 1 sur la maille)
+  hb <- hydric_stress_grid(k1, ru, s, n_controle = 0)
+  expect_equal(unname(terra::values(hb)[, "is_plat"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-9)
+  # (2) k = 1,3 partout : ETP = ETP SAFRAN x Penman(k) / Penman(k = 1), jour par jour
+  k13 <- grille_k(c0[1], c0[2], matrix(1.3, 4, 12))
+  h13 <- hydric_stress_grid(k13, ru, s, n_controle = 0, interpolation = "proche")
+  lat <- sf::st_coordinates(sf::st_transform(sf::st_sfc(sf::st_point(c0), crs = 2154), 4326))[2]
+  doy <- as.integer(format(as.Date(as.character(sm$DATE), "%Y%m%d"), "%j"))
+  mois <- as.integer(substr(as.character(sm$DATE), 5, 6))
+  pen <- function(kk) as.numeric(biljouR::penman_pet(
+    tmean = sm$T, rg = sylvostation:::.ssi_mj(sm$SSI) * kk, wind = biljouR::wind_to_2m(sm$FF, 10),
+    rh = sm$HU, doy = doy, latitude = lat, altitude = 0))
+  met13 <- met
+  rap <- pen(1.3) / pen(1)
+  rap[!is.finite(rap)] <- 1                 # jour sans rayonnement ni ETP : rapport 1
+  met13$pet <- sm$ETP * rap
+  ref13 <- .biljou_ru_ref(met13, 100, p)
+  v13 <- terra::values(h13)
+  expect_equal(unname(v13[, "is_topo"]), rep(unname(ref13[1, "is"]), 4), tolerance = 1e-12)
+  expect_equal(unname(v13[, "is_plat"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-12)
+  expect_gt(v13[1, "is_topo"], v13[1, "is_plat"])        # plus de rayonnement : plus contraint
+  # (3) retour a l'ancienne ETP possible ; colonne ETP absente : repli signale sur le Penman
+  hp <- hydric_stress_grid(k13, ru, s, n_controle = 0, interpolation = "proche",
+                           etp_carte = "penman")
+  expect_identical(attr(hp, "parametres")$etp_carte, "penman")
+  expect_false(isTRUE(all.equal(unname(terra::values(hp)[, "is_plat"]),
+                                unname(v13[, "is_plat"]))))
+  sans <- as.data.frame(s)
+  sans$ETP <- NULL
+  expect_warning(hs <- hydric_stress_grid(k13, ru, sans, n_controle = 0, interpolation = "proche"),
+                 "ETP SAFRAN absente")
+  expect_equal(terra::values(hs), terra::values(hp))
+  expect_error(hydric_stress_grid(k13, ru, s, etp_carte = "autre"), "arg")
 })

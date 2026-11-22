@@ -155,3 +155,9 @@ test_that("cles de la mission 039 : defauts (arbitrages du 2026-11-20) et contro
   expect_equal(read_config(f)$bilan_lateral_coef, cfg$bilan_lateral_coef)
   expect_false(read_config(f)$bilan_lateral)
 })
+
+test_that("etp_carte (mission 054) : safran_rapport par defaut, penman accepte, autre refuse", {
+  expect_identical(read_config(ecrire_config())$etp_carte, "safran_rapport")
+  expect_identical(read_config(ecrire_config(list(etp_carte = "penman")))$etp_carte, "penman")
+  expect_error(read_config(ecrire_config(list(etp_carte = "turc"))), "etp_carte")
+})

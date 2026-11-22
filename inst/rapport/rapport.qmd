@@ -367,7 +367,7 @@ etapes_tab <- data.frame(
     paste0("Pente, exposition, courbures, TPI, TWI, MRVBF (GRASS) et hauteur au-dessus du réseau TOPAGE, sur la grille de ", maille, ". Masque : cellule forestière si au moins la moitié de ses pixels de MHC dépasse 5 m."),
     "Trophique : moyenne des valeurs indicatrices (Tichý) des espèces du relevé. Hydrique : indice de contrainte BILJOU (`biljouR`) sur SAFRAN, réserve utile par la texture IFN (`euptf2`). Bioclimat : axe 1 de P - ETP et de la température.",
     "Forêt aléatoire (`ranger`), validation croisée spatiale par blocs, zone d'applicabilité (`aoa`), écart-type recalé sur l'erreur de validation croisée (`sd_cv`).",
-    paste0("Istress BILJOU par cellule : ETP de Penman (`biljouR`) sur le rayonnement SAFRAN multiplié par k, rapport du rayonnement `r.sun` (GRASS, ciel clair) de la pente à celui du plat ; ", ru_carte_txt, ". Gradient hydrique = - Istress."),
+    paste0("Istress BILJOU par cellule : ETP SAFRAN multipliée par le rapport Penman(k) / Penman(k = 1) (`biljouR`), k = rapport du rayonnement `r.sun` (GRASS, ciel clair) de la pente à celui du plat (mission 054 ; `etp_carte: penman` : Penman seul) ; ", ru_carte_txt, ". Gradient hydrique = - Istress."),
     "Classes par quantiles sur chaque gradient, croisement des classes, fusion des types rares avec le plus proche.",
     "Espèces indicatrices par type (IndVal, `indicspecies`, 99 permutations) ; fertilité : hauteur dominante ramenée à l'âge de référence.",
     "Arbre de décision (CART, `rpart`) sur les observables notés par l'IFN (pente, position topographique, humus), profondeur limitée.",
