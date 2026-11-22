@@ -25,7 +25,6 @@
 
 ## Planifié
 
-- [051-rapport-suivi-titres](missions/051-rapport-suivi-titres.md) · cycle 5 · dev · rapport recalculé quand son modèle change ; titres des cartes en panneaux sans chevauchement
 
 
 
@@ -43,6 +42,8 @@
 
 
 ## Terminé
+
+- [051-rapport-suivi-titres](missions/051-rapport-suivi-titres.md) · cycle 5 · dev · rapport recalculé quand son modèle change ; échelle, axes, titres FR, légende AOA sans chevauchement
 
 - [050-couleurs-daltoniens](missions/050-couleurs-daltoniens.md) · cycle 5 · dev · palette type_colours() en 4 visions (ΔE voisins ≥ 10), numéro du type sur ses plages, légende à part ≥ 7 pt
 
