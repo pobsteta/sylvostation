@@ -25,6 +25,8 @@
 
 ## Planifié
 
+- [052-ecart-hydrique](missions/052-ecart-hydrique.md) · cycle 5 · dev · diagnostic : carte hydrique plus sèche que les placettes de l'emprise (RU, climat, échantillon)
+
 
 
 
