@@ -25,7 +25,6 @@
 
 ## Planifié
 
-- [050-couleurs-daltoniens](missions/050-couleurs-daltoniens.md) · cycle 5 · dev · carte des types lisible par les daltoniens (palette sûre et repère hors couleur)
 
 
 
@@ -42,6 +41,8 @@
 
 
 ## Terminé
+
+- [050-couleurs-daltoniens](missions/050-couleurs-daltoniens.md) · cycle 5 · dev · palette type_colours() en 4 visions (ΔE voisins ≥ 10), numéro du type sur ses plages, légende à part ≥ 7 pt
 
 - [049-defauts-rapport-048](missions/049-defauts-rapport-048.md) · cycle 5 · dev · légende des types sous la carte, palette type_colours(), texte RU de l'état de preuve selon ru_carte
 
