@@ -5,6 +5,35 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 055 : la règle azonale (alluviale, tourbeuse, annotations)
+
+Règle validée par Pascal le 2026-11-22 (`docs/referentiels.md`, § 43).
+
+- `R/azonal.R` : `azonal_families()`, `classify_azonal_geology()` (notations BD Charm-50 :
+  `Fy-zV`, `Fz3V`, `Fz*` du fond actif ; `Tz`, `T`, `Tx-y` ; autres `F*` ; `E` dont la description
+  dit « éboulis »), `get_zdh()` (WFS ZDH CIGAL, classes 1.1 et 3.1, ou fichier), `azonal_layers()`,
+  `apply_azonal()`, `azonal_key_lines()`, `azonal_annotations_table()`,
+  `write_azonal_annotations()`.
+- **Classes** `alluviale` et `tourbeuse` (priorité : tourbe, alluviale) : elles prennent le pas sur
+  le type, sous forêt seulement ; la classe n'entre dans la légende que si une couche en contient
+  (D11 : tourbeuse vide, dit par le rapport). **Annotations** (le type est gardé, des hachures le
+  signalent) : terrasse ou cône alluvial (autres `F*`), forêt humide (ZDH 1.1 hors `F*`), éboulis
+  (`E`, non confirmé par le LiDAR). Modèles, gradients, seuils et fusions des types zonaux inchangés.
+- Sorties : `types.tif` (deux codes de plus au plus), `legende_types.csv` (`azonal`, `annotation`),
+  `types.csv` (`area_ha_avant_retrait`, `part_surface_avant_retrait`), `azonal_surfaces.csv`,
+  `annotations_azonales.csv`, `types_annotations.tif` (somme des bits 1, 2, 4), couche
+  `annotations` de `types.gpkg`, lignes « stations azonales » de `cle_terrain.csv`, ligne
+  « 11 bis » de l'état de preuve.
+- `type_colours()` : couleurs fixes pour `alluviale` (noir) et `tourbeuse` (brun), ΔE >= 14 des
+  64 codes dans les quatre visions ; palette des types inchangée.
+- Rapport : trames (hachures 45 degrés, -45 degrés, horizontales) sur la carte des types, section
+  « Stations azonales » (surfaces, classe tourbeuse vide, critère « 1 % ou justifié azonal »
+  recalculé), fiches des classes azonales, limites mises à jour.
+- `config.yml` : `azonal: true` (`false` = état d'avant 055). `real_sources()` : entrée `zdh`.
+  Extrait `inst/extdata/zdh_cigal_emprise_test.gpkg` (Licence Ouverte 2.0, `SOURCES.md`).
+- Non fait : `lithologie_notations.csv` inchangé (`Tx-y` reste `non_classe`, la tourbe passe par
+  le masque azonal) ; `E-GP`, `GEx-y`, `JA` non retenus ; zones inondables, MPH, OCS GE non branchés.
+
 ## Mission 051 : le rapport suit son modèle, titres des cartes lisibles
 
 - `_targets.R` : nouvelle cible `rapport_modele_fichiers` (`format = "file"` sur `rapport.qmd` et

@@ -7,7 +7,8 @@
 type_colours(types)
 }
 \arguments{
-\item{types}{Vecteur de codes de types (\code{"T1-H2-B3"}), par exemple \code{legende$type}.}
+\item{types}{Vecteur de codes de types (\code{"T1-H2-B3"}) et, au besoin, \code{"alluviale"} ou
+\code{"tourbeuse"}, par exemple \code{legende$type}.}
 }
 \value{
 Un vecteur de couleurs hexadécimales, de même longueur et dans le même ordre que
@@ -33,6 +34,10 @@ toujours, et le rapport écrit aussi le numéro du type sur les plages (repère 
 dépend pas de la couleur). Si un code n'a pas la forme \code{Tn-Hn-Bn} (\code{n} de 1
 à 4), tous les types reçoivent la palette qualitative \code{"Dark 3"} de
 \code{\link[grDevices:hcl.colors]{grDevices::hcl.colors()}} (repli).
+}
+\details{
+Les classes azonales \code{alluviale} et \code{tourbeuse} (mission 055) ont une couleur fixe, sombre
+(noir et brun), à ΔE >= 14 de tout code \code{Tn-Hn-Bn} et entre elles dans les quatre visions.
 }
 \examples{
 type_colours(c("T1-H1-B1", "T4-H3-B2"))

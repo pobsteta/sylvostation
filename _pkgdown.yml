@@ -177,6 +177,14 @@ reference:
       - apply_merges
       - type_raster
       - real_type_legend
+      - azonal_families
+      - classify_azonal_geology
+      - get_zdh
+      - azonal_layers
+      - apply_azonal
+      - azonal_key_lines
+      - azonal_annotations_table
+      - write_azonal_annotations
       - read_type_vocabulary
       - gradient_info
       - type_labels

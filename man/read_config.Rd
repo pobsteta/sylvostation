@@ -22,7 +22,7 @@ défaut \code{resolution_m} ; provisoire, à vérifier, mission 027), \code{lida
 \code{taxref_version} (\code{"18"}, figée), \code{indicator_source} (\code{"tichy"}), \code{ru_source}
 (\code{"euptf2"}), \code{safran_annees} (1996-2025), \code{saison_vegetation} (mois 4 à 9),
 \code{bdcharm_departements}, \code{gbif_method} (\code{"search"}), \code{forest_mask} (\code{TRUE}),
-\code{forest_height_m} (5), \code{cache_dir}, la carte hydrique (mission 021,
+\code{forest_height_m} (5), \code{azonal} (\code{TRUE} : stations azonales, mission 055), \code{cache_dir}, la carte hydrique (mission 021,
 provisoires) : \code{solar_linke} (3), \code{solar_albedo} (0,2), \code{solar_step_h} (0,5),
 \code{hydric_pas_k} (0,02), \code{hydric_n_controle} (30), la descente d'échelle du climat
 (mission 033, provisoires) : \code{safran_interpolation} (\code{"bilineaire"} ou \code{"proche"}),

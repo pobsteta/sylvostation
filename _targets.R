@@ -314,6 +314,8 @@ if (!isTRUE(cfg$demo)) {
   cfg_emprise <- cfg[intersect(c("emprise", "emprise_test", "ser_code"), names(cfg))]
   src_ser <- src$ser
   src_laz <- src$laz
+  p_azonal <- isTRUE(cfg$azonal)   # mission 055 : stations azonales (scalaire, comme p_ser_code)
+  src_zdh <- src$zdh
   gbif_ok <- function() all(nzchar(Sys.getenv(c("GBIF_USER", "GBIF_PWD", "GBIF_EMAIL"))))
 
   pipeline <- list(
@@ -793,20 +795,43 @@ if (!isTRUE(cfg$demo)) {
       info = sylvostation::gradient_info(hydric_grid$methode, attr(ifn_gradients, "bioclim_axis")),
       merges = attr(merged, "merges"), gradients = cells[, grad])),
     tar_target(type_legend, sylvostation::real_type_legend(type_map$legend, type_libelles)),
+    # --- stations azonales (mission 055 ; regle de Pascal du 2026-11-22, referentiels par. 43) ---
+    # Alluviale et tourbeuse prennent le pas sur le type ; terrasse ou cone, foret humide et eboulis
+    # annotent le type. Modeles, gradients, seuils et fusions des types zonaux inchanges : les
+    # cellules azonales sont retirees du type, pas les seuils. Polygones, pas des placettes IFN.
+    tar_target(zdh_sf, if (!p_azonal) NULL else sylvostation::get_zdh(
+      sf::st_bbox(terra::ext(grid) + 1000, crs = sf::st_crs(2154)),
+      source = src_zdh$source, path = src_zdh$path)),
+    tar_target(azonal_masks, if (!p_azonal) NULL else
+      sylvostation::azonal_layers(geol_sf, zdh_sf, gradient_map[[1]])),
+    tar_target(carte_azonale, if (is.null(azonal_masks)) NULL else
+      sylvostation::apply_azonal(type_map, azonal_masks, type_legend)),
+    tar_target(types_finaux, if (is.null(carte_azonale)) list(raster = type_map$raster,
+                                                              legend = type_legend) else
+      carte_azonale[c("raster", "legend")]),
     tar_target(plot_types_final, {
       t <- sylvostation::apply_merges(plot_types$type, attr(merged, "merges"))
       t[!t %in% type_legend$type] <- NA
       data.frame(id_placette = plot_types$id_placette, type = t, stringsAsFactors = FALSE)
     }),
     tar_target(type_table, {
-      id <- type_map$raster
+      id <- types_finaux$raster
+      cell_ha <- prod(terra::res(id)) / 1e4
       f <- terra::freq(id)
-      out <- type_legend
-      out$area_ha <- as.numeric(f[, "count"])[match(out$id, f[, "value"])] * prod(terra::res(id)) / 1e4
+      out <- types_finaux$legend
+      out$area_ha <- as.numeric(f[, "count"])[match(out$id, f[, "value"])] * cell_ha
+      out$area_ha[is.na(out$area_ha)] <- 0
       out$part_surface <- out$area_ha / sum(out$area_ha)
+      # avant le retrait des cellules azonales (mission 055) : de quoi recalculer le critere 1 %
+      f0 <- terra::freq(type_map$raster)
+      avant <- as.numeric(f0[, "count"])[match(out$id, f0[, "value"])] * cell_ha
+      avant[is.na(avant)] <- 0
+      out$area_ha_avant_retrait <- avant
+      out$part_surface_avant_retrait <- avant / sum(avant)
       moy <- stats::aggregate(cells[, grad], list(type = merged$type), mean)
-      out <- merge(out, moy, by = "type", sort = FALSE)
+      out <- merge(out, moy, by = "type", sort = FALSE, all.x = TRUE)
       out$n_placettes <- as.integer(table(factor(plot_types_final$type, out$type)))
+      out$n_placettes[out$azonal] <- NA_integer_  # classe azonale : aucune placette typee
       out[order(out$id), ]
     }),
     tar_target(typed_plots, plot_types_final[!is.na(plot_types_final$type), ]),
@@ -827,9 +852,11 @@ if (!isTRUE(cfg$demo)) {
       if (length(unique(d$type)) < 2) NULL else
         sylvostation::build_key(d, c("obs_pente", "obs_topo", "obs_humus"), maxdepth = 5)
     }),
-    tar_target(key_lines, if (is.null(key)) data.frame(ligne = character()) else
-      data.frame(ligne = c(utils::capture.output(print(key)),
-                           sylvostation::key_type_lines(key, type_legend)))),
+    tar_target(key_lines, data.frame(ligne = c(
+      character(),
+      if (!is.null(key)) c(utils::capture.output(print(key)),
+                           sylvostation::key_type_lines(key, type_legend)),
+      if (!is.null(carte_azonale)) sylvostation::azonal_key_lines(carte_azonale$surfaces)))),
     tar_target(key_summary, if (is.null(key)) data.frame(
       accord_ajuste = NA_real_, accord_validation_croisee = NA_real_, seuil = 0.7,
       atteint = NA, profondeur = NA_integer_,
@@ -866,6 +893,11 @@ if (!isTRUE(cfg$demo)) {
       methode_hydrique = attr(ifn_gradients, "methode_hydrique"),
       n_gbif = if (is.null(anchors)) NA else nrow(anchors), soils = !is.null(soils),
       forest_mask = !is.null(forest), n_cells = nrow(cells), n_types = nrow(type_legend),
+      azonal = !is.null(carte_azonale),
+      azonal_resume = if (is.null(carte_azonale)) NULL else paste(sprintf(
+        "%s : %s ha sous for\u00eat", carte_azonale$surfaces$code,
+        format(round(carte_azonale$surfaces$surface_appliquee_ha, 1), decimal.mark = ",", trim = TRUE)),
+        collapse = " ; "),
       key = !is.null(key), gnss = !is.null(gnss_validation), reference = !is.null(src$reference),
       taxref_version = cfg$taxref_version,
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
@@ -902,6 +934,11 @@ if (!isTRUE(cfg$demo)) {
         }
       }
       if (!is.null(gnss_validation)) tabs$validation_gnss <- gnss_validation
+      # stations azonales (mission 055) : surfaces par famille et annotations
+      if (!is.null(carte_azonale)) {
+        tabs$azonal_surfaces <- carte_azonale$surfaces
+        tabs$annotations_azonales <- sylvostation::azonal_annotations_table(carte_azonale$surfaces)
+      }
       if (!is.null(comparison_table)) {
         tabs$comparaison_gradients <- comparison_table
       }
@@ -933,11 +970,18 @@ if (!isTRUE(cfg$demo)) {
         statut = "carte de contr\u00f4le, coefficients \u00e0 v\u00e9rifier")
       w <- sylvostation::write_outputs(
         out_dir = cfg$out_dir, ser_code = cfg$ser_code,
-        types = type_map$raster, type_legend = type_legend,
+        types = types_finaux$raster, type_legend = types_finaux$legend,
         gradients = gradient_map, uncertainty = uncertainty,
         tables = tabs, evidence = evidence, synthetic = FALSE)
       # table attributaire jointe aux polygones (EPSG:2154), sans couche sans geometrie
       sylvostation::write_types_gpkg_real(w$fichier[basename(w$fichier) == "types.gpkg"], type_table)
+      # annotations azonales : couche `annotations` du GeoPackage et GeoTIFF des codes (mission 055)
+      if (!is.null(carte_azonale)) {
+        sylvostation::write_azonal_annotations(w$fichier[basename(w$fichier) == "types.gpkg"],
+                                               carte_azonale$annotation)
+      }
+      wa <- sylvostation::write_layers(list(types_annotations = if (!is.null(carte_azonale))
+        carte_azonale$annotation), cfg$out_dir, cfg$ser_code, synthetic = FALSE)
       # couches de la carte hydrique (Istress de la pente et du plat, k_sv, RU de la maille)
       wh <- sylvostation::write_hydric_grid(hydric_grid$r, cfg$out_dir, cfg$ser_code,
                                             forest = forest, synthetic = FALSE)
@@ -947,7 +991,7 @@ if (!isTRUE(cfg$demo)) {
         cfg$out_dir, cfg$ser_code, synthetic = FALSE)
       # contour des mailles SAFRAN de 8 km (EPSG:2154), lu par le rapport
       f_sm <- sylvostation::write_safran_mailles(safran_mailles, cfg$out_dir, cfg$ser_code)
-      c(w$fichier, wh$fichier, wl$fichier, f_sm)
+      c(w$fichier, wh$fichier, wl$fichier, wa$fichier, f_sm)
     }, format = "file"),
     # comparaison a la reference : seulement si reference_path est fourni
     tar_target(comparison_table, if (is.null(src$reference)) NULL else {

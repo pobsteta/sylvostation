@@ -117,7 +117,7 @@ fetch_cached <- function(url, dir, offline = FALSE, downloader = utils::download
 #'
 #' @param cfg Configuration de [read_config()] (mode réel).
 #' @param extdata Dossier des extraits (`inst/extdata` du paquet).
-#' @return Une liste nommée de sources : `offline`, `ser`, `laz`, `hydro`, `geol`,
+#' @return Une liste nommée de sources : `offline`, `ser`, `laz`, `hydro`, `geol`, `zdh` (mission 055),
 #'   `ifn_dir`, `taxref`, `tichy`, `safran`, `gnss`, `reference`, `soils`.
 #' @examples
 #' f <- tempfile(fileext = ".yml")
@@ -150,6 +150,7 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
       laz = x("LHD_FXX_1015_6794_extrait.laz"),
       hydro = list(source = "file", path = x("topage_troncons_extrait.gpkg")),
       geol = list(paths = x("bdcharm50_emprise_test.gpkg")),
+      zdh = list(source = "file", path = x("zdh_cigal_emprise_test.gpkg")),
       ifn_dir = extdata,
       taxref = x("taxref_v18_extrait.csv"),
       tichy = x("tichy_2023_extrait.csv"),
@@ -172,6 +173,7 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
       laz = NULL,
       hydro = list(source = "wfs", path = NULL),
       geol = list(urls = sprintf(.URL_BDCHARM, cfg$bdcharm_departements)),
+      zdh = list(source = "wfs", path = NULL),
       ifn_dir = NULL,
       ifn_url = cfg$ifn_archive_url,
       taxref = cfg$taxref_url,
@@ -1217,10 +1219,10 @@ gnss_field_gradients <- function(gnss, indicateurs, predictors, axis) {
 
 #' Légende des types du mode réel
 #'
-#' Ajoute à la légende de [type_raster()] la colonne logique `azonal`. Aucune station
-#' azonale n'est reconnue par le pipeline à ce jour : `azonal = FALSE` partout (déclaré
-#' dans les limites du rapport) ; tout type de moins de 1 % est donc fusionné par
-#' [merge_rare()].
+#' Ajoute à la légende de [type_raster()] la colonne logique `azonal`. Les types issus des
+#' gradients sont `azonal = FALSE` ; les classes azonales (alluviale, tourbeuse) sont ajoutées
+#' ensuite par [apply_azonal()] (mission 055). Tout type de moins de 1 % est fusionné par
+#' [merge_rare()] avant ce retrait.
 #'
 #' @param legend `data.frame` (`id`, `type`).
 #' @param labels Libellés de [type_labels()] (`type`, `libelle_court`, `libelle_long`,
@@ -1256,7 +1258,7 @@ real_type_legend <- function(legend, labels = NULL) {
 #' @param f Liste de faits du run : `offline`, `ser_code`, `n_tiles`, `n_ifn`,
 #'   `greco`, `mrvbf` (couche calculée ?), `empty_layers`, `hydro_n`, `methode_hydrique`, `n_gbif`
 #'   (`NA` hors ligne), `soils` (logique), `forest_mask` (logique), `n_cells`,
-#'   `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
+#'   `n_types`, `azonal` (logique, mission 055) et `azonal_resume` (texte), `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_carte` (`"apprise"` ou `"maille"` : la RU réellement utilisée par la carte), `ru_origine` (texte), `ecart_moyen_abs`,
 #'   `ecart_max_abs`, `n_controle`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
@@ -1324,7 +1326,14 @@ evidence_table_real <- function(f) {
              if (off || is.na(n_gbif) || n_gbif == 0) "Composante locale (pr\u00e9dicteurs fins, ancrages GBIF) non ex\u00e9cut\u00e9e." else
                "Composante locale trophique sur les ancrages GBIF.")),
     e("11. Typologie (seuils, fusion des types rares)", reel,
-      paste0(g("n_types"), " type(s) ; 4 classes par gradient, bornes = quartiles des placettes IFN de la GRECO (seuils_types.csv, libell\u00e9s provisoires ; bornes du mod\u00e8le r\u00e9gional, gard\u00e9es m\u00eame si la carte trophique locale est retenue ; trophique : pr\u00e9diction hors sac, non tout \u00e0 fait \u00e9tanche car l'encodage de la lithologie est fait sans mise \u00e0 l'\u00e9cart des placettes) ; placettes class\u00e9es avec ces bornes sur leur valeur trophique observ\u00e9e (flore), plus dispers\u00e9e que la pr\u00e9diction : classes extr\u00eames plus peupl\u00e9es en placettes qu'en surface ; aucun type azonal reconnu (azonal = FALSE).")),
+      paste0(g("n_types"), " type(s) ; 4 classes par gradient, bornes = quartiles des placettes IFN de la GRECO (seuils_types.csv, libell\u00e9s provisoires ; bornes du mod\u00e8le r\u00e9gional, gard\u00e9es m\u00eame si la carte trophique locale est retenue ; trophique : pr\u00e9diction hors sac, non tout \u00e0 fait \u00e9tanche car l'encodage de la lithologie est fait sans mise \u00e0 l'\u00e9cart des placettes) ; placettes class\u00e9es avec ces bornes sur leur valeur trophique observ\u00e9e (flore), plus dispers\u00e9e que la pr\u00e9diction : classes extr\u00eames plus peupl\u00e9es en placettes qu'en surface ; stations azonales : ligne 11 bis.")),
+    e("11 bis. Stations azonales (alluviale, tourbeuse, annotations)",
+      if (isTRUE(g("azonal"))) reel else "non ex\u00e9cut\u00e9",
+      if (isTRUE(g("azonal"))) paste0(
+        "R\u00e8gle de Pascal du 2026-11-22 : BD Charm-50 (alluvions, tourbes, \u00e9boulis) et ZDH CIGAL (for\u00eats ",
+        "humides, tourbi\u00e8res)", src, ". Surfaces appliqu\u00e9es : ", g("azonal_resume", "non calcul\u00e9es"), ".") else
+        "`azonal: false` : aucune station azonale ; chaque type est issu des seuls gradients.",
+      dans = if (isTRUE(g("azonal"))) "oui" else "non"),
     e("12. Caract\u00e9risation des types", reel, "Flore et arbres des placettes IFN de la GRECO."),
     e("13. Cl\u00e9 de d\u00e9termination terrain", if (isTRUE(g("key"))) reel else "non ex\u00e9cut\u00e9",
       if (isTRUE(g("key"))) "Observables not\u00e9s par l'IFN (pente, position, humus)." else
