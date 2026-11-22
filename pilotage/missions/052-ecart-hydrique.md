@@ -7,7 +7,7 @@
 D11, pour savoir si la carte se trompe et sur quoi agir (accord de Pascal, 2026-11-22).
 **Diagnostic seulement : aucun changement de calcul.**
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** (dev, 2026-11-22) mesurer, une entrée à la fois, pourquoi la carte hydrique (`-is_topo`) range moins de surface en H3 et H4 que les 63 placettes IFN de l'emprise D11, pour savoir si la carte se trompe et sur quoi agir.
 
 ## Ce qu'on sait déjà (journal du 2026-11-21, mesures de l'orchestrateur sur le store 044)
 

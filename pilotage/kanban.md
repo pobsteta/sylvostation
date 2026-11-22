@@ -27,7 +27,6 @@
 
 - [053-stations-azonales](missions/053-stations-azonales.md) · cycle 5 · acquereur puis dev · couches alluviales, tourbeuses, éboulis ; superposition à la carte des types
 
-- [052-ecart-hydrique](missions/052-ecart-hydrique.md) · cycle 5 · dev · diagnostic : carte hydrique plus sèche que les placettes de l'emprise (RU, climat, échantillon)
 
 
 
@@ -46,6 +45,8 @@
 
 
 ## Terminé
+
+- [052-ecart-hydrique](missions/052-ecart-hydrique.md) · cycle 5 · dev · diagnostic : carte sur ETP Penman biljouR (+16-20 %) contre bornes sur ETP SAFRAN ; RU apprise trop uniforme
 
 - [051-rapport-suivi-titres](missions/051-rapport-suivi-titres.md) · cycle 5 · dev · rapport recalculé quand son modèle change ; échelle, axes, titres FR, légende AOA sans chevauchement
 
