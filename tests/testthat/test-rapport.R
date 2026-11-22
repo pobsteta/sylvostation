@@ -298,7 +298,7 @@ pixels_trames <- function(m) {
                                               xaxs = "i", yaxs = "i")
   e$trames_azonales(r)
   grDevices::dev.off()
-  png::readPNG(f)[, , 1] < 0.3
+  png::readPNG(f)[, , 1] < 0.6
 }
 
 test_that("trames_azonales : les hachures tombent dans les cellules annotees (x = est, y = nord), pas ailleurs", {
@@ -309,7 +309,7 @@ test_that("trames_azonales : les hachures tombent dans les cellules annotees (x 
   # pixel (ligne i depuis le haut, colonne j) : x = 1000000 + j / 600 * 2000, y = 6802000 - i / 600 * 2000
   dedans <- noir[60:300, 60:300]
   expect_gt(sum(dedans), 200)
-  dehors <- noir; dehors[55:305, 55:305] <- FALSE
+  dehors <- noir; dehors[30:330, 30:330] <- FALSE   # le masque est elargi de 4 cellules au dessin
   expect_equal(sum(dehors), 0)
   # cellules a 0 : aucune hachure
   expect_equal(sum(pixels_trames(matrix(0L, 100, 100))), 0)
@@ -367,11 +367,40 @@ test_that("rapport : la section azonale dit la classe tourbeuse vide et recalcul
   expect_match(out, "La classe tourbeuse est vide", fixed = TRUE)
   expect_match(out, "tourbières de moins de 0,2 ha")
   expect_match(out, "2 type(s) sur 3 couvrent au moins 1 %", fixed = TRUE)
-  expect_match(out, "T3-H1-B1 (0.75 %, 0.75 % avant retrait)", fixed = TRUE)
+  expect_match(out, "T3-H1-B1 (0,75 %, 0,75 % avant retrait)", fixed = TRUE)
   expect_match(out, "non atteint", fixed = TRUE)
-  expect_match(out, "alluviale 0.71 %", fixed = TRUE)
+  expect_match(out, "alluviale 0,71 %", fixed = TRUE)
   # tourbe presente : plus de phrase de classe vide
   sa$surface_foret_ha[2] <- 5; sa$surface_appliquee_ha[2] <- 5
   out2 <- section_azonale(function(nom) switch(nom, azonal_surfaces = sa, types = ty, NULL))
   expect_false(grepl("classe tourbeuse est vide", out2, fixed = TRUE))
+})
+
+test_that("trames_azonales : ni halo blanc ni trait sous un numero ; hachures dessinees avant les numeros (055)", {
+  skip_if_not_installed("terra"); skip_if_not_installed("png")
+  e <- env_reperes()
+  m <- matrix(1L, 100, 100); m[11:90, 11:90] <- 3L
+  r <- raster_reperes(m)
+  a <- raster_reperes(matrix(1L, 100, 100))             # annotation partout : hachures sur toute la carte
+  dessine <- function(avec_trames) {
+    f <- tempfile(fileext = ".png")
+    grDevices::png(f, width = 600, height = 600, bg = "white", res = 288)
+    graphics::par(mar = c(0, 0, 0, 0))
+    graphics::plot.new(); graphics::plot.window(xlim = c(1000000, 1002000), ylim = c(6800000, 6802000),
+                                                xaxs = "i", yaxs = "i")
+    pos <- e$positions_reperes(r, c(1L, 3L))
+    if (avec_trames) e$trames_azonales(a, pos = pos)
+    e$reperes_types(r, c(1L, 3L), cex = 1)
+    grDevices::dev.off()
+    list(img = png::readPNG(f)[, , 1], pos = pos)
+  }
+  A <- dessine(TRUE); B <- dessine(FALSE)
+  expect_gt(sum(A$img != B$img), 500)                   # des hachures sont bien dessinees
+  expect_true(all(A$img >= 0 & A$img <= 1))
+  for (i in seq_len(nrow(A$pos))) {
+    px <- round((A$pos$x[i] - 1000000) / 2000 * 600); py <- round((6802000 - A$pos$y[i]) / 2000 * 600)
+    fen <- (py - 7):(py + 7); col <- (px - 7):(px + 7)
+    fen <- fen[fen >= 1 & fen <= 600]; col <- col[col >= 1 & col <= 600]
+    expect_identical(A$img[fen, col], B$img[fen, col], info = paste("numero", A$pos$id[i]))
+  }
 })

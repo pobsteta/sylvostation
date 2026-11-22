@@ -1258,7 +1258,7 @@ real_type_legend <- function(legend, labels = NULL) {
 #' @param f Liste de faits du run : `offline`, `ser_code`, `n_tiles`, `n_ifn`,
 #'   `greco`, `mrvbf` (couche calculée ?), `empty_layers`, `hydro_n`, `methode_hydrique`, `n_gbif`
 #'   (`NA` hors ligne), `soils` (logique), `forest_mask` (logique), `n_cells`,
-#'   `n_types`, `azonal` (logique, mission 055) et `azonal_resume` (texte), `key` (logique), `gnss` (logique), `reference` (logique),
+#'   `n_types`, `azonal` (logique, mission 055), `azonal_resume` (texte) et `zdh_hors_couverture` (logique), `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_carte` (`"apprise"` ou `"maille"` : la RU réellement utilisée par la carte), `ru_origine` (texte), `ecart_moyen_abs`,
 #'   `ecart_max_abs`, `n_controle`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
@@ -1331,7 +1331,8 @@ evidence_table_real <- function(f) {
       if (isTRUE(g("azonal"))) reel else "non ex\u00e9cut\u00e9",
       if (isTRUE(g("azonal"))) paste0(
         "R\u00e8gle de Pascal du 2026-11-22 : BD Charm-50 (alluvions, tourbes, \u00e9boulis) et ZDH CIGAL (for\u00eats ",
-        "humides, tourbi\u00e8res)", src, ". Surfaces appliqu\u00e9es : ", g("azonal_resume", "non calcul\u00e9es"), ".") else
+        "humides, tourbi\u00e8res)", src, ". Surfaces appliqu\u00e9es : ", g("azonal_resume", "non calcul\u00e9es"), ".",
+        if (isTRUE(g("zdh_hors_couverture"))) " ZDH CIGAL : hors couverture (Alsace seulement), couche vide ; ni for\u00eat humide ni tourbe ZDH." else "") else
         "`azonal: false` : aucune station azonale ; chaque type est issu des seuls gradients.",
       dans = if (isTRUE(g("azonal"))) "oui" else "non"),
     e("12. Caract\u00e9risation des types", reel, "Flore et arbres des placettes IFN de la GRECO."),

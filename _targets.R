@@ -801,7 +801,8 @@ if (!isTRUE(cfg$demo)) {
     # cellules azonales sont retirees du type, pas les seuils. Polygones, pas des placettes IFN.
     tar_target(zdh_sf, if (!p_azonal) NULL else sylvostation::get_zdh(
       sf::st_bbox(terra::ext(grid) + 1000, crs = sf::st_crs(2154)),
-      source = src_zdh$source, path = src_zdh$path)),
+      source = src_zdh$source, path = src_zdh$path,
+      cache_dir = if (hors_ligne) NULL else file.path(cache, "zdh"))),
     tar_target(azonal_masks, if (!p_azonal) NULL else
       sylvostation::azonal_layers(geol_sf, zdh_sf, gradient_map[[1]])),
     tar_target(carte_azonale, if (is.null(azonal_masks)) NULL else
@@ -893,7 +894,7 @@ if (!isTRUE(cfg$demo)) {
       methode_hydrique = attr(ifn_gradients, "methode_hydrique"),
       n_gbif = if (is.null(anchors)) NA else nrow(anchors), soils = !is.null(soils),
       forest_mask = !is.null(forest), n_cells = nrow(cells), n_types = nrow(type_legend),
-      azonal = !is.null(carte_azonale),
+      azonal = !is.null(carte_azonale), zdh_hors_couverture = isTRUE(attr(zdh_sf, "hors_couverture")),
       azonal_resume = if (is.null(carte_azonale)) NULL else paste(sprintf(
         "%s : %s ha sous for\u00eat", carte_azonale$surfaces$code,
         format(round(carte_azonale$surfaces$surface_appliquee_ha, 1), decimal.mark = ",", trim = TRUE)),

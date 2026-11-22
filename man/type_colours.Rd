@@ -37,7 +37,7 @@ dépend pas de la couleur). Si un code n'a pas la forme \code{Tn-Hn-Bn} (\code{n
 }
 \details{
 Les classes azonales \code{alluviale} et \code{tourbeuse} (mission 055) ont une couleur fixe, sombre
-(noir et brun), à ΔE >= 14 de tout code \code{Tn-Hn-Bn} et entre elles dans les quatre visions.
+(violet vif et brun), à ΔE >= 14 de tout code \code{Tn-Hn-Bn} et entre elles dans les quatre visions.
 }
 \examples{
 type_colours(c("T1-H1-B1", "T4-H3-B2"))

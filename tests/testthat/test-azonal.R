@@ -345,3 +345,57 @@ test_that("les cibles azonales du pipeline ne lisent aucune table de placettes I
   expect_false(grepl("ifn|placette|plot_", gsub("#[^\n]*", "", blocs)))   # hors commentaires
   expect_match(blocs, "azonal_layers(geol_sf, zdh_sf, gradient_map[[1]])", fixed = TRUE)
 })
+
+# --- Reprise de relecture de la mission 055 ----------------------------------------------------
+test_that("classify_azonal_geology : choix fixes pour les notations rhenanes et vosgiennes (m1)", {
+  n <- c("Fz2V/Fy", "Fz3R", "FzI", "Fy-zI", "Fy-z1R", "FyV", "Fz2R/FyR", "FzOE")
+  g <- data.frame(NOTATION = n, DESCR = "x")
+  expect_identical(classify_azonal_geology(g),
+                   c("alluviale", "alluviale", "alluviale", "alluviale", "terrasse_cone", "terrasse_cone",
+                     "terrasse_cone", "terrasse_cone"))
+})
+
+test_that("get_zdh : l'emprise s'applique aussi a un fichier ; hors couverture signale (m2)", {
+  f <- system.file("extdata", "zdh_cigal_emprise_test.gpkg", package = "sylvostation")
+  tout <- get_zdh(c(xmin = 1006000, ymin = 6789000, xmax = 1023000, ymax = 6806000), source = "file", path = f)
+  petit <- get_zdh(c(xmin = 1010000, ymin = 6795000, xmax = 1011000, ymax = 6796000), source = "file", path = f)
+  expect_gt(nrow(petit), 0L); expect_lt(nrow(petit), nrow(tout))
+  bb <- sf::st_as_sfc(sf::st_bbox(c(xmin = 1010000, ymin = 6795000, xmax = 1011000, ymax = 6796000), crs = 2154))
+  expect_true(all(lengths(sf::st_intersects(petit, bb)) > 0))
+  expect_false(isTRUE(attr(tout, "hors_couverture")))
+  loin <- get_zdh(c(xmin = 1100000, ymin = 6800000, xmax = 1101000, ymax = 6801000), source = "file", path = f)
+  expect_equal(nrow(loin), 0L)
+  expect_true(attr(loin, "hors_couverture"))
+})
+
+test_that("get_zdh : cache de la couche WFS et relecture si le WFS echoue (m3, WFS simule)", {
+  z <- extrait_zdh()[1:3, ]
+  emp <- c(xmin = 1007000, ymin = 6790000, xmax = 1022000, ymax = 6805000)
+  cache <- file.path(withr::local_tempdir(), "zdh")
+  testthat::local_mocked_bindings(.fetch_zdh_wfs = function(b, taille_page) z, .package = "sylvostation")
+  out <- get_zdh(emp, source = "wfs", cache_dir = cache)
+  expect_equal(nrow(out), 3L)
+  expect_length(list.files(cache, pattern = "^zdh_cigal_1007000_6790000_1022000_6805000\\.gpkg$"), 1L)
+  testthat::local_mocked_bindings(.fetch_zdh_wfs = function(b, taille_page) stop("reseau coupe"),
+                                  .package = "sylvostation")
+  expect_warning(rel <- get_zdh(emp, source = "wfs", cache_dir = cache), "relecture du cache")
+  expect_equal(nrow(rel), 3L)
+  expect_equal(sf::st_crs(rel)$epsg, 2154L)
+  # sans cache : l'erreur reste une erreur
+  expect_error(get_zdh(emp, source = "wfs", cache_dir = file.path(cache, "autre")), "reseau coupe")
+})
+
+test_that("get_zdh : WFS vide = hors couverture, rien n'est ecrit en cache ; l'etat de preuve le dit (m3)", {
+  emp <- c(xmin = 1100000, ymin = 6800000, xmax = 1101000, ymax = 6801000)
+  cache <- file.path(withr::local_tempdir(), "zdh")
+  testthat::local_mocked_bindings(.fetch_zdh_wfs = function(b, taille_page) sylvostation:::.zdh_vide(),
+                                  .package = "sylvostation")
+  out <- get_zdh(emp, source = "wfs", cache_dir = cache)
+  expect_equal(nrow(out), 0L)
+  expect_true(attr(out, "hors_couverture"))
+  expect_false(dir.exists(cache))
+  e <- evidence_table_real(list(offline = FALSE, ser_code = "D11", n_tiles = 1, n_ifn = 100, gnss = FALSE,
+                                reference = FALSE, azonal = TRUE, azonal_resume = "x", zdh_hors_couverture = TRUE))
+  expect_match(e$detail[grepl("11 bis", e$etape, fixed = TRUE)], "ZDH CIGAL : hors couverture (Alsace seulement)",
+               fixed = TRUE)
+})

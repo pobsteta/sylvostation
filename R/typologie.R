@@ -647,7 +647,7 @@ type_labels <- function(types, thresholds, info = NULL, merges = NULL, gradients
 #' [grDevices::hcl.colors()] (repli).
 #'
 #' Les classes azonales `alluviale` et `tourbeuse` (mission 055) ont une couleur fixe, sombre
-#' (noir et brun), à ΔE >= 14 de tout code `Tn-Hn-Bn` et entre elles dans les quatre visions.
+#' (violet vif et brun), à ΔE >= 14 de tout code `Tn-Hn-Bn` et entre elles dans les quatre visions.
 #'
 #' @param types Vecteur de codes de types (`"T1-H2-B3"`) et, au besoin, `"alluviale"` ou
 #'   `"tourbeuse"`, par exemple `legende$type`.
@@ -660,7 +660,7 @@ type_colours <- function(types) {
   types <- as.character(types)
   if (!length(types)) return(character(0))
   # classes azonales (mission 055) : couleurs fixes, hors de la palette des types
-  fixes <- c(alluviale = "#101010", tourbeuse = "#4A2C0A")
+  fixes <- c(alluviale = "#8B00FF", tourbeuse = "#4A2C0A")
   if (any(types %in% names(fixes))) {
     out <- rep(NA_character_, length(types))
     a <- types %in% names(fixes)

@@ -10,7 +10,7 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
 Règle validée par Pascal le 2026-11-22 (`docs/referentiels.md`, § 43).
 
 - `R/azonal.R` : `azonal_families()`, `classify_azonal_geology()` (notations BD Charm-50 :
-  `Fy-zV`, `Fz3V`, `Fz*` du fond actif ; `Tz`, `T`, `Tx-y` ; autres `F*` ; `E` dont la description
+  `Fy-zV`, `Fz3V`, `Fz`, `Fz3R`, `FzI`, `Fy-zI`, `Fz2V/Fy` du fond actif ; `Tz`, `T`, `Tx-y` ; autres `F*` ; `E` dont la description
   dit « éboulis »), `get_zdh()` (WFS ZDH CIGAL, classes 1.1 et 3.1, ou fichier), `azonal_layers()`,
   `apply_azonal()`, `azonal_key_lines()`, `azonal_annotations_table()`,
   `write_azonal_annotations()`.
@@ -24,13 +24,21 @@ Règle validée par Pascal le 2026-11-22 (`docs/referentiels.md`, § 43).
   `annotations_azonales.csv`, `types_annotations.tif` (somme des bits 1, 2, 4), couche
   `annotations` de `types.gpkg`, lignes « stations azonales » de `cle_terrain.csv`, ligne
   « 11 bis » de l'état de preuve.
-- `type_colours()` : couleurs fixes pour `alluviale` (noir) et `tourbeuse` (brun), ΔE >= 14 des
+- `type_colours()` : couleurs fixes pour `alluviale` (violet vif `#8B00FF`) et `tourbeuse` (brun), ΔE >= 14 des
   64 codes dans les quatre visions ; palette des types inchangée.
 - Rapport : trames (hachures 45 degrés, -45 degrés, horizontales) sur la carte des types, section
   « Stations azonales » (surfaces, classe tourbeuse vide, critère « 1 % ou justifié azonal »
   recalculé), fiches des classes azonales, limites mises à jour.
 - `config.yml` : `azonal: true` (`false` = état d'avant 055). `real_sources()` : entrée `zdh`.
   Extrait `inst/extdata/zdh_cigal_emprise_test.gpkg` (Licence Ouverte 2.0, `SOURCES.md`).
+- Rapport (reprise de relecture) : hachures d'un trait fin gris, écart fixe de 1,8 mm, masque élargi
+  au dessin seulement, tracées avant les numéros et effacées sous eux ; contour épais violet de la
+  classe alluviale et numéro 26 en gros ; pourcentages à virgule décimale.
+- `get_zdh()` : l'emprise s'applique aussi à un fichier ; cache `data/cache/zdh` relu avec un
+  avertissement si le WFS échoue ; couche vide = `hors_couverture`, dit à l'état de preuve (11 bis).
+- Notations rhénanes `Fz2R/FyR`, `Fy-z1R`, `FzOE` : exclues de la classe alluviale (annotées
+  terrasse ou cône), car en plaine rhénane, hors D11 et GRECO D ; à trancher quand une SER rhénane
+  sera traitée.
 - Non fait : `lithologie_notations.csv` inchangé (`Tx-y` reste `non_classe`, la tourbe passe par
   le masque azonal) ; `E-GP`, `GEx-y`, `JA` non retenus ; zones inondables, MPH, OCS GE non branchés.
 

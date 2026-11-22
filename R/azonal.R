@@ -6,7 +6,9 @@
 
 # Notations BD Charm-50 du fond de vallee actif (alluvions recentes a actuelles), relues dans les
 # DBF des 7 departements de la GRECO D (referentiels, par. 43.2). D11 : `Fy-zV`, `Fz3V` seules.
-# `Fy-z1R` et `Fz2R/FyR` (basses terrasses recouvertes de limons) ne sont pas dans cette liste.
+# `Fy-z1R`, `Fz2R/FyR` (basses terrasses rhenanes recouvertes de limons) et `FzOE` ne sont pas dans cette
+# liste : elles sont en plaine rhenane, hors de D11 et de la GRECO D, et restent annotees
+# `terrasse_cone`. A trancher quand une SER rhenane sera traitee (decision de l'orchestrateur, 055).
 .AZONAL_ALLUVIALE <- c("Fy-zV", "Fz3V", "Fz2V/Fy", "Fz3R", "Fz", "FzI", "Fy-zI")
 # Notations de tourbe (088 `Tz`, `Tx-y` ; 070 et 090 `T` ; 057 `Tz`, referentiels par. 43.3).
 .AZONAL_TOURBE <- c("Tz", "T", "Tx-y")
@@ -92,48 +94,81 @@ classify_azonal_geology <- function(geol) {
 #' @param path Fichier (GeoPackage, GML...) si `source = "file"`.
 #' @param classes Classes `CODE_CLASS` gardées.
 #' @param taille_page Nombre d'objets par page du WFS.
+#' @param cache_dir Dossier de cache (`data/cache/zdh`) : la couche lue par le WFS y est écrite ; si le
+#'   WFS échoue, elle est relue ici avec un avertissement. `NULL` : pas de cache.
 #' @return Un `sf` (EPSG:2154) : `ID`, `CODE_CLASS`, `CLASS_N3`, `SURF` (m²), géométrie ; vide si
-#'   rien ne recoupe l'emprise.
+#'   rien ne recoupe l'emprise, avec alors l'attribut `hors_couverture = TRUE` (hors Alsace).
 #' @examples
 #' z <- get_zdh(c(xmin = 1007000, ymin = 6790000, xmax = 1022000, ymax = 6805000), source = "file",
 #'              path = system.file("extdata", "zdh_cigal_emprise_test.gpkg", package = "sylvostation"))
 #' table(z$CODE_CLASS)
 #' @export
 get_zdh <- function(emprise, source = c("wfs", "file"), path = NULL, classes = c("1.1", "3.1"),
-                    taille_page = 500L) {
+                    taille_page = 500L, cache_dir = NULL) {
   source <- match.arg(source)
   b <- .as_bbox(emprise)
   if (source == "file") {
     if (is.null(path) || !file.exists(path)) stop("`path` doit \u00eatre un fichier existant.", call. = FALSE)
     z <- sf::st_read(path, quiet = TRUE)
+    if (is.na(sf::st_crs(z))) sf::st_crs(z) <- 2154
+    z <- sf::st_transform(z, 2154)
+    # l'emprise est appliquee aussi au fichier : seuls les polygones qui la recoupent sont gardes
+    z <- z[lengths(sf::st_intersects(z, sf::st_as_sfc(b))) > 0, ]
   } else {
-    pages <- list()
-    debut <- 0L
-    repeat {
-      q <- c(SERVICE = "WFS", VERSION = "2.0.0", REQUEST = "GetFeature", TYPENAMES = .ZDH_LAYER,
-             COUNT = taille_page, STARTINDEX = debut, SORTBY = "ID",
-             BBOX = sprintf("%s,%s,%s,%s,urn:ogc:def:crs:EPSG::2154", b[["xmin"]], b[["ymin"]],
-                            b[["xmax"]], b[["ymax"]]))
-      url <- paste0(.ZDH_WFS, "&", paste0(names(q), "=", vapply(q, utils::URLencode, "", reserved = TRUE),
-                                          collapse = "&"))
-      tmp <- tempfile(fileext = ".gml")
-      .download_retry(url, tmp)  # reprise sur incident reseau (mission 026)
-      p <- .read_gml_surfaces(tmp)
-      unlink(tmp)
-      if (!nrow(p)) break
-      pages[[length(pages) + 1L]] <- p
-      if (nrow(p) < taille_page) break
-      debut <- debut + taille_page
+    cache <- if (is.null(cache_dir)) NULL else file.path(cache_dir, sprintf(
+      "zdh_cigal_%s.gpkg", paste(round(c(b[["xmin"]], b[["ymin"]], b[["xmax"]], b[["ymax"]])), collapse = "_")))
+    z <- tryCatch(.fetch_zdh_wfs(b, taille_page), error = function(e) {
+      if (!is.null(cache) && file.exists(cache)) {
+        warning("ZDH CIGAL : WFS indisponible (", conditionMessage(e), ") ; relecture du cache ", cache,
+                call. = FALSE)
+        return(sf::st_read(cache, quiet = TRUE))
+      }
+      stop(e)
+    })
+    # copie dans data/cache/ de ce que le WFS vient de donner (une couche vide n'est pas ecrite)
+    if (!is.null(cache) && NROW(z) && !file.exists(cache)) {
+      dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+      sf::st_write(z, cache, delete_dsn = TRUE, quiet = TRUE)
     }
-    if (!length(pages)) return(.zdh_vide())
-    z <- do.call(rbind, pages)
   }
-  if (is.na(sf::st_crs(z))) sf::st_crs(z) <- 2154
-  z <- sf::st_transform(z, 2154)
-  if (!"CODE_CLASS" %in% names(z)) stop("Colonne CODE_CLASS absente de la ZDH.", call. = FALSE)
-  z <- z[z$CODE_CLASS %in% classes, intersect(c("ID", "CODE_CLASS", "CLASS_N3", "SURF"), names(z))]
-  z <- sf::st_make_valid(z)
-  z[!duplicated(sf::st_drop_geometry(z)[, intersect(c("ID", "CODE_CLASS"), names(z)), drop = FALSE]), ]
+  # couche vide sur l'emprise (tous codes) : hors couverture (Alsace et deux parcs seulement)
+  hors <- !NROW(z)
+  if (hors) {
+    out <- .zdh_vide()
+  } else {
+    if (is.na(sf::st_crs(z))) sf::st_crs(z) <- 2154
+    z <- sf::st_transform(z, 2154)
+    if (!"CODE_CLASS" %in% names(z)) stop("Colonne CODE_CLASS absente de la ZDH.", call. = FALSE)
+    z <- z[z$CODE_CLASS %in% classes, intersect(c("ID", "CODE_CLASS", "CLASS_N3", "SURF"), names(z))]
+    z <- sf::st_make_valid(z)
+    out <- z[!duplicated(sf::st_drop_geometry(z)[, intersect(c("ID", "CODE_CLASS"), names(z)), drop = FALSE]), ]
+  }
+  attr(out, "hors_couverture") <- hors
+  out
+}
+
+# Lit les pages du WFS (toutes classes) ; `sf` vide si rien ne recoupe l'emprise.
+.fetch_zdh_wfs <- function(b, taille_page) {
+  pages <- list()
+  debut <- 0L
+  repeat {
+    q <- c(SERVICE = "WFS", VERSION = "2.0.0", REQUEST = "GetFeature", TYPENAMES = .ZDH_LAYER,
+           COUNT = taille_page, STARTINDEX = debut, SORTBY = "ID",
+           BBOX = sprintf("%s,%s,%s,%s,urn:ogc:def:crs:EPSG::2154", b[["xmin"]], b[["ymin"]],
+                          b[["xmax"]], b[["ymax"]]))
+    url <- paste0(.ZDH_WFS, "&", paste0(names(q), "=", vapply(q, utils::URLencode, "", reserved = TRUE),
+                                        collapse = "&"))
+    tmp <- tempfile(fileext = ".gml")
+    .download_retry(url, tmp)  # reprise sur incident reseau (mission 026)
+    p <- .read_gml_surfaces(tmp)
+    unlink(tmp)
+    if (!nrow(p)) break
+    pages[[length(pages) + 1L]] <- p
+    if (nrow(p) < taille_page) break
+    debut <- debut + taille_page
+  }
+  if (!length(pages)) return(.zdh_vide())
+  do.call(rbind, pages)
 }
 
 # Le GML du WFS donne des MULTISURFACE, que GEOS ne lit pas (« Unknown WKB type 12 ») : GDAL les

@@ -9,7 +9,8 @@ get_zdh(
   source = c("wfs", "file"),
   path = NULL,
   classes = c("1.1", "3.1"),
-  taille_page = 500L
+  taille_page = 500L,
+  cache_dir = NULL
 )
 }
 \arguments{
@@ -22,10 +23,13 @@ get_zdh(
 \item{classes}{Classes \code{CODE_CLASS} gardées.}
 
 \item{taille_page}{Nombre d'objets par page du WFS.}
+
+\item{cache_dir}{Dossier de cache (\code{data/cache/zdh}) : la couche lue par le WFS y est écrite ; si le
+WFS échoue, elle est relue ici avec un avertissement. \code{NULL} : pas de cache.}
 }
 \value{
 Un \code{sf} (EPSG:2154) : \code{ID}, \code{CODE_CLASS}, \code{CLASS_N3}, \code{SURF} (m²), géométrie ; vide si
-rien ne recoupe l'emprise.
+rien ne recoupe l'emprise, avec alors l'attribut \code{hors_couverture = TRUE} (hors Alsace).
 }
 \description{
 Lit la couche \code{ms:L_CIGAL_ZDH_068} (DDT 68 / CIGAL, Licence Ouverte 2.0, 1/10 000, images de
