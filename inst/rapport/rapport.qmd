@@ -466,6 +466,15 @@ levels(tp_f) <- data.frame(id = leg$id, type = leg$type)
 # Copie de type_colours() du paquet (le rapport n'appelle pas le paquet) ; un test vérifie l'égalité.
 couleurs_types <- function(types) {
   types <- as.character(types)
+  # classes azonales (mission 055) : couleurs fixes, hors de la palette des types
+  fixes <- c(alluviale = "#8B00FF", tourbeuse = "#4A2C0A")
+  if (any(types %in% names(fixes))) {
+    out <- rep(NA_character_, length(types))
+    a <- types %in% names(fixes)
+    out[a] <- unname(fixes[types[a]])
+    if (any(!a)) out[!a] <- couleurs_types(types[!a])
+    return(out)
+  }
   m <- regmatches(types, regexec("^T([1-4])-H([1-4])-B([1-4])$", types))
   if (!length(types) || !all(lengths(m) == 4L)) {
     u <- unique(types)
@@ -529,8 +538,8 @@ positions_reperes <- function(r, ids, min_cellules = 900, max_par_type = 3, zone
   }
   res
 }
-reperes_types <- function(r, ids, cex = 0.55) {
-  pos <- positions_reperes(r, ids)
+reperes_types <- function(r, ids, cex = 0.55, max_par_type = 3) {
+  pos <- positions_reperes(r, ids, max_par_type = max_par_type)
   # sbar() et north() (echelle_nord) laissent une zone de découpe réduite : on la rend à toute la
   # carte, sinon des numéros calculés ne sont pas dessinés
   usr <- graphics::par("usr")
@@ -545,11 +554,80 @@ reperes_types <- function(r, ids, cex = 0.55) {
   attr(pos, "clip") <- usr
   invisible(pos)
 }
+# Annotations azonales (mission 055) : le type est gardé, des hachures le signalent. Un motif par
+# annotation, lisible sans la couleur : 45 degrés (terrasse ou cône alluvial), -45 degrés (forêt
+# humide), horizontal (éboulis). `a` : raster des annotations (somme des bits 1, 2, 4).
+motifs_azonaux <- data.frame(bit = c(1L, 2L, 4L), angle = c(45, -45, 0),
+                             libelle = c("terrasse ou cône alluvial", "forêt humide",
+                                         "éboulis, non confirmé par le LiDAR"))
+# Dessin seulement : le masque est élargi (`fact` cellules, valeur max) pour que les bandes étroites
+# (fonds de vallée de 1 à 2 cellules) portent des traits ; les tables et types_annotations.tif restent à
+# la cellule. Une seule ligne fine, gris foncé semi-transparent (pas de halo blanc, qui donnait des
+# pointillés), à écart fixe en mm sur l'image (`ecart_mm`). `pos` : positions des numéros de types
+# (positions_reperes) ; aucun trait n'y est tracé, les numéros restent lisibles.
+masque_elargi <- function(m, fact = 4) {
+  v <- terra::values(m, mat = FALSE)
+  z <- terra::rast(m); terra::values(z) <- as.numeric(!is.na(v) & v > 0)
+  z <- terra::aggregate(z, fact = fact, fun = "max", na.rm = TRUE)
+  terra::ifel(z > 0, 1, NA)
+}
+trames_azonales <- function(a, pos = NULL, ecart_mm = 1.8, lwd = 0.6, fact = 4) {
+  v <- terra::values(a, mat = FALSE)
+  if (all(is.na(v) | v == 0)) return(invisible(NULL))
+  usr <- graphics::par("usr")
+  graphics::clip(usr[1], usr[2], usr[3], usr[4])
+  e <- c(terra::xmin(a), terra::xmax(a), terra::ymin(a), terra::ymax(a))
+  centre <- c((e[1] + e[2]) / 2, (e[3] + e[4]) / 2)          # x = est, y = nord
+  rayon <- sqrt((e[2] - e[1])^2 + (e[4] - e[3])^2) / 2
+  pas <- ecart_mm * (usr[2] - usr[1]) / (graphics::par("pin")[1] * 25.4)   # m de carte par ecart_mm
+  gomme <- if (!is.null(pos) && nrow(pos)) {
+    terra::buffer(terra::vect(as.matrix(pos[, c("x", "y")]), type = "points", crs = terra::crs(a)),
+                  width = 0.016 * (e[2] - e[1]))
+  } else NULL
+  for (k in seq_len(nrow(motifs_azonaux))) {
+    sel <- !is.na(v) & bitwAnd(as.integer(v), motifs_azonaux$bit[k]) > 0
+    if (!any(sel)) next
+    m <- terra::rast(a); terra::values(m) <- ifelse(sel, 1, NA)
+    poly <- terra::as.polygons(masque_elargi(m, fact), dissolve = TRUE)
+    th <- motifs_azonaux$angle[k] * pi / 180
+    u <- c(cos(th), sin(th)); nrm <- c(-sin(th), cos(th))
+    dec <- seq(-rayon, rayon, by = pas)
+    lignes <- do.call(rbind, lapply(seq_along(dec), function(i) {
+      c0 <- centre + dec[i] * nrm
+      cbind(i, 1, rbind(c0 - rayon * u, c0 + rayon * u))
+    }))
+    colnames(lignes) <- c("id", "part", "x", "y")
+    li <- terra::vect(lignes, type = "lines", crs = terra::crs(a))
+    h <- terra::intersect(li, poly)
+    if (!is.null(gomme) && nrow(h) > 0) h <- terra::erase(h, gomme)
+    if (nrow(h) == 0) next
+    terra::lines(h, col = grDevices::rgb(0.1, 0.1, 0.1, 0.75), lwd = lwd)
+  }
+  invisible(NULL)
+}
+# Contour épais de la classe alluviale : masque à la cellule, vectorisé, élargi d'un tampon vectoriel
+# (`tampon_m`, angles arrondis, marches <= 1 cellule) puis légèrement simplifié. Dessin seulement.
+contour_classe <- function(r, id, col, tampon_m = 50, simplifie_m = 10, lwd = 2.4) {
+  if (!any(terra::values(r, mat = FALSE) == id, na.rm = TRUE)) return(invisible(NULL))
+  m <- terra::rast(r); terra::values(m) <- ifelse(terra::values(r, mat = FALSE) == id, 1, NA)
+  p <- sf::st_as_sf(terra::as.polygons(m, dissolve = TRUE))
+  sf::st_crs(p) <- 2154
+  p <- sf::st_simplify(sf::st_union(sf::st_buffer(p, tampon_m)), dTolerance = simplifie_m)
+  usr <- graphics::par("usr"); graphics::clip(usr[1], usr[2], usr[3], usr[4])
+  graphics::plot(sf::st_geometry(p), add = TRUE, border = col, col = NA, lwd = lwd)
+  invisible(NULL)
+}
 col_types <- couleurs_types(leg$type)
+annot <- if (raster_ok("types_annotations.tif")) lire_raster("types_annotations.tif") else NULL
 terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 4.6, 2.5, 3), pax = list(las = 1),
             legend = FALSE)
 echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
-reperes_types(tp, leg$id)   # numéro du type sur ses plages (mission 050)
+id_allu <- leg$id[leg$type == "alluviale"]
+if (length(id_allu)) contour_classe(tp, id_allu, col_types[match("alluviale", leg$type)])
+# hachures AVANT les numéros (mission 055), et aucun trait sous un numéro
+if (!is.null(annot)) trames_azonales(annot, pos = positions_reperes(tp, setdiff(leg$id, id_allu)))
+reperes_types(tp, setdiff(leg$id, id_allu))   # numéro du type sur ses plages (mission 050)
+if (length(id_allu)) reperes_types(tp, id_allu, cex = 1, max_par_type = 1)   # classe alluviale : plus grande plage
 ```
 
 La légende donne, pour chaque numéro porté par la carte, le code du type et son libellé
@@ -567,10 +645,83 @@ graphics::legend("top", legend = paste0(leg$id, " \u00b7 ", etiq), fill = col_ty
                  x.intersp = 0.6, text.width = NULL, xpd = NA)
 ```
 
+```{r}
+#| label: legende-motifs
+#| fig-height: 1.1
+#| fig-width: 6.5
+if (!is.null(annot) && any(terra::values(annot, mat = FALSE) > 0, na.rm = TRUE)) {
+  graphics::par(mar = c(0, 0.5, 0.5, 0.5))
+  graphics::plot.new()
+  graphics::legend("center", legend = motifs_azonaux$libelle, fill = grDevices::rgb(0.1, 0.1, 0.1, 0.75),
+                   density = c(25, 25, 25), lwd = 0.6, angle = c(45, 135, 0), border = "grey40", cex = 0.75, ncol = 1, bty = "n",
+                   title = "Annotation azonale (le type est gardé, des hachures le signalent)", xpd = NA)
+}
+```
+
 **Limites de cette carte.** Les types viennent de seuils provisoires et de modèles
-régionaux : à l'intérieur d'une maille SAFRAN de 8 km, la carte varie peu. Aucune station
-azonale (alluviale, tourbeuse, éboulis) n'est traitée. La carte oriente le diagnostic et ne
-remplace pas le sondage à la tarière.
+régionaux : à l'intérieur d'une maille SAFRAN de 8 km, la carte varie peu. Les stations
+azonales sont reprises de couches cartographiées (voir « Stations azonales » plus bas), pas
+modélisées. La carte oriente le diagnostic et ne remplace pas le sondage à la tarière.
+
+#### Stations azonales
+
+```{r}
+#| results: asis
+sa <- lire("azonal_surfaces")
+ty_a <- lire("types")
+virg <- function(x, d = 2) format(round(x, d), decimal.mark = ",", trim = TRUE, nsmall = d)
+if (is.null(sa)) {
+  cat("Les stations azonales ne sont pas traitées dans ce rapport (`azonal: false` ou démonstration) : ",
+      "aucun type n'est marqué azonal et un type de moins de 1 % est fusionné.\n")
+} else {
+  cat("Les modèles à gradients ne voient pas les stations dont l'eau ou le substrat décide du milieu. ",
+      "Règle appliquée (décision de Pascal du 2026-11-22) : les **alluvions de fond de vallée** ",
+      "(BD Charm-50) forment la classe **alluviale** et les **tourbes** (BD Charm-50 `Tz`, `T`, `Tx-y` ; ",
+      "ZDH CIGAL classe 3.1) la classe **tourbeuse** ; ces classes **prennent le pas sur le type**. ",
+      "Les autres alluvions (basses terrasses, cônes, fluvio-glaciaire), les forêts humides (ZDH 1.1, hors alluvions) ",
+      "et les éboulis (BD Charm-50 `E`) **gardent leur type** et reçoivent une **annotation** (hachures). ",
+      "Les modèles, les gradients, les seuils et les fusions des types zonaux ne changent pas : ",
+      "les cellules azonales sont retirées du type, pas les seuils. Seules les cellules sous forêt sont concernées. ",
+      "Les couches sont des polygones cartographiés, jamais croisés avec les placettes IFN.\n\n", sep = "")
+  aff <- data.frame(Famille = sa$libelle, `Rôle` = ifelse(sa$role == "classe", "classe (prend le pas)", "annotation"),
+                    `Emprise (ha)` = round(sa$surface_emprise_ha), `Sous forêt (ha)` = round(sa$surface_foret_ha),
+                    `Appliquée (ha)` = round(sa$surface_appliquee_ha), `Part de la forêt (%)` = virg(sa$part_foret_pct),
+                    check.names = FALSE)
+  print(tab(aff, larg = c(4.4, 3, 1.6, 1.8, 1.8, 1.8)))   # print : tab() n'est pas la dernière valeur du bloc
+  cat("\n« Appliquée » : cellules effectivement retirées du type (classes) ou annotées (annotations), après la ",
+      "priorité tourbeuse, alluviale, annotations ; les annotations peuvent se cumuler sur une cellule. ",
+      "Sources : ", paste0(sa$libelle, " : ", sa$source, collapse = " ; "), ".\n\n", sep = "")
+  if (sa$surface_foret_ha[sa$code == "tourbeuse"] == 0) {
+    cat("**La classe tourbeuse est vide sur cette emprise** : aucune notation de tourbe de la BD Charm-50 ",
+        "et aucun polygone ZDH 3.1 sous forêt. Ce n'est pas une preuve d'absence de tourbe : les tourbières de ",
+        "moins de 0,2 ha sont absentes des deux sources (échelle du 1/50 000 ; seuil de collecte de la ZDH). ",
+        "La classe s'ouvrira d'elle-même dès qu'une couche en contient.\n\n", sep = "")
+  }
+  cat("Limites : la BD Charm-50 est au 1/50 000 et la ZDH au 1/10 000 (images de 2001 à 2008) ; la ZDH ne couvre ",
+      "que l'Alsace et deux parcs naturels. La forêt humide (ZDH) et les alluvions (BD Charm-50) se recoupent ",
+      "peu : ce sont deux couches de nature différente. L'éboulis est un polygone géologique, **non confirmé par ",
+      "le LiDAR** ; `E` désigne éboulis et colluvions mêlés en 054 et 057, non retenus. ",
+      "Seules `Fy-zV` et `Fz3V` (D11) et leurs équivalentes `Fz*` relues dans les DBF font la classe alluviale.\n\n", sep = "")
+  if (lignes(ty_a) && all(c("part_surface", "azonal") %in% names(ty_a))) {
+    zon <- ty_a[!ty_a$azonal, , drop = FALSE]
+    az <- ty_a[ty_a$azonal, , drop = FALSE]
+    bas <- zon[zon$part_surface < 0.01, , drop = FALSE]
+    avant <- if ("part_surface_avant_retrait" %in% names(zon)) zon$part_surface_avant_retrait else rep(NA_real_, nrow(zon))
+    cat("**Critère du brief : « chaque type couvre au moins 1 % de la surface forestière ou est justifié azonal ».** ",
+        "Après le retrait des cellules azonales, ", nrow(zon) - nrow(bas), " type(s) sur ", nrow(zon),
+        " couvrent au moins 1 % de la surface forestière", sep = "")
+    if (nrow(bas)) {
+      cat(" ; ", nrow(bas), " type(s) sous 1 % : ", paste0(bas$type, " (", virg(100 * bas$part_surface), " %, ",
+          virg(100 * avant[match(bas$type, zon$type)]), " % avant retrait)", collapse = ", "),
+          ". Ils ne sont pas refusionnés (les fusions des types zonaux sont inchangées) : le critère reste **non atteint** ",
+          "pour eux tant qu'aucune justification azonale ne les couvre", sep = "")
+    }
+    cat(". ", if (nrow(az)) paste0("Les classes azonales (", paste(az$type, collapse = ", "), ") sont justifiées par la règle, ",
+                                  "quelle que soit leur surface (", paste0(az$type, " ", virg(100 * az$part_surface), " %", collapse = ", "), ").") else
+          "Aucune classe azonale n'est présente.", "\n\n", sep = "")
+  }
+}
+```
 
 ### Carte du gradient hydrique
 
@@ -746,6 +897,13 @@ fert <- lire("fertilite")
 for (k in seq_len(lignes(types))) {
   t <- types$type[k]
   cat("\n### Type ", t, "\n\n", sep = "")
+  if ("azonal" %in% names(types) && isTRUE(types$azonal[k])) {
+    cat("Station azonale : ", if ("annotation" %in% names(types)) types$annotation[k] else t,
+        " (prend le pas sur le type des gradients ; ni espèces indicatrices ni fertilité : aucune placette IFN typée). ",
+        "Surface : ", format(round(types$area_ha[k], 1), decimal.mark = ","), " ha (",
+        format(round(100 * types$part_surface[k], 1), decimal.mark = ","), " % de la zone).\n\n", sep = "")
+    next
+  }
   if ("libelle_long" %in% names(types)) {
     cat("*", types$libelle_long[k], "* (libellé provisoire, seuils par quantiles).\n\n", sep = "")
   }
@@ -1079,9 +1237,11 @@ if (!synth) {
 
 Limites propres à cette version :
 
-- **Stations marginales et azonales** (alluviales, tourbeuses, éboulis) : non traitées ;
-  aucun type n'est marqué azonal (`azonal = FALSE` partout), un type de moins de 1 % est
-  donc fusionné.
+- **Stations azonales** (alluviales, tourbeuses, forêts humides, éboulis) : reprises de polygones
+  cartographiés (BD Charm-50 au 1/50 000, ZDH CIGAL au 1/10 000, images de 2001 à 2008), non
+  modélisées ni confirmées sur le terrain (voir « Stations azonales » : surfaces, classe tourbeuse
+  éventuellement vide, critère de 1 %). Un type zonal de moins de 1 % est fusionné **avant** le
+  retrait des cellules azonales ; après retrait il peut repasser sous 1 %.
 - **Zones hors domaine d'applicabilité** : signalées par la couche `aoa` ; les prédictions
   y sont à ne pas interpréter. `sd_cv` est un niveau d'erreur *global* recalé sur la
   validation croisée (motif spatial de l'écart-type du modèle), pas une erreur locale.

@@ -163,6 +163,11 @@ gbif_method: search
 # Masque forestier : MHC > forest_height_m sur au moins la moitié de la cellule (resolution_m).
 forest_mask: true
 forest_height_m: 5
+# Stations azonales (mission 055, règle de Pascal du 2026-11-22 ; docs/referentiels.md § 43) : true = les
+# alluvions de fond de vallée (BD Charm-50) et les tourbes (BD Charm-50, ZDH CIGAL 3.1) forment des
+# classes « alluviale » et « tourbeuse » qui prennent le pas sur le type ; les autres alluvions, les
+# forêts humides (ZDH 1.1) et les éboulis (BD Charm-50 E) annotent le type. false = état d'avant 055.
+azonal: true
 cache_dir: data/cache
 # Entrées optionnelles : absentes = signalées dans l'état de preuve, jamais remplacées.
 gnss_path: null

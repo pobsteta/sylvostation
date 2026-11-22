@@ -276,8 +276,8 @@ discretise <- function(gradients, thresholds = default_thresholds(gradients)) {
 #' étendu d'abord, avec le type le plus proche (distance euclidienne entre
 #' combinaisons de classes, dans l'espace des colonnes `gradients`) ; en cas
 #' d'égalité de distance, le plus étendu. Les surfaces et effectifs sont recalculés
-#' après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont
-#' à traiter à part, hors de cette fonction.
+#' après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont retirées
+#' des types ensuite, hors de cette fonction ([apply_azonal()], mission 055).
 #'
 #' @param types Tableau issu de [discretise()] : lignes = unités de surface (par
 #'   exemple cellules du raster), colonne `type` et colonnes de classes.
@@ -646,7 +646,11 @@ type_labels <- function(types, thresholds, info = NULL, merges = NULL, gradients
 #' à 4), tous les types reçoivent la palette qualitative `"Dark 3"` de
 #' [grDevices::hcl.colors()] (repli).
 #'
-#' @param types Vecteur de codes de types (`"T1-H2-B3"`), par exemple `legende$type`.
+#' Les classes azonales `alluviale` et `tourbeuse` (mission 055) ont une couleur fixe, sombre
+#' (violet vif et brun), à ΔE >= 14 de tout code `Tn-Hn-Bn` et entre elles dans les quatre visions.
+#'
+#' @param types Vecteur de codes de types (`"T1-H2-B3"`) et, au besoin, `"alluviale"` ou
+#'   `"tourbeuse"`, par exemple `legende$type`.
 #' @return Un vecteur de couleurs hexadécimales, de même longueur et dans le même ordre que
 #'   `types` ; deux codes identiques reçoivent la même couleur.
 #' @examples
@@ -655,6 +659,15 @@ type_labels <- function(types, thresholds, info = NULL, merges = NULL, gradients
 type_colours <- function(types) {
   types <- as.character(types)
   if (!length(types)) return(character(0))
+  # classes azonales (mission 055) : couleurs fixes, hors de la palette des types
+  fixes <- c(alluviale = "#8B00FF", tourbeuse = "#4A2C0A")
+  if (any(types %in% names(fixes))) {
+    out <- rep(NA_character_, length(types))
+    a <- types %in% names(fixes)
+    out[a] <- unname(fixes[types[a]])
+    if (any(!a)) out[!a] <- type_colours(types[!a])
+    return(out)
+  }
   m <- regmatches(types, regexec("^T([1-4])-H([1-4])-B([1-4])$", types))
   if (!all(lengths(m) == 4L)) {
     u <- unique(types)

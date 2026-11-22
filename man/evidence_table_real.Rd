@@ -10,7 +10,7 @@ evidence_table_real(f)
 \item{f}{Liste de faits du run : \code{offline}, \code{ser_code}, \code{n_tiles}, \code{n_ifn},
 \code{greco}, \code{mrvbf} (couche calculée ?), \code{empty_layers}, \code{hydro_n}, \code{methode_hydrique}, \code{n_gbif}
 (\code{NA} hors ligne), \code{soils} (logique), \code{forest_mask} (logique), \code{n_cells},
-\code{n_types}, \code{key} (logique), \code{gnss} (logique), \code{reference} (logique),
+\code{n_types}, \code{azonal} (logique, mission 055), \code{azonal_resume} (texte) et \code{zdh_hors_couverture} (logique), \code{key} (logique), \code{gnss} (logique), \code{reference} (logique),
 \code{taxref_version}, \code{safran_annees}, et pour la carte hydrique (mission 021) et \code{resolution_m} (m, \code{config.yml})
 \code{methode_hydrique_carte}, \code{k_methode}, \code{ru_carte} (\code{"apprise"} ou \code{"maille"} : la RU réellement utilisée par la carte), \code{ru_origine} (texte), \code{ecart_moyen_abs},
 \code{ecart_max_abs}, \code{n_controle}. Sans \code{methode_hydrique_carte}, la ligne « 6 bis » dit

@@ -7,7 +7,14 @@ validée par Pascal le 2026-11-22, pour que la carte, les tables et le rapport m
 stations alluviales, tourbeuses, de forêt humide et d'éboulis que les gradients ne voient pas
 (brief technique, étape 6, et critère « 1 % ou justifié azonal »).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** coder dans le pipeline la règle azonale que Pascal a validée le 2026-11-22 :
+sous forêt, les alluvions de fond de vallée (BD Charm-50) et les tourbes (BD Charm-50, ZDH 3.1)
+deviennent des classes « alluviale » et « tourbeuse » qui prennent le pas sur le type ; les autres
+alluvions, les forêts humides (ZDH 1.1) et les éboulis (BD Charm-50 `E`) gardent leur type et
+reçoivent une annotation en hachures ; modèles, gradients, seuils et fusions des types zonaux
+inchangés ; la carte, les tables, la clé et le rapport le montrent, et le critère « 1 % ou
+justifié azonal » est recalculé. But : que la carte voie les stations que les gradients ne voient
+pas (brief technique, étape 6).
 
 ## La règle (décisions de Pascal, journal du 2026-11-22)
 

@@ -16,7 +16,7 @@
 #'   `taxref_version` (`"18"`, figée), `indicator_source` (`"tichy"`), `ru_source`
 #'   (`"euptf2"`), `safran_annees` (1996-2025), `saison_vegetation` (mois 4 à 9),
 #'   `bdcharm_departements`, `gbif_method` (`"search"`), `forest_mask` (`TRUE`),
-#'   `forest_height_m` (5), `cache_dir`, la carte hydrique (mission 021,
+#'   `forest_height_m` (5), `azonal` (`TRUE` : stations azonales, mission 055), `cache_dir`, la carte hydrique (mission 021,
 #'   provisoires) : `solar_linke` (3), `solar_albedo` (0,2), `solar_step_h` (0,5),
 #'   `hydric_pas_k` (0,02), `hydric_n_controle` (30), la descente d'échelle du climat
 #'   (mission 033, provisoires) : `safran_interpolation` (`"bilineaire"` ou `"proche"`),
@@ -115,6 +115,8 @@ read_config <- function(path = "config.yml") {
   ru_source = "euptf2", safran_annees = c(1996L, 2025L), saison_vegetation = c(4L, 9L),
   bdcharm_departements = c("067", "068", "088"), gbif_method = "search",
   forest_mask = TRUE, forest_height_m = 5, cache_dir = "data/cache",
+  # stations azonales (mission 055) : alluviale, tourbeuse, annotations (forêt humide, éboulis...)
+  azonal = TRUE,
   # carte hydrique (mission 021), valeurs provisoires (referentiels § 25.5)
   solar_linke = 3, solar_albedo = 0.2, solar_step_h = 0.5, hydric_pas_k = 0.02,
   hydric_n_controle = 30L,
@@ -170,6 +172,7 @@ read_config <- function(path = "config.yml") {
   }
   logique("offline")
   logique("forest_mask")
+  logique("azonal")
   logique("soilgrids_ph")
   logique("bdforet_controle")
   est_chaine_cfg <- function(x) is.character(x) && length(x) == 1L && !is.na(x)
