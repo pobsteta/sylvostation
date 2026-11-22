@@ -27,7 +27,6 @@
 
 - [055-regle-azonale](missions/055-regle-azonale.md) · cycle 5 · dev · règle azonale de Pascal : classes alluviale et tourbeuse, annotations forêt humide, éboulis, terrasses
 
-- [054-etp-carte-hydrique](missions/054-etp-carte-hydrique.md) · cycle 5 · dev · carte hydrique sur l'ETP SAFRAN modulée par le relief (même échelle que les bornes)
 
 - [053-stations-azonales](missions/053-stations-azonales.md) · cycle 5 · acquereur puis dev · couches alluviales, tourbeuses, éboulis ; superposition à la carte des types
 
@@ -49,6 +48,8 @@
 
 
 ## Terminé
+
+- [054-etp-carte-hydrique](missions/054-etp-carte-hydrique.md) · cycle 5 · dev · clé etp_carte (safran_rapport = bonne échelle, désactivé par défaut jusqu'à la correction de la RU)
 
 - [052-ecart-hydrique](missions/052-ecart-hydrique.md) · cycle 5 · dev · diagnostic : carte sur ETP Penman biljouR (+16-20 %) contre bornes sur ETP SAFRAN ; RU apprise trop uniforme
 
