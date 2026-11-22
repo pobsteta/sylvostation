@@ -5,6 +5,38 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 056 : la classe hydrique et sa fiabilité, à partir de la loi de la RU
+
+Décision de Pascal du 2026-11-22 (« B »). La RU apprise n'a pas de compétence locale ; la carte
+donne désormais sa **loi** en chaque cellule, la **probabilité de chaque classe H**, la classe la
+plus probable et une carte de **fiabilité**.
+
+- `ru_residual_law()` : loi de la RU = prédiction + quantiles des résidus de la validation croisée
+  spatiale par blocs (`ru_cv`), 19 quantiles équiprobables. Choisie contre trois variantes sur
+  la GRECO D (calage de l'intervalle à 80 % en validation croisée par blocs, quantiles tirés des
+  autres plis) : résidus globaux 79,6 % (blocs de 41 km) et 80,1 % (8 358 m) ; par lithologie
+  78,5 % ; normalisés par l'écart-type de la forêt 79,9 % ; forêt de quantiles 78,9 % (blocs de
+  41 km). Les résidus globaux sont retenus (les plus simples, aussi bien calés).
+- `hydric_stress_grid(ru_decalages =, ru_plancher =)` : Istress aux RU décalées sur la **même table
+  BILJOU** (seule la suite de RU s'élargit ; la table en `k` est interpolée une fois), rendu en
+  attribut `grad_quantiles`. Sans décalage, rien ne change. Coût mesuré sur D11 : `hydric_grid`
+  2 091 s contre 682 s (suite de tests lancée en même temps) ; pas de RU de 10 mm gardé (20 mm :
+  écart moyen de 2,1 d'Istress contre 0,09).
+- `class_probabilities()` : P(H1..H4) = part des 19 quantiles par classe (bornes GRECO inchangées,
+  valeur égale à une borne vers la classe supérieure) ; somme 1 ; `classe_h`, `fiabilite_h`.
+- `discretise(classes =)` : classe imposée pour un gradient. Le type d'une cellule prend la classe H
+  la plus probable ; le gradient continu de la carte est l'Istress de la RU médiane de la loi.
+- Sorties : `types_proba_hydrique.tif` (`prob_H1..4`, `classe_h`, `fiabilite_h`), tables
+  `hydrique_parts`, `hydrique_loi_ru`, `hydrique_loi_calage`, colonne `fiabilite_h` de `types.csv`.
+  Rapport : cartes de la classe la plus probable et de la fiabilité, phrase de lecture, parts de
+  surface, fiabilité de la composante H dans la fiche de chaque type.
+- `config.yml` : `etp_carte: safran_rapport`, `hydrique_classe: probabiliste` (`ponctuelle` =
+  retour arrière, défaut de `read_config()`), `hydrique_k: 19`. Sans RU apprise (hors ligne), la
+  classe reste ponctuelle, dit par l'état de preuve.
+- Limites : la loi est la même partout (à vérifier hors GRECO D) et ne contient pas l'incertitude
+  du climat ni du relief ; 15 % des cellules ont une égalité exacte entre deux classes (à égalité,
+  la plus sèche) ; plancher de RU 10 mm provisoire.
+
 ## Mission 054 : l'ETP de la carte hydrique est l'ETP SAFRAN modulée par le relief
 
 - `hydric_stress_grid()` : nouvel argument `etp_carte` (`"penman"` par défaut, l'ancien calcul, la

@@ -773,6 +773,76 @@ if (lignes(hm)) {
 }
 ```
 
+#### Classe hydrique la plus probable et sa fiabilité
+
+```{r}
+#| results: asis
+# Mission 056 : classe hydrique probabiliste. Lit types_proba_hydrique.tif (prob_H1..4, classe_h,
+# fiabilite_h) et les tables hydrique_parts, hydrique_loi_calage, hydrique_loi_ru.
+hp <- lire("hydrique_parts")
+hl <- lire("hydrique_loi_calage")
+hq <- lire("hydrique_loi_ru")
+proba_ok <- raster_ok("types_proba_hydrique.tif") && lignes(hp) > 0
+pct <- function(x) paste0(format(round(100 * x, 1), decimal.mark = ",", trim = TRUE), " %")
+if (proba_ok) {
+  cat("La réserve utile (RU) apprise n'a pas de compétence locale (r = 0,05 avec la RU des ",
+      "placettes de l'emprise, mesure de la mission 052) : la carte ne la donne donc pas comme un nombre. En chaque cellule, la RU ",
+      "est une **loi** : la prédiction plus les écarts mesurés hors blocs par la validation croisée spatiale (",
+      lignes(hq), " quantiles de même probabilité). BILJOU est calculé pour chacun, ce qui donne la ",
+      "**probabilité de chaque classe hydrique** (H1 la plus sèche à H4 la plus humide, bornes de la GRECO). ",
+      "La carte de gauche montre la classe la plus probable ; celle de droite, la probabilité de cette ",
+      "classe (fiabilité). ",
+      if (lignes(hl)) paste0("Calage de la loi : l'intervalle à 80 % contient ", pct(mean(hl$couverture)),
+                             " des placettes de la GRECO tenues hors du bloc d'apprentissage. ") else "",
+      "\n\n", sep = "")
+  cat("**Comment lire la fiabilité.** Une fiabilité de 90 % ou plus : la classe est quasi certaine, on peut s'y ",
+      "fier pour décider. Entre 50 et 90 % : la classe est la plus probable mais une voisine reste possible ; ",
+      "confirmer à la tarière. Sous 50 % : la cellule est entre deux classes, la carte ne tranche pas ; ne pas ",
+      "décider sans sondage. La fiabilité mesure l'incertitude de la réserve utile seule, pas celle du climat ",
+      "ni du relief.\n\n", sep = "")
+}
+```
+
+```{r}
+#| label: carte-classe-hydrique
+#| fig-height: 3.6
+#| fig-width: 7
+#| fig-cap: !expr 'paste0("Classe hydrique la plus probable (H1 sèche à H4 humide) et sa fiabilité (probabilité de cette classe). ", legende_crs)'
+if (proba_ok) {
+  pr <- lire_raster("types_proba_hydrique.tif")
+  col_h <- grDevices::hcl.colors(4, "YlGnBu", rev = FALSE)
+  op <- graphics::par(mfrow = c(1, 2))
+  ch <- pr[["classe_h"]]
+  terra::plot(ch, main = "", col = col_h, type = "classes", levels = paste0("H", 1:4),
+              mar = c(3, 4.6, 3, 5), pax = list(las = 1), plg = list(cex = 0.7))
+  titre_carte("Classe hydrique la plus probable", ch)
+  echelle_nord(ch)
+  fb <- pr[["fiabilite_h"]]
+  terra::plot(fb, main = "", col = grDevices::hcl.colors(50, "Inferno", rev = TRUE), range = c(0.25, 1),
+              mar = c(3, 4.6, 3, 5), pax = list(las = 1), plg = list(cex = 0.7))
+  titre_carte("Fiabilité (probabilité de la classe)", fb)
+  echelle_nord(fb)
+  graphics::par(op)
+} else {
+  graphics::plot.new()
+  graphics::text(0.5, 0.5, "types_proba_hydrique.tif absent : classe hydrique ponctuelle\n(hydrique_classe: ponctuelle, ou démonstration)")
+}
+```
+
+```{r}
+#| results: asis
+if (proba_ok) {
+  cat("Parts de la surface forestière par classe hydrique, contre les placettes IFN de la GRECO (bornes de la ",
+      "GRECO appliquées à l'Istress des placettes, sans variable fine). L'espérance des probabilités est la ",
+      "part la plus fidèle de chaque classe ; la classe la plus probable accentue les classes dominantes.\n\n", sep = "")
+  aff <- data.frame(Classe = hp$classe, `Espérance des probabilités` = pct(hp$part_esperance),
+                    `Classe la plus probable` = pct(hp$part_plus_probable),
+                    `Placettes IFN (GRECO)` = pct(hp$part_placettes_greco),
+                    `Fiabilité moyenne` = pct(hp$fiabilite_moyenne), check.names = FALSE)
+  print(tab(aff))
+}
+```
+
 ### Carte de l'incertitude
 
 Deux couches par gradient modélisé : l'écart-type de prédiction recalé sur l'erreur de
@@ -916,6 +986,10 @@ for (k in seq_len(lignes(types))) {
     paste0(types$n_placettes[k], " placettes IFN")
   cat("Surface : ", round(types$area_ha[k], 1), " ha (", round(100 * types$part_surface[k], 1),
       " % de la zone) ; ", n_pts, ".\n\n", sep = "")
+  if ("fiabilite_h" %in% names(types) && is.finite(types$fiabilite_h[k])) {
+    cat("Fiabilité de la composante hydrique : ", round(100 * types$fiabilite_h[k]),
+        " % en moyenne (probabilité que la classe hydrique du type soit la bonne, sur ses cellules).\n\n", sep = "")
+  }
   i <- if (lignes(ind)) ind[ind$type == t, , drop = FALSE] else NULL
   cat("Espèces indicatrices : ", if (lignes(i)) paste0(utils::head(i$species, 5), collapse = ", ") else "aucune",
       ".\n\n", sep = "")

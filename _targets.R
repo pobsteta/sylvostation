@@ -444,10 +444,33 @@ if (!isTRUE(cfg$demo)) {
         pas_k = cfg$hydric_pas_k, n_controle = cfg$hydric_n_controle, k_methode = solar_k$methode,
         interpolation = cfg$safran_interpolation, node_res = cfg$hydric_node_res_m,
         t_lapse = if (corr) t_lapse, alt_mailles = if (corr) alt_mailles,
-        etp_carte = cfg$etp_carte)
+        etp_carte = cfg$etp_carte,
+        # mission 056 : Istress aux k quantiles de la RU (loi des residus de la validation croisee)
+        ru_decalages = if (!is.null(ru_loi) && !is.null(ru_map)) ru_loi$decalages)
+      gq <- attr(h, "grad_quantiles")
+      # gradient continu de la carte : -Istress de la RU mediane de la loi (monotone en RU : la
+      # mediane de l'Istress est l'Istress de la RU mediane) ; sinon, RU ponctuelle (avant 056)
+      gmed <- if (is.null(gq)) h[["grad_hydrique_carte"]] else
+        gq[[which.min(abs(ru_loi$probs - 0.5))]]
+      names(gmed) <- "grad_hydrique_carte"
       list(r = h, methode = attr(h, "methode"), ecart = attr(h, "ecart"),
-           mailles = attr(h, "mailles"), repli = attr(h, "repli"))
+           mailles = attr(h, "mailles"), repli = attr(h, "repli"), gq = gq, grad = gmed,
+           loi = attr(h, "ru_decalages"),
+           mode = if (is.null(gq)) "ponctuelle" else "probabiliste")
     }),
+    # loi de la RU apprise (mission 056) : decalages des quantiles des residus de la validation
+    # croisee spatiale par blocs ; absente si la classe est ponctuelle ou si la RU n'est pas apprise
+    tar_target(ru_loi, {
+      cv1 <- if (is.null(ru_cv)) NULL else
+        (if (!is.null(ru_cv$principal)) ru_cv$principal else ru_cv$sensibilite)
+      # sans RU apprise ni validation croisee (hors ligne), pas de loi : classe ponctuelle, dite par
+      # l'etat de preuve (hydrique_classe_demandee contre hydrique_classe)
+      if (!identical(cfg$hydrique_classe, "probabiliste") || is.null(ru_map) || is.null(cv1)) NULL else
+        sylvostation::ru_residual_law(cv1, k = cfg$hydrique_k)
+    }),
+    # probabilite de chaque classe H par cellule (bornes GRECO), classe la plus probable, fiabilite
+    tar_target(hydric_proba, if (is.null(hydric_grid$gq)) NULL else
+      sylvostation::class_probabilities(hydric_grid$gq, thresholds$hydric)),
 
     # --- predicteurs, ancrages GBIF (en ligne), modeles ---------------------------------
     tar_target(soils, if (is.null(src$soils)) NULL else
@@ -747,7 +770,7 @@ if (!isTRUE(cfg$demo)) {
       } else sylvostation::apply_bioclim(predictors, ax)
       # hydrique : -Istress calcule (mission 021) ; le modele regional hydrique
       # (placettes IFN) ne sert qu'a la validation croisee
-      r <- c(maps$trophic[["pred"]], hydric_grid$r[["grad_hydrique_carte"]], b)
+      r <- c(maps$trophic[["pred"]], hydric_grid$grad, b)
       names(r) <- c("trophic", "hydric", "bioclim")
       if (!is.null(forest)) r <- terra::mask(r, forest[["foret"]])
       r
@@ -778,7 +801,12 @@ if (!isTRUE(cfg$demo)) {
       bioclim = paste0("placettes IFN de la GRECO ", greco, " : score de apply_bioclim")),
       # 100 placettes minimum ; 30 seulement hors ligne (extrait d'une centaine de placettes)
       min_placettes = if (hors_ligne) 30L else 100L)),
-    tar_target(cell_types, sylvostation::discretise(cells[, grad], thresholds)),
+    # mission 056 : avec la loi de la RU, la classe H d'une cellule est la plus probable ; les
+    # classes trophique et bioclimatique restent celles de leur gradient
+    tar_target(cell_types, sylvostation::discretise(
+      cells[, grad], thresholds,
+      classes = if (is.null(hydric_proba)) NULL else
+        list(hydric = terra::values(hydric_proba[["classe_h"]], mat = FALSE)[cells$cell]))),
     tar_target(plot_types, {
       d <- sf::st_drop_geometry(ifn_gradients)
       t <- sylvostation::discretise(d[, grad], thresholds)
@@ -816,6 +844,22 @@ if (!isTRUE(cfg$demo)) {
       t[!t %in% type_legend$type] <- NA
       data.frame(id_placette = plot_types$id_placette, type = t, stringsAsFactors = FALSE)
     }),
+    # parts de surface des classes H (mission 056) : en esperance des probabilites, en classe la
+    # plus probable, et aux placettes IFN de la GRECO (bornes GRECO appliquees a l'Istress sans k)
+    tar_target(hydric_parts, if (is.null(hydric_proba)) NULL else {
+      pn <- grep("^prob_H", names(hydric_proba), value = TRUE)
+      P <- terra::values(hydric_proba[[pn]], mat = TRUE)[cells$cell, , drop = FALSE]
+      cl <- terra::values(hydric_proba[["classe_h"]], mat = FALSE)[cells$cell]
+      fi <- terra::values(hydric_proba[["fiabilite_h"]], mat = FALSE)[cells$cell]
+      pl <- findInterval(placettes_greco$hydric[is.finite(placettes_greco$hydric)],
+                         thresholds$hydric) + 1L
+      data.frame(classe = sub("prob_", "", pn),
+                 part_esperance = as.numeric(colMeans(P)),
+                 part_plus_probable = as.numeric(table(factor(cl, seq_along(pn)))) / length(cl),
+                 part_placettes_greco = as.numeric(table(factor(pl, seq_along(pn)))) / length(pl),
+                 fiabilite_moyenne = as.numeric(tapply(fi, factor(cl, seq_along(pn)), mean)),
+                 n_cellules = length(cl))
+    }),
     tar_target(type_table, {
       id <- types_finaux$raster
       cell_ha <- prod(terra::res(id)) / 1e4
@@ -832,6 +876,15 @@ if (!isTRUE(cfg$demo)) {
       out$part_surface_avant_retrait <- avant / sum(avant)
       moy <- stats::aggregate(cells[, grad], list(type = merged$type), mean)
       out <- merge(out, moy, by = "type", sort = FALSE, all.x = TRUE)
+      # fiabilite de la composante H (mission 056) : probabilite moyenne, sur les cellules du type,
+      # de la classe H du type (apres fusions) ; NA sans loi de la RU ou pour la classe azonale
+      if (!is.null(hydric_proba)) {
+        pn <- grep("^prob_H", names(hydric_proba), value = TRUE)
+        P <- terra::values(hydric_proba[[pn]], mat = TRUE)[cells$cell, , drop = FALSE]
+        ch <- suppressWarnings(as.integer(sub(".*H([0-9]+).*", "\\1", merged$type)))
+        ph <- ifelse(is.finite(ch), P[cbind(seq_along(ch), pmax(ch, 1L, na.rm = TRUE))], NA_real_)
+        out$fiabilite_h <- as.numeric(tapply(ph, merged$type, mean)[out$type])
+      }
       out$n_placettes <- as.integer(table(factor(plot_types_final$type, out$type)))
       out$n_placettes[out$azonal] <- NA_integer_  # classe azonale : aucune placette typee
       out[order(out$id), ]
@@ -905,6 +958,10 @@ if (!isTRUE(cfg$demo)) {
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
       methode_hydrique_carte = hydric_grid$methode, k_methode = solar_k$methode,
       etp_carte = cfg$etp_carte,                        # mission 054
+      hydrique_classe = hydric_grid$mode,               # mission 056 : mode reellement applique
+      hydrique_classe_demandee = cfg$hydrique_classe,
+      hydrique_k = if (is.null(ru_loi)) NA else ru_loi$k,
+      ru_loi_couverture = if (is.null(ru_loi)) NA else ru_loi$couverture,
       ru_carte = if (is.null(ru_map)) "maille" else "apprise",  # RU reellement utilisee (mission 049)
       ru_origine = paste(sprintf("%s : %s mm, %s", ru_mailles$maille, round(ru_mailles$ru_mm),
                                  ru_mailles$origine), collapse = " ; "),
@@ -968,6 +1025,16 @@ if (!isTRUE(cfg$demo)) {
                    variables = paste(ru_learn$vars, collapse = ", "))
       }))
       if (!is.null(ru_sg_diagnostic)) tabs$ru_soilgrids_diagnostic <- ru_sg_diagnostic
+      # classe hydrique probabiliste (mission 056) : loi de la RU, calage, parts de surface
+      if (!is.null(ru_loi)) {
+        tabs$hydrique_loi_ru <- data.frame(niveau = ru_loi$probs, decalage_mm = ru_loi$decalages,
+                                           plancher_mm = hydric_grid$loi$plancher)
+        tabs$hydrique_loi_calage <- data.frame(
+          ru_loi$calage, niveau_intervalle = ru_loi$niveau,
+          largeur_moyenne_mm = ru_loi$largeur_moyenne_mm, ecart_type_residus_mm = ru_loi$ecart_type_mm,
+          statut = ru_loi$statut)
+      }
+      if (!is.null(hydric_parts)) tabs$hydrique_parts <- hydric_parts
       if (!is.null(lateral)) tabs$bilan_lateral_parts <- data.frame(
         classe = names(lateral$parts), part = as.numeric(lateral$parts),
         statut = "carte de contr\u00f4le, coefficients \u00e0 v\u00e9rifier")
@@ -990,6 +1057,11 @@ if (!isTRUE(cfg$demo)) {
                                             forest = forest, synthetic = FALSE)
       wl <- sylvostation::write_layers(list(
         temperature_corrigee = t_corr_grid, ru_apprise = ru_map,
+        types_proba_hydrique = if (!is.null(hydric_proba)) {
+          r <- hydric_proba
+          if (!is.null(forest)) r <- terra::mask(r, forest[["foret"]])
+          r
+        },
         bilan_lateral = if (!is.null(lateral)) lateral$r),
         cfg$out_dir, cfg$ser_code, synthetic = FALSE)
       # contour des mailles SAFRAN de 8 km (EPSG:2154), lu par le rapport

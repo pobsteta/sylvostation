@@ -221,6 +221,10 @@ greco_plot_values <- function(placettes, modele_trophique, donnees_trophiques) {
 #'   (la géométrie est ignorée).
 #' @param thresholds Liste nommée de seuils par gradient (voir [default_thresholds()]).
 #'   Défaut : seuils **provisoires** par quantiles.
+#' @param classes `NULL` ou liste nommée de classes imposées (entiers, une par ligne) pour
+#'   certains gradients, qui remplacent la classe tirée du seuil (mission 056 : classe hydrique
+#'   la plus probable de [class_probabilities()], dont la valeur n'est pas celle du gradient
+#'   continu). Le gradient doit aussi figurer dans `thresholds` (nombre de classes).
 #' @return Un `data.frame` de même nombre de lignes que `gradients` : une colonne
 #'   entière `<gradient>_cl` par gradient seuillé et une colonne `type` (caractère).
 #'   Attributs : `thresholds`, `provisoire` (`TRUE` si les seuils le sont) et
@@ -230,8 +234,21 @@ greco_plot_values <- function(placettes, modele_trophique, donnees_trophiques) {
 #' g <- data.frame(trophic = rnorm(200), hydric = rnorm(200), bioclim = rnorm(200))
 #' head(discretise(g))
 #' @export
-discretise <- function(gradients, thresholds = default_thresholds(gradients)) {
+discretise <- function(gradients, thresholds = default_thresholds(gradients), classes = NULL) {
   g <- .drop_geom(gradients)
+  if (!is.null(classes)) {
+    if (!is.list(classes) || is.null(names(classes)) || !all(names(classes) %in% names(thresholds))) {
+      stop("`classes` doit \u00eatre une liste nomm\u00e9e de gradients pr\u00e9sents dans `thresholds`.",
+           call. = FALSE)
+    }
+    for (nm in names(classes)) {
+      cc <- classes[[nm]]
+      if (length(cc) != nrow(g) || !is.numeric(cc) ||
+          any(cc[!is.na(cc)] < 1 | cc[!is.na(cc)] > length(thresholds[[nm]]) + 1L)) {
+        stop("`classes$", nm, "` doit avoir une classe valide par ligne.", call. = FALSE)
+      }
+    }
+  }
   if (!is.list(thresholds) || is.null(names(thresholds)) || !length(thresholds)) {
     stop("`thresholds` doit \u00eatre une liste nomm\u00e9e de seuils par gradient.", call. = FALSE)
   }
@@ -252,6 +269,7 @@ discretise <- function(gradients, thresholds = default_thresholds(gradients)) {
     x <- g[[nm]]
     r <- findInterval(x, as.numeric(thresholds[[nm]])) + 1L
     r[is.na(x)] <- NA_integer_
+    if (nm %in% names(classes)) r <- as.integer(classes[[nm]])
     r
   })
   names(cls) <- paste0(names(thresholds), "_cl")

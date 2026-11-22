@@ -13,7 +13,8 @@ evidence_table_real(f)
 \code{n_types}, \code{azonal} (logique, mission 055), \code{azonal_resume} (texte) et \code{zdh_hors_couverture} (logique), \code{key} (logique), \code{gnss} (logique), \code{reference} (logique),
 \code{taxref_version}, \code{safran_annees}, et pour la carte hydrique (mission 021) et \code{resolution_m} (m, \code{config.yml})
 \code{methode_hydrique_carte}, \code{k_methode}, \code{ru_carte} (\code{"apprise"} ou \code{"maille"} : la RU réellement utilisée par la carte), \code{ru_origine} (texte), \code{ecart_moyen_abs},
-\code{ecart_max_abs}, \code{n_controle}. Sans \code{methode_hydrique_carte}, la ligne « 6 bis » dit
+\code{ecart_max_abs}, \code{n_controle}, \code{etp_carte} (mission 054 : \code{"penman"} ou \code{"safran_rapport"}), \code{hydrique_classe} (mission 056 :
+\code{"probabiliste"} si la carte a la loi de la RU), \code{hydrique_classe_demandee}, \code{hydrique_k} et \code{ru_loi_couverture} (calage de l'intervalle à 80 \%). Sans \code{methode_hydrique_carte}, la ligne « 6 bis » dit
 que la carte n'a pas été calculée.}
 }
 \value{

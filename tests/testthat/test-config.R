@@ -161,3 +161,15 @@ test_that("etp_carte (mission 054) : penman par defaut, safran_rapport accepte, 
   expect_identical(read_config(ecrire_config(list(etp_carte = "safran_rapport")))$etp_carte, "safran_rapport")
   expect_error(read_config(ecrire_config(list(etp_carte = "turc"))), "etp_carte")
 })
+
+
+test_that("hydrique_classe et hydrique_k (mission 056) : ponctuelle et 19 par defaut, valeurs controlees", {
+  cfg <- read_config(ecrire_config())
+  expect_identical(cfg$hydrique_classe, "ponctuelle")
+  expect_identical(cfg$hydrique_k, 19L)
+  expect_identical(read_config(ecrire_config(list(hydrique_classe = "probabiliste")))$hydrique_classe,
+                   "probabiliste")
+  expect_error(read_config(ecrire_config(list(hydrique_classe = "floue"))), "hydrique_classe")
+  expect_error(read_config(ecrire_config(list(hydrique_k = 2))), "hydrique_k")
+  expect_error(read_config(ecrire_config(list(hydrique_k = 9.5))), "hydrique_k")
+})

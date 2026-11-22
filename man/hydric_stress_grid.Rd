@@ -24,7 +24,9 @@ hydric_stress_grid(
   node_res = 1000,
   t_lapse = NULL,
   alt_mailles = NULL,
-  etp_carte = c("penman", "safran_rapport")
+  etp_carte = c("penman", "safran_rapport"),
+  ru_decalages = NULL,
+  ru_plancher = 10
 )
 }
 \arguments{
@@ -74,12 +76,23 @@ ignorées (à vérifier). Exige \code{interpolation = "bilineaire"} et \code{alt
 \item{etp_carte}{\code{"penman"} (défaut) : Penman de \code{biljouR} seul (comportement d'avant 054) ;
 \code{"safran_rapport"} (mission 054) : ETP SAFRAN modulée par le rapport de Penman, la bonne
 échelle par rapport aux bornes, non activée par défaut tant que la RU apprise est trop uniforme.}
+
+\item{ru_decalages}{\code{NULL} (défaut, RU ponctuelle seule) ou vecteur croissant de décalages
+(mm) de la RU, par exemple les quantiles des résidus de \code{\link[=ru_residual_law]{ru_residual_law()}} (mission 056) :
+l'Istress est aussi calculé pour la RU \code{max(ru + décalage, ru_plancher)} de chaque cellule,
+sur la même table BILJOU (seule la table (RU x k) est élargie, pas de nouvelle passe de
+calcul par décalage). Grille seulement. Les couches sont rendues dans l'attribut
+\code{grad_quantiles} (\code{gq01}... = -Istress, plus haut = plus humide).}
+
+\item{ru_plancher}{RU minimale (mm) des RU décalées (10 mm = pas des nœuds de RU,
+provisoire : à vérifier).}
 }
 \value{
 Grille : \code{SpatRaster} \code{is_topo}, \code{nj_topo}, \code{is_plat}, \code{k_sv}, \code{ru_maille},
 \code{grad_hydrique_carte} (= \code{-is_topo}, plus haut = plus humide). Points : \code{points} avec ces
 colonnes et \code{maille_safran}. Attributs \code{methode}, \code{k_methode}, \code{ecart}, \code{mailles},
-\code{parametres}, \code{sens}, \code{repli}.
+\code{parametres}, \code{sens}, \code{repli} ; avec \code{ru_decalages} : \code{grad_quantiles} (\code{SpatRaster}) et
+\code{ru_decalages} (liste \code{decalages}, \code{plancher}).
 }
 \description{
 Descente d'échelle de l'indice \code{Istress} de BILJOU (ADR 0006) par la méthode A de
@@ -114,8 +127,7 @@ par rapport aux bornes, activée avec la correction de la RU apprise)} : l'ETP S
 classes, calculées aux placettes avec l'ETP SAFRAN (le Penman de 1948 seul, sans
 résistance de surface, dépasse l'ETP SAFRAN de 16 à 20 \% sur les mailles de la GRECO D).
 Sans correction de température, le rapport vaut 1 pour k = 1 : l'ETP est l'ETP SAFRAN
-interpolée. Sans colonne \code{ETP}, repli signalé sur le Penman seul. \strong{\code{etp_carte = "penman"}} :
-ETP de Penman de \code{biljouR} (\code{\link[biljouR:safran_to_meteo]{biljouR::safran_to_meteo()}} avec
+interpolée. Sans colonne \code{ETP}, repli signalé sur le Penman seul. \strong{\code{etp_carte = "penman"}} : ETP de Penman de \code{biljouR} (\code{\link[biljouR:safran_to_meteo]{biljouR::safran_to_meteo()}} avec
 \code{compute_pet = TRUE}), comportement d'avant 054 ; latitude du
 centre de la maille, altitude = moyenne de \code{altitude} dans la maille (\strong{provisoire}) ;
 \item \code{Istress(x)} = BILJOU(ETP(x), P(nœud), RU(maille)) ;

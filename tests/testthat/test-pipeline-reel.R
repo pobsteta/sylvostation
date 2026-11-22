@@ -1163,3 +1163,32 @@ test_that("calibration_counts : entonnoir des effectifs, chute a l'etape climat 
   r0 <- calibration_counts(ifn, g, list(trophic = 2, hydric = 1))
   expect_false(any(grepl("lithologie|apprentissage trophique", r0$etape)))
 })
+
+
+test_that("evidence_table_real : la ligne 6 bis dit la classe hydrique probabiliste et son calage (mission 056)", {
+  f <- list(offline = TRUE, ser_code = "D11", methode_hydrique_carte = "biljou_topo",
+            k_methode = "r.sun", ru_carte = "apprise", ru_origine = "9640_23610 : 68 mm, x",
+            etp_carte = "safran_rapport")
+  d6 <- function(f) {
+    e <- evidence_table_real(f)
+    e$detail[grepl("6 bis", e$etape)]
+  }
+  a <- d6(f)                                               # ponctuelle : texte d'avant
+  expect_match(a, "RU apprise est trop uniforme", fixed = TRUE)
+  expect_false(grepl("probabiliste", a, fixed = TRUE))
+  f$hydrique_classe <- "probabiliste"
+  f$hydrique_k <- 19
+  f$ru_loi_couverture <- 0.796
+  b <- d6(f)
+  expect_match(b, "Classe hydrique probabiliste (mission 056)", fixed = TRUE)
+  expect_match(b, "19 quantiles", fixed = TRUE)
+  expect_match(b, "0.796", fixed = TRUE)
+  expect_match(b, "vérifier hors de la GRECO D", fixed = TRUE)
+  expect_false(grepl("penche la carte vers l'humide", b, fixed = TRUE))
+  # demandee mais non appliquee (hors ligne, sans RU apprise) : dit, sans avertissement
+  f$hydrique_classe <- "ponctuelle"
+  f$hydrique_classe_demandee <- "probabiliste"
+  d <- d6(f)
+  expect_match(d, "demand\u00e9e (mission 056) mais non appliqu\u00e9e", fixed = TRUE)
+  expect_match(d, "classe hydrique ponctuelle", fixed = TRUE)
+})
