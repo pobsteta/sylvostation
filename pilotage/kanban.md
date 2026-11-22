@@ -25,6 +25,8 @@
 
 ## Planifié
 
+- [053-stations-azonales](missions/053-stations-azonales.md) · cycle 5 · acquereur puis dev · couches alluviales, tourbeuses, éboulis ; superposition à la carte des types
+
 - [052-ecart-hydrique](missions/052-ecart-hydrique.md) · cycle 5 · dev · diagnostic : carte hydrique plus sèche que les placettes de l'emprise (RU, climat, échantillon)
 
 
