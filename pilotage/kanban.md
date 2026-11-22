@@ -25,6 +25,8 @@
 
 ## Planifié
 
+- [051-rapport-suivi-titres](missions/051-rapport-suivi-titres.md) · cycle 5 · dev · rapport recalculé quand son modèle change ; titres des cartes en panneaux sans chevauchement
+
 
 
 
