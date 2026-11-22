@@ -66,6 +66,16 @@ extdata <- function(...) system.file("extdata", ..., package = "sylvostation")
 # Maille de comparaison a la reference (50 m) : plus petit multiple commun (20 m -> 100 m ; ADR 0007).
 res_comparaison <- sylvostation::comparison_res(cfg$resolution_m)
 rapport_modele <- function() system.file("rapport", "rapport.qmd", package = "sylvostation")
+# Fichiers du modele du rapport, suivis par la cible `rapport_modele_fichiers` (mission 051) ;
+# system.file() marche avec le paquet installe comme charge par pkgload::load_all().
+fichiers_modele_rapport <- function() {
+  f <- system.file("rapport", c("rapport.qmd", "rendre_rapport.R"), package = "sylvostation")
+  if (length(f) != 2L || !all(nzchar(f)) || !all(file.exists(f))) {
+    stop("Modele du rapport introuvable : inst/rapport/rapport.qmd et rendre_rapport.R ",
+         "doivent exister dans le paquet sylvostation.", call. = FALSE)
+  }
+  f
+}
 
 # Emprise de demonstration : carre de 2 500 m au sud-ouest de l'emprise test
 # (x = est, y = nord, Lambert-93) ; environ 125 x 125 cellules de `resolution_m`.
@@ -952,8 +962,12 @@ if (!isTRUE(cfg$demo)) {
 # 022) en plus si un moteur LaTeX est disponible, sinon HTML seul avec un avertissement.
 if (requireNamespace("quarto", quietly = TRUE) && !is.null(quarto::quarto_path())) {
   pipeline <- c(pipeline, list(
+    # Modele du rapport (mission 051) : suivi comme fichiers par `targets`, pour que `rapport`
+    # soit recalcule quand rapport.qmd ou rendre_rapport.R change (system.file() n'est pas suivi).
+    tar_target(rapport_modele_fichiers, fichiers_modele_rapport(), format = "file"),
     tar_target(rapport, {
       outputs  # dependance : les fichiers doivent exister
+      rapport_modele_fichiers  # dependance : le modele et le script de rendu
       rendu <- new.env()
       sys.source(system.file("rapport", "rendre_rapport.R", package = "sylvostation"), rendu)
       rendu$rendre_rapport(

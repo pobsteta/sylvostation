@@ -7,7 +7,7 @@ du rapport (`inst/rapport/rapport.qmd`, `rendre_rapport.R`) change, et que les t
 côte à côte ne chevauchent plus les étiquettes des axes. Le pipeline ne doit jamais laisser un
 rapport périmé, et chaque page doit se lire (accord de Pascal, 2026-11-22).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** Faire que `targets` recalcule le rapport dès que son modèle (`rapport.qmd`, `rendre_rapport.R`) change, et que les titres des cartes en panneaux ne recouvrent plus les axes, pour qu'aucun rapport périmé ou illisible ne sorte du pipeline.
 
 ## Les deux défauts (constatés par l'orchestrateur le 2026-11-22)
 

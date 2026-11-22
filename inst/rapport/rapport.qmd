@@ -111,12 +111,53 @@ contour_safran <- function() {
                    legend = "mailles SAFRAN (8 km)", col = "red", lty = 1, lwd = 0.8,
                    cex = 0.55, bty = "n", xjust = 0.5, yjust = 0, xpd = NA)
 }
+# Barre d'échelle tracée à la main (mission 051) : sbar() collait « 0 » et « 1000 » (« 01000 ») et
+# son « m » touchait le bord de la carte. Deux demi-barres noir et blanc de d/2 m (x = est, en m), posées
+# à 4 % du bord gauche et du bord bas de la carte ; « d m » (longueur de la barre) AU-DESSUS, centré, jamais
+# collé, sur un fond blanc translucide pour rester lisibles sur les cellules.
+barre_echelle <- function(r, d) {
+  lab <- paste0(format(d, trim = TRUE), " m")
+  demi <- max(d / 2, graphics::strwidth(lab, cex = 0.6) / 2) * 1.1  # demi-largeur du fond blanc
+  # le fond (donc l'étiquette) reste entièrement dans la carte : 2 % de marge au bord gauche
+  x0 <- terra::xmin(r) + max(0.05 * (terra::xmax(r) - terra::xmin(r)),
+                             demi - d / 2 + 0.02 * (terra::xmax(r) - terra::xmin(r)))
+  h <- terra::ymax(r) - terra::ymin(r)
+  y0 <- terra::ymin(r) + 0.05 * h
+  eh <- 0.012 * h
+  graphics::rect(x0 + d / 2 - demi, y0 - 0.5 * eh, x0 + d / 2 + demi, y0 + 0.085 * h,
+                 col = grDevices::adjustcolor("white", 0.7), border = NA)
+  graphics::rect(x0, y0, x0 + d / 2, y0 + eh, col = "black", border = "black", lwd = 0.5)
+  graphics::rect(x0 + d / 2, y0, x0 + d, y0 + eh, col = "white", border = "black", lwd = 0.5)
+  graphics::text(x0 + d / 2, y0 + 2 * eh, lab, cex = 0.6, adj = c(0.5, 0))
+}
 echelle_nord <- function(r) {
   contour_safran()
   larg <- terra::xmax(r) - terra::xmin(r)
   d <- if (larg >= 4000) 1000 else if (larg >= 1000) 500 else if (larg >= 300) 100 else 25
-  terra::sbar(d, xy = "bottomleft", type = "bar", divs = 2, below = "m", cex = 0.7)
+  barre_echelle(r, d)
   terra::north(xy = "topleft", type = 1, cex = 0.8)
+}
+# Position du titre d'une carte en panneaux (mission 051) : centré sur la carte (x = est), juste
+# au-dessus de son bord haut RÉEL (ymax de l'étendue du raster, y = nord, Lambert-93, en m), et non
+# du bord de la zone de tracé (la carte garde ses proportions : la zone peut être plus haute).
+pos_titre <- function(r) {
+  c(x = (terra::xmin(r) + terra::xmax(r)) / 2,
+    y = terra::ymax(r) + 0.065 * (terra::ymax(r) - terra::ymin(r)))
+}
+# Titre d'une carte en panneaux : plus petit que le titre par défaut de terra (qui recouvrait
+# l'étiquette haute de l'axe y). À appeler après terra::plot(main = "", mar = ...).
+titre_carte <- function(titre, r) {
+  p <- pos_titre(r)
+  graphics::text(p[["x"]], p[["y"]], titre, cex = 0.8, font = 2, adj = c(0.5, 0), xpd = NA)
+}
+minuscule1 <- function(x) paste0(tolower(substr(x, 1, 1)), substr(x, 2, nchar(x)))
+# Noms français des gradients (mêmes noms que les libellés de la mission 047) ; seul le titre
+# affiché change, jamais le nom de la couche.
+nom_gradient <- function(l) {
+  k <- sub("^(sd_cv|aoa)_", "", l)
+  noms <- c(trophic = "Richesse du sol (trophique)", hydric = "Alimentation en eau (hydrique)",
+            bioclim = "Climat (bioclimat)")
+  if (k %in% names(noms)) noms[[k]] else k
 }
 carte_continue <- function(r, titre, col = grDevices::hcl.colors(50, "YlGnBu", rev = TRUE)) {
   v <- terra::values(r, na.rm = TRUE)
@@ -126,8 +167,9 @@ carte_continue <- function(r, titre, col = grDevices::hcl.colors(50, "YlGnBu", r
   }
   rg <- range(v)
   if (diff(rg) == 0) rg <- rg + c(-1, 1) * max(abs(rg[1]) * 0.01, 1e-6)  # valeur unique
-  terra::plot(r, main = titre, col = col, range = rg, mar = c(3, 3, 2.5, 5),
+  terra::plot(r, main = "", col = col, range = rg, mar = c(3, 4.6, 3, 5), pax = list(las = 1),
               plg = list(cex = 0.7))
+  titre_carte(titre, r)
   echelle_nord(r)
 }
 # Résolution de la grille : lue sur types.tif (resolution_m de config.yml), jamais figée.
@@ -504,7 +546,7 @@ reperes_types <- function(r, ids, cex = 0.55) {
   invisible(pos)
 }
 col_types <- couleurs_types(leg$type)
-terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 3, 2.5, 1),
+terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 4.6, 2.5, 3), pax = list(las = 1),
             legend = FALSE)
 echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
 reperes_types(tp, leg$id)   # numéro du type sur ses plages (mission 050)
@@ -591,7 +633,7 @@ u <- lire_raster("incertitude.tif")
 sd_l <- grep("^sd_cv", names(u), value = TRUE)
 ao_l <- grep("^aoa", names(u), value = TRUE)
 op <- graphics::par(mfrow = c(1, max(length(sd_l), 1)))
-for (l in sd_l) carte_continue(u[[l]], paste("Écart-type", sub("^sd_cv_", "", l)),
+for (l in sd_l) carte_continue(u[[l]], paste("Écart-type :", nom_gradient(l)),
                                col = grDevices::hcl.colors(50, "Purples 3", rev = TRUE))
 graphics::par(op)
 ```
@@ -607,9 +649,14 @@ for (l in ao_l) {
   niv <- terra::levels(a)[[1]]
   lib <- c(`0` = "hors zone", `1` = "dans la zone")
   levels(a) <- data.frame(id = niv[[1]], zone = lib[as.character(niv[[1]])])
-  terra::plot(a, main = paste("Applicabilité", sub("^aoa_", "", l)),
-              col = c(`0` = "#d95f02", `1` = "#1b9e77")[as.character(niv[[1]])],
-              mar = c(3, 3, 2.5, 6), plg = list(x = "right", cex = 0.6))
+  col_a <- c(`0` = "#d95f02", `1` = "#1b9e77")[as.character(niv[[1]])]
+  terra::plot(a, main = "", col = col_a, legend = FALSE,
+              mar = c(3, 4.6, 3, 6.5), pax = list(las = 1))
+  titre_carte(paste("Applicabilité :", minuscule1(nom_gradient(l))), a)
+  # légende HORS de la carte, à droite de son bord est (jamais sur des cellules)
+  graphics::legend(x = terra::xmax(a) + 0.03 * (terra::xmax(a) - terra::xmin(a)),
+                   y = terra::ymax(a), legend = unname(lib[as.character(niv[[1]])]),
+                   fill = col_a, cex = 0.6, bty = "n", xjust = 0, yjust = 1, xpd = NA)
   echelle_nord(a)
 }
 graphics::par(op)
@@ -625,12 +672,12 @@ Gradients prédits`r if (synth) " (unités arbitraires des jeux synthétiques)" 
 
 ```{r}
 #| label: carte-gradients
-#| fig-height: 3.4
+#| fig-height: 2.8
 #| fig-width: 7
 #| fig-cap: !expr 'paste0("Gradients trophique, hydrique et bioclimatique. ", legende_crs)'
 g <- lire_raster("gradients.tif")
 op <- graphics::par(mfrow = c(1, terra::nlyr(g)))
-for (l in names(g)) carte_continue(g[[l]], l)
+for (l in names(g)) carte_continue(g[[l]], nom_gradient(l))
 graphics::par(op)
 ```
 

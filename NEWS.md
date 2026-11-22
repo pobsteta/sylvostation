@@ -5,6 +5,25 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 051 : le rapport suit son modèle, titres des cartes lisibles
+
+- `_targets.R` : nouvelle cible `rapport_modele_fichiers` (`format = "file"` sur `rapport.qmd` et
+  `rendre_rapport.R`), dont dépend `rapport`. Une modification du modèle rend `rapport` périmé
+  (`tar_outdated`) et `tar_make` le recalcule ; jusqu'ici `targets` ne suivait pas le modèle
+  (lu par `system.file()`), et un rapport périmé passait pour à jour. Marche avec le paquet
+  chargé par `pkgload::load_all()` comme installé.
+- Rapport : le titre des cartes en panneaux (hydrique, écart-type, applicabilité, gradients) est
+  posé par `titre_carte()` au-dessus du bord haut de la carte, centré, plus petit ; il ne
+  recouvre plus l'étiquette haute de l'axe y. Figure des gradients : hauteur 2,8 au lieu de 3,4
+  (moins de blanc). Aucun calcul, seuil ni couleur ne change.
+- Reprise de relecture : le titre part du bord haut réel du raster (`pos_titre()`) ; barre
+  d'échelle tracée à la main (une seule étiquette « 1000 m » au-dessus de la barre, plus de
+  « 01000 » ni de « m » au bord) ; étiquettes de l'axe y horizontales (6790000 ne touche plus
+  1008000) ; légende de la carte d'applicabilité sortie de la carte, à droite ; titres des
+  gradients et de l'applicabilité en français (« Richesse du sol (trophique) », « Alimentation en
+  eau (hydrique) », « Climat (bioclimat) ») ; `fichiers_modele_rapport()` s'arrête si un fichier
+  du modèle manque.
+
 ## Mission 050 : couleurs des types lisibles par les daltoniens
 
 - `type_colours()` : nouvelles valeurs (teinte, clarté et chroma), cherchées pour maximiser
