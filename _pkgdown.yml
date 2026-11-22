@@ -97,6 +97,8 @@ reference:
       - ru_fill_by_cell
       - ru_residual_law
       - class_probabilities
+      - type_hydric_reliability
+      - hydric_class_shares
       - raster_at_points
       - layers_at_points
       - coarse_disk_mean

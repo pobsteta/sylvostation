@@ -774,7 +774,8 @@ test_that("class_probabilities : somme 1, dans [0 ; 1], classe la plus probable,
              c(-12, -12, -12),              # H3 sure
              c(NA, NA, NA))                 # hors carte
   p <- class_probabilities(g, b)
-  expect_named(p, c("prob_H1", "prob_H2", "prob_H3", "prob_H4", "classe_h", "fiabilite_h"))
+  expect_named(p, c("prob_H1", "prob_H2", "prob_H3", "prob_H4", "classe_h", "fiabilite_h",
+                    "grad_hydrique_classe"))
   P <- as.matrix(p[1:4, 1:4])
   expect_equal(unname(rowSums(P)), rep(1, 4))
   expect_true(all(P >= 0 & P <= 1))
@@ -801,7 +802,8 @@ test_that("class_probabilities : SpatRaster en Lambert-93, un point connu tombe 
                             c(-12, -12, -12, -12), c(-12, -12, -5, -5))
   p <- class_probabilities(r, c(-31.01, -18.29, -9.56))
   expect_s4_class(p, "SpatRaster")
-  expect_identical(names(p), c("prob_H1", "prob_H2", "prob_H3", "prob_H4", "classe_h", "fiabilite_h"))
+  expect_identical(names(p), c("prob_H1", "prob_H2", "prob_H3", "prob_H4", "classe_h", "fiabilite_h",
+                              "grad_hydrique_classe"))
   # point (x = est, y = nord) dans la cellule du sud-est : moitie H3, moitie H4
   v <- terra::extract(p, cbind(1015575, 6793525))
   expect_equal(unname(unlist(v[, c("prob_H3", "prob_H4")])), c(0.5, 0.5))
@@ -809,4 +811,72 @@ test_that("class_probabilities : SpatRaster en Lambert-93, un point connu tombe 
   v2 <- terra::extract(p, cbind(1015525, 6793575))                              # nord-ouest
   expect_equal(v2$classe_h, 1L)
   expect_identical(terra::crs(p, describe = TRUE)$code, "2154")
+})
+
+
+test_that("class_probabilities (mission 056) : egalite seche, humide ou mediane ; probabilites inchangees", {
+  b <- c(-31.01, -18.29, -9.56)
+  g <- rbind(c(-40, -20, -5),                 # H1, H2, H4 a egalite ; quantile central en H2
+             c(-40, -40, -20, -5, -5) [1:3],  # H1 2/3, H2 1/3 : pas d'egalite
+             c(-40, -40, -5))                 # H1 2/3 : pas d'egalite
+  g <- g[c(1, 3), ]
+  s <- class_probabilities(g, b, egalite = "seche")
+  h <- class_probabilities(g, b, egalite = "humide")
+  m <- class_probabilities(g, b, egalite = "mediane")
+  expect_equal(s$classe_h, c(1L, 1L))
+  expect_equal(h$classe_h, c(4L, 1L))         # sans egalite : la meme classe
+  expect_equal(m$classe_h, c(2L, 1L))         # egalite : la classe du quantile central
+  expect_equal(as.matrix(s[, 1:4]), as.matrix(h[, 1:4]))
+  expect_equal(as.matrix(s[, 1:4]), as.matrix(m[, 1:4]))
+  # classe du quantile central hors des ex aequo : la plus proche, puis la plus seche
+  g5 <- matrix(c(-40, -40, -20, -5, -5), 1)    # H1 0,4 ; H2 0,2 ; H4 0,4 ; centre en H2
+  expect_equal(class_probabilities(g5, b, egalite = "mediane")$classe_h, 1L)
+  g5b <- matrix(c(-40, -40, -12, -5, -5), 1)   # centre en H3 : H4 plus proche que H1
+  expect_equal(class_probabilities(g5b, b, egalite = "mediane")$classe_h, 4L)
+  expect_equal(class_probabilities(g5b, b)$classe_h, 1L)           # defaut : seche
+  expect_error(class_probabilities(g5, b, egalite = "autre"), "arg")
+})
+
+test_that("class_probabilities (mission 056) : le gradient de la classe reste dans les bornes de la classe", {
+  b <- c(-31.01, -18.29, -9.56)
+  set.seed(3)
+  g <- t(apply(matrix(stats::rnorm(500 * 19, -20, 15), 500), 1, sort))
+  for (eg in c("seche", "humide", "mediane")) {
+    p <- class_probabilities(g, b, egalite = eg)
+    lo <- c(-Inf, b)[p$classe_h]
+    hi <- c(b, Inf)[p$classe_h]
+    expect_true(all(p$grad_hydrique_classe >= lo & p$grad_hydrique_classe < hi))
+    expect_equal(findInterval(p$grad_hydrique_classe, b) + 1L, p$classe_h)
+  }
+})
+
+test_that("cablage hydric_proba -> types, fiabilite par type et parts (mission 056)", {
+  b <- c(-31.01, -18.29, -9.56)
+  # 4 cellules (nord-ouest d'abord) a 4 quantiles : H1 sure, H2 sure, H3/H4 a egalite, H3 sure
+  r0 <- terra::rast(xmin = 1015500, xmax = 1015600, ymin = 6793500, ymax = 6793600,
+                    resolution = 50, crs = "EPSG:2154", nlyrs = 4)
+  terra::values(r0) <- rbind(rep(-40, 4), rep(-25, 4), c(-12, -12, -5, -5), rep(-12, 4))
+  pr <- class_probabilities(r0, b)
+  expect_equal(unname(terra::values(pr[["classe_h"]], mat = FALSE)), c(1L, 2L, 3L, 3L))
+  cells <- 1:4
+  grad <- data.frame(trophic = c(1, 1, 1, 1), hydric = terra::values(r0[[1]], mat = FALSE),
+                     bioclim = c(0, 0, 0, 0))
+  th <- list(trophic = 2, hydric = b, bioclim = 1)
+  ty <- discretise(grad, th, classes = list(hydric = terra::values(pr[["classe_h"]], mat = FALSE)[cells]))
+  expect_equal(ty$type, c("T1-H1-B1", "T1-H2-B1", "T1-H3-B1", "T1-H3-B1"))
+  # fiabilite de la composante H du type : probabilite moyenne de SA classe H
+  fh <- type_hydric_reliability(pr, cells, ty$type)
+  expect_equal(unname(fh[c("T1-H1-B1", "T1-H2-B1", "T1-H3-B1")]), c(1, 1, mean(c(0.5, 1))))
+  # type fusionne vers une autre classe H : la fiabilite est celle de la classe du type, pas de la cellule
+  fm <- type_hydric_reliability(pr, cells, c("T1-H1-B1", "T1-H2-B1", "T1-H4-B1", "T1-H4-B1"))
+  expect_equal(unname(fm["T1-H4-B1"]), mean(c(0.5, 0)))
+  expect_error(type_hydric_reliability(pr, 1:3, "a"), "même longueur")
+  # parts : esperance, classe la plus probable, placettes (GRECO et emprise)
+  sh <- hydric_class_shares(pr, cells, b, c(-40, -25, -12, -5), c(-40, -40, -12, NA))
+  expect_equal(sh$part_esperance, c(0.25, 0.25, 0.375, 0.125))
+  expect_equal(sh$part_plus_probable, c(0.25, 0.25, 0.5, 0))
+  expect_equal(sh$part_placettes_greco, rep(0.25, 4))
+  expect_equal(sh$part_placettes_emprise, c(2/3, 0, 1/3, 0))
+  expect_equal(sum(sh$part_esperance), 1)
+  expect_equal(sh$n_placettes_emprise[1], 3L)
 })

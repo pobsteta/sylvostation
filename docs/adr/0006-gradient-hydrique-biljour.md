@@ -70,8 +70,10 @@ Frugale : une chaîne plus longue, et une dépendance de plus.
 
 ## Avenant du 2026-11-22 (mission 056) : la classe hydrique est une loi, pas un nombre
 
-- **Constat.** La RU apprise n'a pas de compétence locale (r = 0,05 aux 63 placettes de l'emprise,
-  mission 052) et aucune cellule ne passe sous 40 mm contre 25 % des placettes. La donner comme un
+- **Constat.** La RU apprise n'a pas de compétence locale. Deux mesures, de définitions différentes :
+  r = 0,05 entre la RU de la carte et la RU de la placette, 63 placettes de l'emprise (mission 052) ;
+  r = -0,09 entre la prédiction hors pli et la RU observée, 64 placettes de l'emprise (0,35 sur
+  toute la GRECO D ; mission 056). Aucune cellule ne passe sous 40 mm contre 25 % des placettes. La donner comme un
   nombre par cellule affiche une précision que la donnée n'a pas.
 - **Décision (Pascal, « B », 2026-11-22).** La RU d'une cellule est une loi : la prédiction plus
   les quantiles des résidus de la validation croisée spatiale par blocs (19 quantiles
@@ -93,6 +95,15 @@ Frugale : une chaîne plus longue, et une dépendance de plus.
   57 % par type). *Limite* : loi de même écart partout, mesurée sur la GRECO D seule (à vérifier
   ailleurs) ; plancher de RU de 10 mm provisoire ; à égalité de probabilité entre deux classes
   (15 % des cellules), la classe la plus sèche est prise.
+- **Retour arrière.** Le couple `hydrique_classe: ponctuelle` et `etp_carte: penman`, et lui seul,
+  redonne la carte d'avant la mission 056 (testé : valeurs par défaut de `read_config()`).
+  `ponctuelle` seul garde la RU ponctuelle mais à l'échelle de l'ETP SAFRAN (trop humide, 054).
+- **Cohérence gradient et classe.** Les moyennes de gradient par type et les libellés sont calculés
+  sur le gradient moyen des quantiles qui tombent dans la classe H retenue
+  (`grad_hydrique_classe`) : toujours dans les bornes de la classe, donc sans contradiction avec le
+  type. Le gradient continu publié (`gradients.tif`) reste l'Istress de la RU médiane de la loi.
+- **Égalités.** Clé `hydrique_egalite` : `seche` (défaut actuel), `humide`, `mediane` (classe ex
+  aequo la plus proche de celle du quantile central). Règle **non tranchée**, question posée à Pascal.
 - **Valeur sacrifiée :** la lecture simple « une cellule, une classe, un nombre », au profit de
   l'honnêteté sur l'incertitude de la réserve utile ; et du temps de calcul.
 

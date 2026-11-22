@@ -4,7 +4,12 @@
 \alias{class_probabilities}
 \title{Probabilité de chaque classe hydrique par cellule}
 \usage{
-class_probabilities(grad_q, bornes, prefixe = "H")
+class_probabilities(
+  grad_q,
+  bornes,
+  prefixe = "H",
+  egalite = c("seche", "humide", "mediane")
+)
 }
 \arguments{
 \item{grad_q}{\code{SpatRaster} à \code{k} couches (ou matrice cellules x \code{k}) du gradient hydrique
@@ -14,11 +19,18 @@ class_probabilities(grad_q, bornes, prefixe = "H")
 classes.}
 
 \item{prefixe}{Préfixe des classes (\code{"H"}).}
+
+\item{egalite}{Règle quand plusieurs classes ont la même probabilité maximale (mission 056) :
+\code{"seche"} (défaut : la plus sèche), \code{"humide"} (la plus humide) ou \code{"mediane"} (la classe
+ex aequo la plus proche de celle qui contient la RU médiane de la loi, c'est-à-dire du
+quantile central ; à distance égale, la plus sèche). Les probabilités ne changent pas.}
 }
 \value{
 Même forme que \code{grad_q} : \code{prob_H1}... \code{prob_Hn}, \code{classe_h} (classe la plus
-probable ; à égalité, la plus sèche), \code{fiabilite_h} (probabilité de cette classe,
-de 1 / n à 1). \code{SpatRaster} ou \code{data.frame} ; \code{NA} hors des cellules calculées.
+probable, selon \code{egalite}), \code{fiabilite_h} (probabilité de cette classe, de 1 / n à 1),
+\code{grad_hydrique_classe} (gradient moyen des quantiles qui tombent dans la classe retenue :
+toujours dans les bornes de la classe, donc jamais en contradiction avec elle).
+\code{SpatRaster} ou \code{data.frame} ; \code{NA} hors des cellules calculées.
 }
 \description{
 Mission 056. L'indice -Istress croît avec la RU (BILJOU, à climat donné) : l'Istress calculé

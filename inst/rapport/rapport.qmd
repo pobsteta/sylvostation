@@ -784,22 +784,31 @@ hl <- lire("hydrique_loi_calage")
 hq <- lire("hydrique_loi_ru")
 proba_ok <- raster_ok("types_proba_hydrique.tif") && lignes(hp) > 0
 pct <- function(x) paste0(format(round(100 * x, 1), decimal.mark = ",", trim = TRUE), " %")
+virg_h <- function(x, d = 1) format(round(x, d), decimal.mark = ",", trim = TRUE, nsmall = d)
 if (proba_ok) {
-  cat("La réserve utile (RU) apprise n'a pas de compétence locale (r = 0,05 avec la RU des ",
-      "placettes de l'emprise, mesure de la mission 052) : la carte ne la donne donc pas comme un nombre. En chaque cellule, la RU ",
+  fv <- terra::values(lire_raster("types_proba_hydrique.tif")[["fiabilite_h"]], na.rm = TRUE)
+  nc_h <- lignes(hp)
+  cat("La réserve utile (RU) apprise n'a pas de compétence locale (r = 0,05 entre la RU de la carte et la RU ",
+      "de la placette, 63 placettes de l'emprise, mission 052 ; r = -0,09 entre la prédiction hors pli et la RU ",
+      "observée, 64 placettes de l'emprise, et 0,35 sur toute la GRECO D, mission 056) : la carte ne la donne donc ",
+      "pas comme un nombre. En chaque cellule, la RU ",
       "est une **loi** : la prédiction plus les écarts mesurés hors blocs par la validation croisée spatiale (",
       lignes(hq), " quantiles de même probabilité). BILJOU est calculé pour chacun, ce qui donne la ",
-      "**probabilité de chaque classe hydrique** (H1 la plus sèche à H4 la plus humide, bornes de la GRECO). ",
+      "**probabilité de chaque classe hydrique** (H1 la plus sèche à H", nc_h, " la plus humide, bornes de la GRECO). ",
       "La carte de gauche montre la classe la plus probable ; celle de droite, la probabilité de cette ",
       "classe (fiabilité). ",
-      if (lignes(hl)) paste0("Calage de la loi : l'intervalle à 80 % contient ", pct(mean(hl$couverture)),
-                             " des placettes de la GRECO tenues hors du bloc d'apprentissage. ") else "",
+      if (lignes(hl)) paste0("Calage de la loi : l'intervalle à 80 % contient ",
+                             pct(sum(hl$n * hl$couverture) / sum(hl$n)),
+                             " des placettes de la GRECO tenues hors du bloc d'apprentissage (tous plis). ") else "",
       "\n\n", sep = "")
-  cat("**Comment lire la fiabilité.** Une fiabilité de 90 % ou plus : la classe est quasi certaine, on peut s'y ",
-      "fier pour décider. Entre 50 et 90 % : la classe est la plus probable mais une voisine reste possible ; ",
-      "confirmer à la tarière. Sous 50 % : la cellule est entre deux classes, la carte ne tranche pas ; ne pas ",
-      "décider sans sondage. La fiabilité mesure l'incertitude de la réserve utile seule, pas celle du climat ",
-      "ni du relief.\n\n", sep = "")
+  cat("**Comment lire la fiabilité.** Fiabilité moyenne : **", pct(mean(fv)), "** ; le hasard entre ", nc_h,
+      " classes donnerait ", pct(1 / nc_h), ". **", pct(mean(fv < 0.5)), "** des cellules sont sous 50 % : la carte ne ",
+      "tranche pas entre deux classes, et ", if (any(fv >= 0.9)) paste0(pct(mean(fv >= 0.9)),
+        " seulement atteignent 90 % ou plus") else "aucune n'atteint 90 % (aucune classe n'est quasi certaine)",
+      ". **Là où la carte ne tranche pas (sous 50 %), il faut un sondage à la tarière** avant de ",
+      "décider ; entre 50 et 90 %, la classe est la plus probable mais une voisine reste possible, un sondage ",
+      "est conseillé. La fiabilité mesure l'incertitude de la réserve utile seule, pas celle du climat ni du ",
+      "relief.\n\n", sep = "")
 }
 ```
 
@@ -832,13 +841,26 @@ if (proba_ok) {
 ```{r}
 #| results: asis
 if (proba_ok) {
-  cat("Parts de la surface forestière par classe hydrique, contre les placettes IFN de la GRECO (bornes de la ",
-      "GRECO appliquées à l'Istress des placettes, sans variable fine). L'espérance des probabilités est la ",
-      "part la plus fidèle de chaque classe ; la classe la plus probable accentue les classes dominantes.\n\n", sep = "")
-  aff <- data.frame(Classe = hp$classe, `Espérance des probabilités` = pct(hp$part_esperance),
-                    `Classe la plus probable` = pct(hp$part_plus_probable),
-                    `Placettes IFN (GRECO)` = pct(hp$part_placettes_greco),
-                    `Fiabilité moyenne` = pct(hp$fiabilite_moyenne), check.names = FALSE)
+  esp <- hp$part_esperance
+  pp <- hp$part_plus_probable
+  k_ec <- which.max(abs(pp - esp))
+  cat("Parts de la surface forestière par classe hydrique, contre les placettes IFN (bornes de la GRECO ",
+      "appliquées à l'Istress des placettes, sans variable fine). La colonne « GRECO » vaut 25 % par ",
+      "construction : les bornes en sont les quartiles. L'espérance des probabilités est la part la plus ",
+      "fidèle de chaque classe. La classe la plus probable s'en écarte de ", virg_h(100 * max(abs(pp - esp)), 1),
+      " point(s) au plus (classe ", hp$classe[k_ec], " : ", pct(pp[k_ec]), " contre ", pct(esp[k_ec]), ") ; ",
+      "elle dépend aussi de la règle d'égalité entre classes ex aequo (`hydrique_egalite`).",
+      if ("part_placettes_emprise" %in% names(hp)) paste0(" Les ", hp$n_placettes_emprise[1],
+        " placettes de l'emprise ne couvrent pas la même population de cellules que la carte : ",
+        "leurs parts sont données à titre de repère.") else "", "\n\n", sep = "")
+  aff <- data.frame(Classe = hp$classe, `Espérance des probabilités` = pct(esp),
+                    `Classe la plus probable` = pct(pp),
+                    `Placettes IFN (GRECO, 25 % par construction)` = pct(hp$part_placettes_greco),
+                    check.names = FALSE)
+  if ("part_placettes_emprise" %in% names(hp)) {
+    aff[[paste0(hp$n_placettes_emprise[1], " placettes de l'emprise")]] <- pct(hp$part_placettes_emprise)
+  }
+  aff[["Fiabilité moyenne"]] <- pct(hp$fiabilite_moyenne)
   print(tab(aff))
 }
 ```

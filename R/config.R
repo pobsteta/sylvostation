@@ -26,7 +26,10 @@
 #'   bornes, activée avec la correction de la RU apprise), `hydrique_classe` (mission 056 :
 #'   `"ponctuelle"` par défaut, comportement d'avant ; `"probabiliste"` : la classe hydrique est
 #'   la plus probable d'après la loi de la RU, avec une carte de fiabilité) et `hydrique_k` (19,
-#'   nombre de quantiles de la RU), la calibration sur la GRECO
+#'   nombre de quantiles de la RU), `hydrique_egalite` (`"seche"` par défaut, `"humide"` ou
+#'   `"mediane"` : classe retenue quand deux classes ont la même probabilité maximale ; `"ponctuelle"`
+#'   avec `etp_carte: penman` est le seul couple qui redonne la carte d'avant la mission 056),
+#'   la calibration sur la GRECO
 #'   (mission 035, provisoires) : `litho_min_cover` (0,5), `litho_encoding_k` (10), `soilgrids_ph` (`TRUE`), `cv_block_m` (`NULL` : portée
 #'   estimée de la réponse) `cv_block_sensibilite_m` (8 358 m) et `cv_min_blocs_par_pli` (4),
 #'   les choix de la mission 039 : `climat_temperature` (`"corrigee"` ou `"bilineaire"`),
@@ -129,7 +132,7 @@ read_config <- function(path = "config.yml") {
   etp_carte = "penman",
   # classe hydrique de la carte (mission 056) : ponctuelle (comportement d'avant) ou probabiliste
   # (loi de la RU, probabilite de chaque classe) ; k = nombre de quantiles de la RU
-  hydrique_classe = "ponctuelle", hydrique_k = 19L,
+  hydrique_classe = "ponctuelle", hydrique_k = 19L, hydrique_egalite = "seche",
   # calibration sur la GRECO (mission 035), valeurs provisoires : part minimale du disque de
   # 700 m couverte par la geologie, poids (en placettes) de la moyenne generale dans
   # l'encodage de la lithologie
@@ -217,6 +220,10 @@ read_config <- function(path = "config.yml") {
   if (!est_chaine_cfg(cfg$hydrique_classe) ||
       !cfg$hydrique_classe %in% c("probabiliste", "ponctuelle")) {
     stop("`hydrique_classe` doit valoir probabiliste ou ponctuelle.", call. = FALSE)
+  }
+  if (!est_chaine_cfg(cfg$hydrique_egalite) ||
+      !cfg$hydrique_egalite %in% c("seche", "humide", "mediane")) {
+    stop("`hydrique_egalite` doit valoir seche, humide ou mediane.", call. = FALSE)
   }
   x <- cfg$hydrique_k
   if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 3 || x != round(x)) {

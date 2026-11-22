@@ -1631,14 +1631,22 @@ ru_residual_law <- function(cv, k = 19L, niveau = 0.8) {
 #' @param bornes Bornes croissantes des classes (`thresholds$hydric`) ; `length(bornes) + 1`
 #'   classes.
 #' @param prefixe Préfixe des classes (`"H"`).
+#' @param egalite Règle quand plusieurs classes ont la même probabilité maximale (mission 056) :
+#'   `"seche"` (défaut : la plus sèche), `"humide"` (la plus humide) ou `"mediane"` (la classe
+#'   ex aequo la plus proche de celle qui contient la RU médiane de la loi, c'est-à-dire du
+#'   quantile central ; à distance égale, la plus sèche). Les probabilités ne changent pas.
 #' @return Même forme que `grad_q` : `prob_H1`... `prob_Hn`, `classe_h` (classe la plus
-#'   probable ; à égalité, la plus sèche), `fiabilite_h` (probabilité de cette classe,
-#'   de 1 / n à 1). `SpatRaster` ou `data.frame` ; `NA` hors des cellules calculées.
+#'   probable, selon `egalite`), `fiabilite_h` (probabilité de cette classe, de 1 / n à 1),
+#'   `grad_hydrique_classe` (gradient moyen des quantiles qui tombent dans la classe retenue :
+#'   toujours dans les bornes de la classe, donc jamais en contradiction avec elle).
+#'   `SpatRaster` ou `data.frame` ; `NA` hors des cellules calculées.
 #' @examples
 #' g <- matrix(c(-40, -35, -30, -5, -4, -3), 2, 3, byrow = TRUE)
 #' class_probabilities(g, c(-31.01, -18.29, -9.56))
 #' @export
-class_probabilities <- function(grad_q, bornes, prefixe = "H") {
+class_probabilities <- function(grad_q, bornes, prefixe = "H",
+                                egalite = c("seche", "humide", "mediane")) {
+  egalite <- match.arg(egalite)
   if (!is.numeric(bornes) || !length(bornes) || anyNA(bornes) || is.unsorted(bornes, strictly = TRUE)) {
     stop("`bornes` doit \u00eatre num\u00e9rique, croissant, sans NA.", call. = FALSE)
   }
@@ -1654,12 +1662,28 @@ class_probabilities <- function(grad_q, bornes, prefixe = "H") {
   v <- n_ok > 0L
   P[!v, ] <- NA_real_
   classe <- rep(NA_integer_, nrow(G))
-  classe[v] <- max.col(P[v, , drop = FALSE], ties.method = "first")
+  Pv <- P[v, , drop = FALSE]
+  classe[v] <- switch(egalite,
+    seche = max.col(Pv, ties.method = "first"),
+    humide = nc + 1L - max.col(Pv[, nc:1, drop = FALSE], ties.method = "first"),
+    mediane = {
+      # classe du quantile central ; parmi les classes ex aequo, la plus proche, puis la plus seche
+      cmed <- cl[v, ceiling(ncol(cl) / 2)]
+      ex <- Pv >= apply(Pv, 1, max) - 1e-12
+      d <- abs(outer(cmed, seq_len(nc), "-"))
+      d[!ex] <- Inf
+      max.col(-d, ties.method = "first")
+    })
   fiab <- rep(NA_real_, nrow(G))
   fiab[v] <- P[cbind(which(v), classe[v])]
-  out <- cbind(P, classe, fiab)
+  # gradient moyen conditionnel a la classe retenue (au moins un quantile y tombe)
+  gcl <- rep(NA_real_, nrow(G))
+  dans <- cl[v, , drop = FALSE] == classe[v]
+  dans[is.na(dans)] <- FALSE
+  gcl[v] <- rowSums(G[v, , drop = FALSE] * dans, na.rm = TRUE) / rowSums(dans)
+  out <- cbind(P, classe, fiab, gcl)
   colnames(out) <- c(paste0("prob_", prefixe, seq_len(nc)), paste0("classe_", tolower(prefixe)),
-                     paste0("fiabilite_", tolower(prefixe)))
+                     paste0("fiabilite_", tolower(prefixe)), "grad_hydrique_classe")
   if (est_rast) {
     r <- terra::rast(grad_q, nlyrs = ncol(out))
     terra::values(r) <- out
@@ -1667,4 +1691,76 @@ class_probabilities <- function(grad_q, bornes, prefixe = "H") {
     return(r)
   }
   as.data.frame(out)
+}
+
+#' Fiabilité de la composante hydrique de chaque type
+#'
+#' Mission 056. Pour chaque type, probabilité moyenne, sur ses cellules, de **la classe H du
+#' type** (numéro lu dans le code du type, après fusions de types rares) : c'est la fiabilité de
+#' la composante hydrique du type tel qu'il est publié.
+#'
+#' @param proba `SpatRaster` de [class_probabilities()] (couches `prob_H1`...).
+#' @param cells Numéros de cellule de `proba` (une ligne par cellule typée).
+#' @param types Type de chaque cellule (`"T2-H1-B3"`, même longueur que `cells`).
+#' @return Vecteur nommé par type.
+#' @examples
+#' p <- class_probabilities(matrix(c(-40, -40, -12, -5), 2, 2), c(-31.01, -18.29, -9.56))
+#' r <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 2, ymin = 0, ymax = 1,
+#'                  crs = "EPSG:2154", nlyrs = ncol(p))
+#' terra::values(r) <- as.matrix(p)
+#' names(r) <- names(p)
+#' type_hydric_reliability(r, 1:2, c("T1-H1-B1", "T1-H3-B1"))
+#' @export
+type_hydric_reliability <- function(proba, cells, types) {
+  if (!inherits(proba, "SpatRaster")) stop("`proba` doit \u00eatre un SpatRaster.", call. = FALSE)
+  if (length(cells) != length(types)) stop("`cells` et `types` : m\u00eame longueur.", call. = FALSE)
+  pn <- grep("^prob_H", names(proba), value = TRUE)
+  P <- terra::values(proba[[pn]], mat = TRUE)[cells, , drop = FALSE]
+  ch <- suppressWarnings(as.integer(sub(".*H([0-9]+).*", "\\1", types)))
+  ok <- is.finite(ch) & ch >= 1L & ch <= length(pn)
+  ph <- rep(NA_real_, length(ch))
+  ph[ok] <- P[cbind(which(ok), ch[ok])]
+  r <- tapply(ph, types, mean)
+  stats::setNames(as.numeric(r), names(r))
+}
+
+#' Parts de surface des classes hydriques, en probabilités et en classe la plus probable
+#'
+#' Mission 056. Pour les cellules typées : part de chaque classe H en espérance des probabilités,
+#' en classe la plus probable, fiabilité moyenne des cellules de la classe, et parts des placettes
+#' (de la GRECO ; de l'emprise) classées avec les mêmes bornes. Les placettes de la GRECO valent
+#' 25 % par classe par construction (les bornes en sont les quartiles).
+#'
+#' @param proba `SpatRaster` de [class_probabilities()].
+#' @param cells Numéros de cellule typée de `proba`.
+#' @param bornes Bornes hydriques (`thresholds$hydric`).
+#' @param plac_greco,plac_emprise Gradient hydrique (-Istress) des placettes de la GRECO, puis de
+#'   celles de l'emprise (`NA` écartés).
+#' @return `data.frame` : `classe`, `part_esperance`, `part_plus_probable`, `part_placettes_greco`,
+#'   `part_placettes_emprise`, `fiabilite_moyenne`, `n_cellules`, `n_placettes_emprise`.
+#' @examples
+#' p <- class_probabilities(matrix(c(-40, -40, -12, -5), 2, 2), c(-31.01, -18.29, -9.56))
+#' r <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 2, ymin = 0, ymax = 1,
+#'                  crs = "EPSG:2154", nlyrs = ncol(p))
+#' terra::values(r) <- as.matrix(p)
+#' names(r) <- names(p)
+#' hydric_class_shares(r, 1:2, c(-31.01, -18.29, -9.56), c(-40, -20, -10, -5), c(-40, -5))
+#' @export
+hydric_class_shares <- function(proba, cells, bornes, plac_greco, plac_emprise) {
+  pn <- grep("^prob_H", names(proba), value = TRUE)
+  nc <- length(pn)
+  P <- terra::values(proba[[pn]], mat = TRUE)[cells, , drop = FALSE]
+  cl <- terra::values(proba[["classe_h"]], mat = FALSE)[cells]
+  fi <- terra::values(proba[["fiabilite_h"]], mat = FALSE)[cells]
+  part <- function(x) {
+    x <- x[is.finite(x)]
+    as.numeric(table(factor(findInterval(x, bornes) + 1L, seq_len(nc)))) / max(1, length(x))
+  }
+  data.frame(classe = sub("prob_", "", pn),
+             part_esperance = as.numeric(colMeans(P)),
+             part_plus_probable = as.numeric(table(factor(cl, seq_len(nc)))) / length(cl),
+             part_placettes_greco = part(plac_greco),
+             part_placettes_emprise = part(plac_emprise),
+             fiabilite_moyenne = as.numeric(tapply(fi, factor(cl, seq_len(nc)), mean)),
+             n_cellules = length(cl), n_placettes_emprise = sum(is.finite(plac_emprise)))
 }

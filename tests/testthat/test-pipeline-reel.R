@@ -1182,7 +1182,10 @@ test_that("evidence_table_real : la ligne 6 bis dit la classe hydrique probabili
   b <- d6(f)
   expect_match(b, "Classe hydrique probabiliste (mission 056)", fixed = TRUE)
   expect_match(b, "19 quantiles", fixed = TRUE)
-  expect_match(b, "0.796", fixed = TRUE)
+  expect_match(b, "79,6 %", fixed = TRUE)
+  expect_match(b, "ETP de ce run : `etp_carte: safran_rapport`", fixed = TRUE)
+  expect_false(grepl("est le d\u00e9faut", b, fixed = TRUE))
+  expect_match(b, "-0,09", fixed = TRUE)
   expect_match(b, "vérifier hors de la GRECO D", fixed = TRUE)
   expect_false(grepl("penche la carte vers l'humide", b, fixed = TRUE))
   # demandee mais non appliquee (hors ligne, sans RU apprise) : dit, sans avertissement

@@ -79,9 +79,16 @@ etp_carte: safran_rapport
 # Mission 056 (décision de Pascal du 2026-11-22, « B ») : la RU apprise n'a pas de compétence locale ;
 # la carte donne la loi de la RU (quantiles des résidus de la validation croisée par blocs), la
 # probabilité de chaque classe H et la classe la plus probable, avec une carte de fiabilité.
-# ponctuelle = comportement d'avant (RU apprise, un seul nombre par cellule), retour arrière.
+# RETOUR ARRIÈRE : le couple `hydrique_classe: ponctuelle` ET `etp_carte: penman`, et lui seul,
+# redonne la carte d'avant la mission 056 (RU apprise ponctuelle, Penman seul). `ponctuelle` avec
+# `safran_rapport` donne la carte d'avant 056 mais à l'échelle de l'ETP SAFRAN : trop humide (054).
 hydrique_classe: probabiliste
 hydrique_k: 19          # quantiles équiprobables de la RU (niveaux (j - 0,5) / k)
+# Égalité entre deux classes de même probabilité maximale (15 % des cellules en D11) :
+#   seche = la plus sèche (valeur actuelle) ; humide = la plus humide ;
+#   mediane = la classe ex aequo la plus proche de celle qui contient la RU médiane de la loi.
+# Question posée à Pascal : la règle n'est pas tranchée.
+hydrique_egalite: seche
 # NB (mission 035) : en mode « proche », la maille est reconstruite par un raster de 1 km reprojeté :
 # 3,8 % des placettes de la GRECO D (109 sur 2 894) reçoivent la maille voisine (jusqu'à 2,5 °C d'écart).
 hydric_node_res_m: 1000

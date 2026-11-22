@@ -173,3 +173,25 @@ test_that("hydrique_classe et hydrique_k (mission 056) : ponctuelle et 19 par de
   expect_error(read_config(ecrire_config(list(hydrique_k = 2))), "hydrique_k")
   expect_error(read_config(ecrire_config(list(hydrique_k = 9.5))), "hydrique_k")
 })
+
+
+test_that("hydrique_egalite (mission 056) : seche par defaut, humide et mediane acceptees, autre refuse", {
+  expect_identical(read_config(ecrire_config())$hydrique_egalite, "seche")
+  for (v in c("humide", "mediane")) {
+    expect_identical(read_config(ecrire_config(list(hydrique_egalite = v)))$hydrique_egalite, v)
+  }
+  expect_error(read_config(ecrire_config(list(hydrique_egalite = "aleatoire"))), "hydrique_egalite")
+})
+
+test_that("retour arriere (mission 056) : ponctuelle + penman est le couple d'avant, valide par read_config", {
+  cfg <- read_config(ecrire_config(list(hydrique_classe = "ponctuelle", etp_carte = "penman")))
+  expect_identical(cfg$hydrique_classe, "ponctuelle")
+  expect_identical(cfg$etp_carte, "penman")
+  # ce sont aussi les valeurs par defaut de read_config() : une config sans ces cles redonne la carte d'avant
+  d <- read_config(ecrire_config())
+  expect_identical(c(d$hydrique_classe, d$etp_carte), c("ponctuelle", "penman"))
+  # config.yml du depot : le couple documente avec ses deux cles
+  txt <- paste(readLines(file.path(testthat::test_path("..", ".."), "config.yml"), encoding = "UTF-8"),
+               collapse = "\n")
+  expect_match(txt, "hydrique_classe: ponctuelle` ET `etp_carte: penman", fixed = TRUE)
+})

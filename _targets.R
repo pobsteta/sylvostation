@@ -470,7 +470,8 @@ if (!isTRUE(cfg$demo)) {
     }),
     # probabilite de chaque classe H par cellule (bornes GRECO), classe la plus probable, fiabilite
     tar_target(hydric_proba, if (is.null(hydric_grid$gq)) NULL else
-      sylvostation::class_probabilities(hydric_grid$gq, thresholds$hydric)),
+      sylvostation::class_probabilities(hydric_grid$gq, thresholds$hydric,
+                                        egalite = cfg$hydrique_egalite)),
 
     # --- predicteurs, ancrages GBIF (en ligne), modeles ---------------------------------
     tar_target(soils, if (is.null(src$soils)) NULL else
@@ -789,7 +790,15 @@ if (!isTRUE(cfg$demo)) {
     }),
 
     # --- typologie, caracterisation, cle ------------------------------------------------
-    tar_target(cells, terra::as.data.frame(gradient_map, cells = TRUE, na.rm = TRUE)),
+    # mission 056 : avec la loi de la RU, le gradient hydrique des cellules (moyennes par type, libelles)
+    # est la moyenne des quantiles de la classe retenue, jamais en contradiction avec la classe H
+    tar_target(cells, {
+      d <- terra::as.data.frame(gradient_map, cells = TRUE, na.rm = TRUE)
+      if (!is.null(hydric_proba)) {
+        d$hydric <- terra::values(hydric_proba[["grad_hydrique_classe"]], mat = FALSE)[d$cell]
+      }
+      d
+    }),
     # mission 048 : bornes = quartiles des placettes IFN de toute la GRECO (pas des cellules de
     # l'emprise), pour qu'un code de type ait le meme sens dans toutes les SER de la GRECO.
     # Valeur aux placettes sur l'echelle de la carte, sans variable fine (regle des 700 m).
@@ -847,18 +856,11 @@ if (!isTRUE(cfg$demo)) {
     # parts de surface des classes H (mission 056) : en esperance des probabilites, en classe la
     # plus probable, et aux placettes IFN de la GRECO (bornes GRECO appliquees a l'Istress sans k)
     tar_target(hydric_parts, if (is.null(hydric_proba)) NULL else {
-      pn <- grep("^prob_H", names(hydric_proba), value = TRUE)
-      P <- terra::values(hydric_proba[[pn]], mat = TRUE)[cells$cell, , drop = FALSE]
-      cl <- terra::values(hydric_proba[["classe_h"]], mat = FALSE)[cells$cell]
-      fi <- terra::values(hydric_proba[["fiabilite_h"]], mat = FALSE)[cells$cell]
-      pl <- findInterval(placettes_greco$hydric[is.finite(placettes_greco$hydric)],
-                         thresholds$hydric) + 1L
-      data.frame(classe = sub("prob_", "", pn),
-                 part_esperance = as.numeric(colMeans(P)),
-                 part_plus_probable = as.numeric(table(factor(cl, seq_along(pn)))) / length(cl),
-                 part_placettes_greco = as.numeric(table(factor(pl, seq_along(pn)))) / length(pl),
-                 fiabilite_moyenne = as.numeric(tapply(fi, factor(cl, seq_along(pn)), mean)),
-                 n_cellules = length(cl))
+      xy <- sf::st_coordinates(ifn_gradients)     # x = est, y = nord (EPSG:2154)
+      e <- terra::ext(grid)
+      dans <- xy[, 1] >= e$xmin & xy[, 1] <= e$xmax & xy[, 2] >= e$ymin & xy[, 2] <= e$ymax
+      sylvostation::hydric_class_shares(hydric_proba, cells$cell, thresholds$hydric,
+                                        placettes_greco$hydric, ifn_gradients$hydric[dans])
     }),
     tar_target(type_table, {
       id <- types_finaux$raster
@@ -879,11 +881,8 @@ if (!isTRUE(cfg$demo)) {
       # fiabilite de la composante H (mission 056) : probabilite moyenne, sur les cellules du type,
       # de la classe H du type (apres fusions) ; NA sans loi de la RU ou pour la classe azonale
       if (!is.null(hydric_proba)) {
-        pn <- grep("^prob_H", names(hydric_proba), value = TRUE)
-        P <- terra::values(hydric_proba[[pn]], mat = TRUE)[cells$cell, , drop = FALSE]
-        ch <- suppressWarnings(as.integer(sub(".*H([0-9]+).*", "\\1", merged$type)))
-        ph <- ifelse(is.finite(ch), P[cbind(seq_along(ch), pmax(ch, 1L, na.rm = TRUE))], NA_real_)
-        out$fiabilite_h <- as.numeric(tapply(ph, merged$type, mean)[out$type])
+        out$fiabilite_h <- as.numeric(sylvostation::type_hydric_reliability(
+          hydric_proba, cells$cell, merged$type)[out$type])
       }
       out$n_placettes <- as.integer(table(factor(plot_types_final$type, out$type)))
       out$n_placettes[out$azonal] <- NA_integer_  # classe azonale : aucune placette typee

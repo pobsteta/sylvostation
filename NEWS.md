@@ -33,6 +33,13 @@ plus probable et une carte de **fiabilité**.
 - `config.yml` : `etp_carte: safran_rapport`, `hydrique_classe: probabiliste` (`ponctuelle` =
   retour arrière, défaut de `read_config()`), `hydrique_k: 19`. Sans RU apprise (hors ligne), la
   classe reste ponctuelle, dit par l'état de preuve.
+- Cohérence : les moyennes de gradient par type et les libellés utilisent `grad_hydrique_classe`
+  (moyenne des quantiles de la classe retenue, toujours dans ses bornes). Retour arrière :
+  `hydrique_classe: ponctuelle` avec `etp_carte: penman`, et ce couple seul.
+- `hydrique_egalite` (`seche` par défaut, `humide`, `mediane`) : règle d'égalité entre classes de
+  même probabilité maximale ; non tranchée. `type_hydric_reliability()`, `hydric_class_shares()`.
+- Corrélations de la RU apprise : 0,05 (RU de la carte contre RU de la placette, 63 placettes,
+  mission 052) ; -0,09 (prédiction hors pli contre RU observée, 64 placettes ; 0,35 sur la GRECO D).
 - Limites : la loi est la même partout (à vérifier hors GRECO D) et ne contient pas l'incertitude
   du climat ni du relief ; 15 % des cellules ont une égalité exacte entre deux classes (à égalité,
   la plus sèche) ; plancher de RU 10 mm provisoire.
