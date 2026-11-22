@@ -69,7 +69,12 @@ rapport_modele <- function() system.file("rapport", "rapport.qmd", package = "sy
 # Fichiers du modele du rapport, suivis par la cible `rapport_modele_fichiers` (mission 051) ;
 # system.file() marche avec le paquet installe comme charge par pkgload::load_all().
 fichiers_modele_rapport <- function() {
-  system.file("rapport", c("rapport.qmd", "rendre_rapport.R"), package = "sylvostation")
+  f <- system.file("rapport", c("rapport.qmd", "rendre_rapport.R"), package = "sylvostation")
+  if (length(f) != 2L || !all(nzchar(f)) || !all(file.exists(f))) {
+    stop("Modele du rapport introuvable : inst/rapport/rapport.qmd et rendre_rapport.R ",
+         "doivent exister dans le paquet sylvostation.", call. = FALSE)
+  }
+  f
 }
 
 # Emprise de demonstration : carre de 2 500 m au sud-ouest de l'emprise test
