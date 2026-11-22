@@ -25,6 +25,7 @@
 
 ## Planifié
 
+- [056](missions/056-classe-hydrique-probabiliste.md) — classe hydrique et sa fiabilité depuis la loi de la RU, ETP SAFRAN (dev, sonnet) · en cours
 
 
 
