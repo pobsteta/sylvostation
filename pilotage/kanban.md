@@ -25,6 +25,8 @@
 
 ## Planifié
 
+- [054-etp-carte-hydrique](missions/054-etp-carte-hydrique.md) · cycle 5 · dev · carte hydrique sur l'ETP SAFRAN modulée par le relief (même échelle que les bornes)
+
 - [053-stations-azonales](missions/053-stations-azonales.md) · cycle 5 · acquereur puis dev · couches alluviales, tourbeuses, éboulis ; superposition à la carte des types
 
 
