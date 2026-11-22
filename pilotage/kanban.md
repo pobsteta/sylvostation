@@ -25,10 +25,8 @@
 
 ## Planifié
 
-- [055-regle-azonale](missions/055-regle-azonale.md) · cycle 5 · dev · règle azonale de Pascal : classes alluviale et tourbeuse, annotations forêt humide, éboulis, terrasses
 
 
-- [053-stations-azonales](missions/053-stations-azonales.md) · cycle 5 · acquereur puis dev · couches alluviales, tourbeuses, éboulis ; superposition à la carte des types
 
 
 
@@ -48,6 +46,10 @@
 
 
 ## Terminé
+
+- [053-stations-azonales](missions/053-stations-azonales.md) · cycle 5 · acquereur puis dev · couches azonales (référentiels § 43) et mesure ; règle validée par Pascal
+
+- [055-regle-azonale](missions/055-regle-azonale.md) · cycle 5 · dev · classes alluviale (fond actif) et tourbeuse ; annotations forêt humide, éboulis, terrasses ; ZDH CIGAL
 
 - [054-etp-carte-hydrique](missions/054-etp-carte-hydrique.md) · cycle 5 · dev · clé etp_carte (safran_rapport = bonne échelle, désactivé par défaut jusqu'à la correction de la RU)
 
