@@ -118,6 +118,16 @@ echelle_nord <- function(r) {
   terra::sbar(d, xy = "bottomleft", type = "bar", divs = 2, below = "m", cex = 0.7)
   terra::north(xy = "topleft", type = 1, cex = 0.8)
 }
+# Titre d'une carte en panneaux (mission 051) : posé au-dessus de la zone de tracé, centré sur
+# elle, en plus petit que le titre par défaut de terra (qui recouvrait l'étiquette haute de
+# l'axe y). À appeler après terra::plot(main = "", mar = c(3, 3, 3, ...)).
+titre_carte <- function(titre) {
+  u <- graphics::par("usr")
+  # posé en coordonnées de la carte (la zone de tracé peut être plus petite que la figure,
+  # la carte gardant ses proportions) : juste au-dessus du bord haut de la carte
+  graphics::text(mean(u[1:2]), u[4] + 0.035 * (u[4] - u[3]), titre, cex = 0.8, font = 2,
+                 adj = c(0.5, 0), xpd = NA)
+}
 carte_continue <- function(r, titre, col = grDevices::hcl.colors(50, "YlGnBu", rev = TRUE)) {
   v <- terra::values(r, na.rm = TRUE)
   if (!length(v)) {
@@ -126,8 +136,9 @@ carte_continue <- function(r, titre, col = grDevices::hcl.colors(50, "YlGnBu", r
   }
   rg <- range(v)
   if (diff(rg) == 0) rg <- rg + c(-1, 1) * max(abs(rg[1]) * 0.01, 1e-6)  # valeur unique
-  terra::plot(r, main = titre, col = col, range = rg, mar = c(3, 3, 2.5, 5),
+  terra::plot(r, main = "", col = col, range = rg, mar = c(3, 3, 3, 5),
               plg = list(cex = 0.7))
+  titre_carte(titre)
   echelle_nord(r)
 }
 # Résolution de la grille : lue sur types.tif (resolution_m de config.yml), jamais figée.
@@ -607,9 +618,10 @@ for (l in ao_l) {
   niv <- terra::levels(a)[[1]]
   lib <- c(`0` = "hors zone", `1` = "dans la zone")
   levels(a) <- data.frame(id = niv[[1]], zone = lib[as.character(niv[[1]])])
-  terra::plot(a, main = paste("Applicabilité", sub("^aoa_", "", l)),
+  terra::plot(a, main = "",
               col = c(`0` = "#d95f02", `1` = "#1b9e77")[as.character(niv[[1]])],
-              mar = c(3, 3, 2.5, 6), plg = list(x = "right", cex = 0.6))
+              mar = c(3, 3, 3, 6), plg = list(x = "right", cex = 0.6))
+  titre_carte(paste("Applicabilité", sub("^aoa_", "", l)))
   echelle_nord(a)
 }
 graphics::par(op)
@@ -625,7 +637,7 @@ Gradients prédits`r if (synth) " (unités arbitraires des jeux synthétiques)" 
 
 ```{r}
 #| label: carte-gradients
-#| fig-height: 3.4
+#| fig-height: 2.8
 #| fig-width: 7
 #| fig-cap: !expr 'paste0("Gradients trophique, hydrique et bioclimatique. ", legende_crs)'
 g <- lire_raster("gradients.tif")
