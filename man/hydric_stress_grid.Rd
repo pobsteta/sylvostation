@@ -24,7 +24,7 @@ hydric_stress_grid(
   node_res = 1000,
   t_lapse = NULL,
   alt_mailles = NULL,
-  etp_carte = c("safran_rapport", "penman")
+  etp_carte = c("penman", "safran_rapport")
 )
 }
 \arguments{
@@ -71,8 +71,9 @@ ignorées (à vérifier). Exige \code{interpolation = "bilineaire"} et \code{alt
 
 \item{alt_mailles}{\code{data.frame} de \code{\link[=safran_cell_altitude]{safran_cell_altitude()}} (si \code{t_lapse}).}
 
-\item{etp_carte}{\code{"safran_rapport"} (défaut, mission 054) : ETP SAFRAN modulée par le
-rapport de Penman ; \code{"penman"} : Penman de \code{biljouR} seul (comportement d'avant 054).}
+\item{etp_carte}{\code{"penman"} (défaut) : Penman de \code{biljouR} seul (comportement d'avant 054) ;
+\code{"safran_rapport"} (mission 054) : ETP SAFRAN modulée par le rapport de Penman, la bonne
+échelle par rapport aux bornes, non activée par défaut tant que la RU apprise est trop uniforme.}
 }
 \value{
 Grille : \code{SpatRaster} \code{is_topo}, \code{nj_topo}, \code{is_plat}, \code{k_sv}, \code{ru_maille},
@@ -106,7 +107,8 @@ Météo-France du 2026-03-31 ; k de \code{\link[=solar_factor]{solar_factor()}})
 « Rayonnement visible » : il est lu ici comme le rayonnement global de courte
 longueur d'onde, \strong{à vérifier} ; la hauteur du vent \code{FF} (10 m supposés par
 \code{biljouR}) est aussi \strong{à vérifier} ;
-\item ETP du jour. \strong{Mission 054, \code{etp_carte = "safran_rapport"} (défaut)} : l'ETP SAFRAN
+\item ETP du jour. \strong{Mission 054, \code{etp_carte = "safran_rapport"} (non défaut : la bonne échelle
+par rapport aux bornes, activée avec la correction de la RU apprise)} : l'ETP SAFRAN
 (\code{ETP_Q}, Penman-Monteith FAO-56) interpolée au nœud, multipliée par le rapport
 \verb{Penman(k, T corrigée, altitude du nœud) / Penman(k = 1, T SAFRAN, altitude des mailles)}, jour par jour, \code{Penman} étant \code{biljouR::penman_pet(T, rg, wind_to_2m(FF, 10), HU, doy, latitude, altitude)} ; la carte est ainsi sur la même échelle que les bornes des
 classes, calculées aux placettes avec l'ETP SAFRAN (le Penman de 1948 seul, sans

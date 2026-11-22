@@ -27,8 +27,9 @@ provisoires) : \code{solar_linke} (3), \code{solar_albedo} (0,2), \code{solar_st
 \code{hydric_pas_k} (0,02), \code{hydric_n_controle} (30), la descente d'échelle du climat
 (mission 033, provisoires) : \code{safran_interpolation} (\code{"bilineaire"} ou \code{"proche"}),
 \code{hydric_node_res_m} (1000), \code{ru_min_placettes} (5), \code{etp_carte} (mission 054 :
-\code{"safran_rapport"} par défaut, ETP SAFRAN modulée par le rapport de Penman, ou \code{"penman"},
-Penman de \code{biljouR} seul, comportement d'avant 054), la calibration sur la GRECO
+\code{"penman"} par défaut, Penman de \code{biljouR} seul, comportement d'avant 054, ou
+\code{"safran_rapport"}, ETP SAFRAN modulée par le rapport de Penman, la bonne échelle par rapport aux
+bornes, activée avec la correction de la RU apprise), la calibration sur la GRECO
 (mission 035, provisoires) : \code{litho_min_cover} (0,5), \code{litho_encoding_k} (10), \code{soilgrids_ph} (\code{TRUE}), \code{cv_block_m} (\code{NULL} : portée
 estimée de la réponse) \code{cv_block_sensibilite_m} (8 358 m) et \code{cv_min_blocs_par_pli} (4),
 les choix de la mission 039 : \code{climat_temperature} (\code{"corrigee"} ou \code{"bilineaire"}),

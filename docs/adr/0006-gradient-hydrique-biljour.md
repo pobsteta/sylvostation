@@ -52,7 +52,11 @@ Frugale : une chaîne plus longue, et une dépendance de plus.
   (+11,6 d'Istress).
 - **Décision (orchestrateur, en délégation, 2026-11-22).** ETP de la carte = ETP SAFRAN
   interpolée × Penman(k, T corrigée) / Penman(k = 1, T SAFRAN), jour par jour ; clé
-  `etp_carte` de `config.yml` (`safran_rapport` par défaut, `penman` pour l'ancien calcul).
+  `etp_carte` de `config.yml`. **Défaut : `penman` (ancien calcul, carte inchangée)**, par
+  décision de Pascal du 2026-11-22 : `safran_rapport` est la bonne échelle par rapport aux
+  bornes, mais reste désactivé tant que la RU apprise est trop uniforme (r = 0,05 ; mesuré : carte
+  H1/H2/H3/H4 = 5/30/45/19 % contre 35/30/25/10 % pour les placettes) ; il sera activé en même
+  temps que la correction de la RU.
   Placettes, bornes, modèle régional et typologie inchangés.
 - **Le crible FRANCE.** *Frugale* : une seule clé, un rapport au lieu d'un nouveau modèle d'ETP.
   *Responsable* : la carte et les bornes partagent l'échelle de l'ETP SAFRAN. *Anticiper* :

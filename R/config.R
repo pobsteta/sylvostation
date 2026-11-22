@@ -21,8 +21,9 @@
 #'   `hydric_pas_k` (0,02), `hydric_n_controle` (30), la descente d'échelle du climat
 #'   (mission 033, provisoires) : `safran_interpolation` (`"bilineaire"` ou `"proche"`),
 #'   `hydric_node_res_m` (1000), `ru_min_placettes` (5), `etp_carte` (mission 054 :
-#'   `"safran_rapport"` par défaut, ETP SAFRAN modulée par le rapport de Penman, ou `"penman"`,
-#'   Penman de `biljouR` seul, comportement d'avant 054), la calibration sur la GRECO
+#'   `"penman"` par défaut, Penman de `biljouR` seul, comportement d'avant 054, ou
+#'   `"safran_rapport"`, ETP SAFRAN modulée par le rapport de Penman, la bonne échelle par rapport aux
+#'   bornes, activée avec la correction de la RU apprise), la calibration sur la GRECO
 #'   (mission 035, provisoires) : `litho_min_cover` (0,5), `litho_encoding_k` (10), `soilgrids_ph` (`TRUE`), `cv_block_m` (`NULL` : portée
 #'   estimée de la réponse) `cv_block_sensibilite_m` (8 358 m) et `cv_min_blocs_par_pli` (4),
 #'   les choix de la mission 039 : `climat_temperature` (`"corrigee"` ou `"bilineaire"`),
@@ -120,7 +121,7 @@ read_config <- function(path = "config.yml") {
   # descente d'echelle du climat SAFRAN (mission 033), valeurs provisoires
   safran_interpolation = "bilineaire", hydric_node_res_m = 1000, ru_min_placettes = 5L,
   # ETP de la carte hydrique (mission 054) : ETP SAFRAN x rapport de Penman, ou Penman seul
-  etp_carte = "safran_rapport",
+  etp_carte = "penman",
   # calibration sur la GRECO (mission 035), valeurs provisoires : part minimale du disque de
   # 700 m couverte par la geologie, poids (en placettes) de la moyenne generale dans
   # l'encodage de la lithologie

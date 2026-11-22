@@ -367,7 +367,7 @@ test_that("hydric_stress_grid : k = 1 donne le plat ; versant sud > plat > versa
   c0 <- centre_maille_l93(9640, 23690)
   k <- grille_k(c0[1], c0[2], rbind(K_SUD, 1, 1, K_NORD))
   ru <- data.frame(maille = "9640_23690", ru_mm = 100)
-  h <- hydric_stress_grid(k, ru, s, n_controle = 4, etp_carte = "penman")   # ETP d'avant 054
+  h <- hydric_stress_grid(k, ru, s, n_controle = 4)   # defaut penman = ETP avant 054
   expect_s4_class(h, "SpatRaster")
   expect_identical(names(h), c("is_topo", "nj_topo", "is_plat", "k_sv", "ru_maille",
                                "grad_hydrique_carte"))
@@ -595,7 +595,7 @@ test_that("hydric_stress_grid : points directs = biljou_run", {
   terra::values(k) <- vapply(1:12, function(j) base * (1 + 0.1 * cos(j)), numeric(terra::ncell(k)))
   names(k) <- sprintf("k_%02d", 1:12)
   ru <- data.frame(maille = c(a$maille, b$maille), ru_mm = c(70, 130))
-  h1 <- hydric_stress_grid(k, ru, s, n_controle = 3, etp_carte = "penman")
+  h1 <- hydric_stress_grid(k, ru, s, n_controle = 3)
   expect_identical(sort(attr(h1, "ecart")$maille), sort(c(a$maille, b$maille)))
   # reference lente : meteo de la maille la plus proche (avant 033)
   # points precis : l'indice direct est celui de biljou_run (reference lente), a 1e-12 pres
@@ -603,7 +603,7 @@ test_that("hydric_stress_grid : points directs = biljou_run", {
   g <- sf::st_as_sf(data.frame(id = 1:2, x = xy[, 1], y = xy[, 2]),
                     coords = c("x", "y"), crs = 2154)
   g$loc_precision_m <- 5
-  pr <- hydric_stress_grid(k, ru, s, points = g, interpolation = "proche", etp_carte = "penman")
+  pr <- hydric_stress_grid(k, ru, s, points = g, interpolation = "proche")
   Kp <- terra::extract(k, xy)[, names(k)]
   for (i in 1:2) {
     mm <- list(a, b)[[i]]
@@ -634,7 +634,8 @@ test_that("hydric_stress_grid (mission 054) : k = 1 donne l'ETP SAFRAN interpole
   sm <- sm[order(sm$DATE), ]
   # (1) k = 1 partout : ETP de la carte = ETP SAFRAN, donc BILJOU sur la colonne ETP
   k1 <- grille_k(c0[1], c0[2], matrix(1, 4, 12))
-  h1 <- hydric_stress_grid(k1, ru, s, n_controle = 0, interpolation = "proche")
+  h1 <- hydric_stress_grid(k1, ru, s, n_controle = 0, interpolation = "proche",
+                           etp_carte = "safran_rapport")
   expect_identical(attr(h1, "parametres")$etp_carte, "safran_rapport")
   met <- biljouR::safran_to_meteo(sm, cols = list(date = "DATE", rain_liq = "PRELIQ",
                                                   rain_sol = "PRENEI", pet = "ETP"))
@@ -643,11 +644,12 @@ test_that("hydric_stress_grid (mission 054) : k = 1 donne l'ETP SAFRAN interpole
   expect_equal(unname(v1[, "is_topo"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-12)
   expect_equal(unname(v1[, "is_plat"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-12)
   # bilineaire au centre d'une maille : meme serie (poids 1 sur la maille)
-  hb <- hydric_stress_grid(k1, ru, s, n_controle = 0)
+  hb <- hydric_stress_grid(k1, ru, s, n_controle = 0, etp_carte = "safran_rapport")
   expect_equal(unname(terra::values(hb)[, "is_plat"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-9)
   # (2) k = 1,3 partout : ETP = ETP SAFRAN x Penman(k) / Penman(k = 1), jour par jour
   k13 <- grille_k(c0[1], c0[2], matrix(1.3, 4, 12))
-  h13 <- hydric_stress_grid(k13, ru, s, n_controle = 0, interpolation = "proche")
+  h13 <- hydric_stress_grid(k13, ru, s, n_controle = 0, interpolation = "proche",
+                            etp_carte = "safran_rapport")
   lat <- sf::st_coordinates(sf::st_transform(sf::st_sfc(sf::st_point(c0), crs = 2154), 4326))[2]
   doy <- as.integer(format(as.Date(as.character(sm$DATE), "%Y%m%d"), "%j"))
   mois <- as.integer(substr(as.character(sm$DATE), 5, 6))
@@ -671,8 +673,23 @@ test_that("hydric_stress_grid (mission 054) : k = 1 donne l'ETP SAFRAN interpole
                                 unname(v13[, "is_plat"]))))
   sans <- as.data.frame(s)
   sans$ETP <- NULL
-  expect_warning(hs <- hydric_stress_grid(k13, ru, sans, n_controle = 0, interpolation = "proche"),
+  expect_warning(hs <- hydric_stress_grid(k13, ru, sans, n_controle = 0, interpolation = "proche",
+                                      etp_carte = "safran_rapport"),
                  "ETP SAFRAN absente")
   expect_equal(terra::values(hs), terra::values(hp))
   expect_error(hydric_stress_grid(k13, ru, s, etp_carte = "autre"), "arg")
+})
+
+test_that("hydric_stress_grid (mission 054) : le defaut est penman, identique a l'explicite, different de safran_rapport", {
+  skip_if_not_installed("biljouR")
+  s <- safran12()
+  c0 <- centre_maille_l93(9640, 23690)
+  k <- grille_k(c0[1], c0[2], rbind(K_SUD, 1, 1, K_NORD))
+  ru <- data.frame(maille = "9640_23690", ru_mm = 100)
+  hd <- hydric_stress_grid(k, ru, s, n_controle = 0)
+  hp <- hydric_stress_grid(k, ru, s, n_controle = 0, etp_carte = "penman")
+  hr <- hydric_stress_grid(k, ru, s, n_controle = 0, etp_carte = "safran_rapport")
+  expect_identical(attr(hd, "parametres")$etp_carte, "penman")
+  expect_identical(terra::values(hd), terra::values(hp))      # strictement l'ancien calcul
+  expect_false(isTRUE(all.equal(terra::values(hd)[, "is_plat"], terra::values(hr)[, "is_plat"])))
 })

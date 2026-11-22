@@ -706,15 +706,16 @@ grandes ondes y utilise un rayonnement extraterrestre horizontal, plafonné à 1
 diagnostic 052 a mesuré que le Penman de 1948 de `biljouR` (sans résistance de surface) dépasse
 l'ETP SAFRAN de 16 à 20 % sur les mailles de la GRECO D, alors que les placettes (donc les
 bornes des classes) utilisent l'ETP SAFRAN : la carte et les bornes n'étaient pas à la même
-échelle (écart de +11,6 d'Istress). Le point 3 devient, par défaut (`etp_carte:
-safran_rapport`) : ETP(x, d) = ETP_SAFRAN(nœud, d) × Penman(k(x), T corrigée, altitude du nœud)
+échelle (écart de +11,6 d'Istress). Le point 3 devient, avec `etp_carte:
+safran_rapport` (la bonne échelle par rapport aux bornes ; **désactivé par défaut** tant que la RU apprise est trop uniforme, activé en même temps que la correction de la RU, décision de Pascal du 2026-11-22) : ETP(x, d) = ETP_SAFRAN(nœud, d) × Penman(k(x), T corrigée, altitude du nœud)
 / Penman(k = 1, T SAFRAN, altitude des mailles), jour par jour. Sans correction de température
 et pour k = 1, le rapport vaut 1 : l'ETP est l'ETP SAFRAN interpolée ; l'écart `is_topo -
 is_plat` reste purement topographique. Le plat de référence (`is_plat`) est la même formule
 à k = 1 (le rapport ne garde alors que l'effet de la température corrigée). `etp_carte:
-penman` rend l'ancien calcul. **Limite mesurée en 052 :** la RU apprise est trop uniforme
-(r = 0,05 aux placettes) ; la carte penche vers l'humide, ce qui n'est pas un défaut de cet
-avenant. La modulation par le rapport suppose que le Penman de `biljouR` rend bien la
+penman` (défaut) garde l'ancien calcul. **Limite mesurée en 052 et 054 :** la RU apprise est trop uniforme
+(r = 0,05 aux placettes) ; avec `safran_rapport`, la carte passe à H1/H2/H3/H4 = 5/30/45/19 %
+contre 35/30/25/10 % pour les placettes. Avec `penman`, l'ETP de la carte est 16 à 20 % au-dessus de
+celle des bornes, écart compensé par hasard par la RU trop uniforme (diagnostic 052). La modulation par le rapport suppose que le Penman de `biljouR` rend bien la
 sensibilité relative de l'ETP à k : **à vérifier** (le terme aérodynamique n'est pas modulé).
 
 **Ce que la méthode ne capte pas (limites).** (a) Les apports latéraux et l'engorgement des

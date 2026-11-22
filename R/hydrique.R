@@ -861,7 +861,8 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #'    « Rayonnement visible » : il est lu ici comme le rayonnement global de courte
 #'    longueur d'onde, **à vérifier** ; la hauteur du vent `FF` (10 m supposés par
 #'    `biljouR`) est aussi **à vérifier** ;
-#' 2. ETP du jour. **Mission 054, `etp_carte = "safran_rapport"` (défaut)** : l'ETP SAFRAN
+#' 2. ETP du jour. **Mission 054, `etp_carte = "safran_rapport"` (non défaut : la bonne échelle
+#'    par rapport aux bornes, activée avec la correction de la RU apprise)** : l'ETP SAFRAN
 #'    (`ETP_Q`, Penman-Monteith FAO-56) interpolée au nœud, multipliée par le rapport
 #'    `Penman(k, T corrigée, altitude du nœud) / Penman(k = 1, T SAFRAN, altitude des
 #'    mailles)`, jour par jour, `Penman` étant `biljouR::penman_pet(T, rg, wind_to_2m(FF, 10),
@@ -929,8 +930,9 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #'   l'altitude de Penman est `z_nœud`. Gradient constant chaque jour : inversions hivernales
 #'   ignorées (à vérifier). Exige `interpolation = "bilineaire"` et `altitude`.
 #' @param alt_mailles `data.frame` de [safran_cell_altitude()] (si `t_lapse`).
-#' @param etp_carte `"safran_rapport"` (défaut, mission 054) : ETP SAFRAN modulée par le
-#'   rapport de Penman ; `"penman"` : Penman de `biljouR` seul (comportement d'avant 054).
+#' @param etp_carte `"penman"` (défaut) : Penman de `biljouR` seul (comportement d'avant 054) ;
+#'   `"safran_rapport"` (mission 054) : ETP SAFRAN modulée par le rapport de Penman, la bonne
+#'   échelle par rapport aux bornes, non activée par défaut tant que la RU apprise est trop uniforme.
 #' @param node_res Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).
 #'   L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
 #'   provisoires : à vérifier.
@@ -957,7 +959,7 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
                                n_controle = 30, seed = 1, k_methode = attr(k, "methode"),
                                interpolation = c("bilineaire", "proche"), node_res = 1000,
                                t_lapse = NULL, alt_mailles = NULL,
-                               etp_carte = c("safran_rapport", "penman")) {
+                               etp_carte = c("penman", "safran_rapport")) {
   interpolation <- match.arg(interpolation)
   etp_carte <- match.arg(etp_carte)
   corr_t <- !is.null(t_lapse)

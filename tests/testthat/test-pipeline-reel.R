@@ -851,6 +851,8 @@ test_that("evidence_table_real : le texte de la ligne 6 bis suit etp_carte (miss
   f$etp_carte <- "penman"
   b <- d6(f)
   expect_false(grepl("RU apprise est trop uniforme", b, fixed = TRUE))
+  expect_match(b, "16 \u00e0 20 % au-dessus", fixed = TRUE)   # ecart connu declare
+  expect_match(b, "compens\u00e9 par hasard", fixed = TRUE)
   expect_match(b, "ETP de Penman (biljouR)", fixed = TRUE)
 })
 
