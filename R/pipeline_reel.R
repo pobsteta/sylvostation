@@ -1261,7 +1261,8 @@ real_type_legend <- function(legend, labels = NULL) {
 #'   `n_types`, `azonal` (logique, mission 055), `azonal_resume` (texte) et `zdh_hors_couverture` (logique), `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_carte` (`"apprise"` ou `"maille"` : la RU réellement utilisée par la carte), `ru_origine` (texte), `ecart_moyen_abs`,
-#'   `ecart_max_abs`, `n_controle`, `etp_carte` (mission 054 : `"penman"` ou `"safran_rapport"`). Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
+#'   `ecart_max_abs`, `n_controle`, `etp_carte` (mission 054 : `"penman"` ou `"safran_rapport"`), `hydrique_classe` (mission 056 :
+#'   `"probabiliste"` si la carte a la loi de la RU), `hydrique_classe_demandee`, `hydrique_k` et `ru_loi_couverture` (calage de l'intervalle à 80 %). Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
 #'   que la carte n'a pas été calculée.
 #' @return Un `data.frame` : `etape`, `etat`, `dans_ce_run`, `detail`.
 #' @examples
@@ -1406,6 +1407,8 @@ evidence_table_real <- function(f) {
     return(e(etape, "non ex\u00e9cut\u00e9", "Carte hydrique non calcul\u00e9e.", dans = "non"))
   }
   chiffre <- function(x) if (is.null(x) || !length(x) || is.na(x)) "NA" else format(signif(x, 3))
+  pc <- function(x) if (is.null(x) || !length(x) || is.na(x)) "NA" else
+    paste0(format(round(100 * x, 1), decimal.mark = ",", trim = TRUE), " %")
   rapport <- identical(f$etp_carte, "safran_rapport")   # mission 054
   quoi <- switch(m,
     biljou_topo = if (rapport) paste0(
@@ -1435,13 +1438,33 @@ evidence_table_real <- function(f) {
     if (rapport) paste0(
       "ETP de la carte (mission 054) : ETP SAFRAN interpol\u00e9e x Penman(k, T corrig\u00e9e) / ",
       "Penman(k = 1, T SAFRAN), jour par jour, donc sur la m\u00eame \u00e9chelle d'ETP que les bornes ",
-      "(calcul\u00e9es aux placettes avec l'ETP SAFRAN) ; `etp_carte: penman` est le d\u00e9faut (ancien calcul). ",
+      "(calcul\u00e9es aux placettes avec l'ETP SAFRAN) ; ETP de ce run : `etp_carte: safran_rapport`. ",
       "Les bornes hydriques sont les quartiles de l'Istress des placettes IFN de la GRECO (mission ",
-      "048), appliqu\u00e9s \u00e0 une carte dont l'Istress est calcul\u00e9 avec k. Reste un \u00e9cart ",
-      "de RU : la RU apprise est trop uniforme (r = 0,05 aux placettes, mission 052), ce qui ",
-      "penche la carte vers l'humide (H3 et H4 sur-repr\u00e9sent\u00e9es, H1 sous-repr\u00e9sent\u00e9e face aux placettes) ; cet ",
-      "\u00e9cart peut changer les fusions de types rares (merge_rare) ; le calcul n'est pas ",
-      "corrig\u00e9. ") else paste0(
+      "048), appliqu\u00e9s \u00e0 une carte dont l'Istress est calcul\u00e9 avec k. ",
+      if (identical(f$hydrique_classe_demandee, "probabiliste") &&
+          !identical(f$hydrique_classe, "probabiliste")) paste0(
+        "Classe hydrique probabiliste demand\u00e9e (mission 056) mais non appliqu\u00e9e : sans RU apprise ni ",
+        "validation crois\u00e9e de la RU (hors ligne), la loi de la RU n'existe pas ; classe hydrique ponctuelle. ",
+        "Reste un \u00e9cart de RU : la RU de la carte est trop uniforme, ce qui penche la carte vers ",
+        "l'humide ; le calcul n'est pas corrig\u00e9. ") else
+      if (identical(f$hydrique_classe, "probabiliste")) paste0(
+        "Classe hydrique probabiliste (mission 056) : la RU apprise est trop uniforme pour \u00eatre lue ",
+        "comme un nombre (r = 0,05 entre la RU de la carte et la RU de la placette, 63 placettes de ",
+        "l'emprise, mission 052 ; r = -0,09 entre la pr\u00e9diction hors pli et la RU observ\u00e9e, 64 ",
+        "placettes de l'emprise, et 0,35 sur toute la GRECO D, mission 056) ; sa loi dans chaque cellule est la ",
+        "pr\u00e9diction plus les r\u00e9sidus de la validation crois\u00e9e par blocs (", chiffre(f$hydrique_k),
+        " quantiles \u00e9quiprobables, intervalle \u00e0 80 % : ", pc(f$ru_loi_couverture),
+        " des placettes dedans, hors bloc, tous plis), l'Istress est calcul\u00e9 pour chaque quantile, la classe H ",
+        "d'une cellule est la plus probable et la carte de fiabilit\u00e9 donne sa probabilit\u00e9. ",
+        "L'incertitude de la RU est ainsi dite, non corrig\u00e9e : la loi est la m\u00eame partout ",
+        "(\u00e9cart constant, \u00e0 v\u00e9rifier hors de la GRECO D) et ne contient pas l'incertitude du climat ",
+        "ni du relief. ") else paste0(
+        "Reste un \u00e9cart ",
+        "de RU : la RU apprise est trop uniforme (r = 0,05 entre la RU de la carte et celle de la ",
+        "placette, 63 placettes, mission 052), ce qui ",
+        "penche la carte vers l'humide (H3 et H4 sur-repr\u00e9sent\u00e9es, H1 sous-repr\u00e9sent\u00e9e face aux placettes) ; cet ",
+        "\u00e9cart peut changer les fusions de types rares (merge_rare) ; le calcul n'est pas ",
+        "corrig\u00e9. ")) else paste0(
       "ETP de la carte : Penman de biljouR (`etp_carte: penman`), environ 16 \u00e0 20 % au-dessus de ",
       "l'ETP SAFRAN utilis\u00e9e pour les bornes, \u00e9cart compens\u00e9 par hasard par la RU trop ",
       "uniforme (diagnostic 052) ; `etp_carte: safran_rapport` donnera la bonne \u00e9chelle, \u00e0 activer avec la ",

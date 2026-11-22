@@ -71,11 +71,24 @@ hydric_n_controle: 30
 safran_interpolation: bilineaire
 # ETP de la carte hydrique (mission 054). safran_rapport = ETP SAFRAN interpolée x rapport
 # Penman(k, T corrigée) / Penman(k = 1, T SAFRAN) : c'est la BONNE échelle par rapport aux bornes
-# des classes (calculées aux placettes avec l'ETP SAFRAN). Il reste désactivé par défaut tant que
-# la RU apprise est trop uniforme (r = 0,05 ; mesure 054 : la carte passe à H1/H2/H3/H4 =
-# 5/30/45/19 % contre 35/30/25/10 % pour les placettes) ; il sera activé en même temps que la
-# correction de la RU (décision de Pascal, 2026-11-22). penman = Penman de biljouR seul (avant 054).
-etp_carte: penman
+# des classes (calculées aux placettes avec l'ETP SAFRAN). Activé en même temps que la correction
+# de la RU (mission 056, décision de Pascal du 2026-11-22) : seul, il rendait la carte trop humide
+# (r = 0,05 ; mesure 054 : H1/H2/H3/H4 = 5/30/45/19 % contre 35/30/25/10 % pour les placettes).
+# La valeur par défaut de read_config() reste penman (Penman de biljouR seul, avant 054).
+etp_carte: safran_rapport
+# Mission 056 (décision de Pascal du 2026-11-22, « B ») : la RU apprise n'a pas de compétence locale ;
+# la carte donne la loi de la RU (quantiles des résidus de la validation croisée par blocs), la
+# probabilité de chaque classe H et la classe la plus probable, avec une carte de fiabilité.
+# RETOUR ARRIÈRE : le couple `hydrique_classe: ponctuelle` ET `etp_carte: penman`, et lui seul,
+# redonne la carte d'avant la mission 056 (RU apprise ponctuelle, Penman seul). `ponctuelle` avec
+# `safran_rapport` donne la carte d'avant 056 mais à l'échelle de l'ETP SAFRAN : trop humide (054).
+hydrique_classe: probabiliste
+hydrique_k: 19          # quantiles équiprobables de la RU (niveaux (j - 0,5) / k)
+# Égalité entre deux classes de même probabilité maximale (15 % des cellules en D11) :
+#   seche = la plus sèche (valeur actuelle) ; humide = la plus humide ;
+#   mediane = la classe ex aequo la plus proche de celle qui contient la RU médiane de la loi.
+# Décision de Pascal du 2026-11-22 : la plus sèche (seche), par prudence pour le choix des essences.
+hydrique_egalite: seche
 # NB (mission 035) : en mode « proche », la maille est reconstruite par un raster de 1 km reprojeté :
 # 3,8 % des placettes de la GRECO D (109 sur 2 894) reçoivent la maille voisine (jusqu'à 2,5 °C d'écart).
 hydric_node_res_m: 1000

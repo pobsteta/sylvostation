@@ -825,15 +825,22 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
   stats::approx(x[ok], y[ok], xout = xout, rule = 2, ties = mean)$y
 }
 
-# Table (RU x k) : lineaire en k pour chaque RU, puis lineaire en RU.
+# Table (RU x k) : lineaire en k pour chaque RU, puis lineaire en RU. `uc` : vecteur (une RU par
+# ligne) ou matrice (plusieurs RU par ligne, mission 056) ; la table en k n'est calculee qu'une fois.
 .interp_table <- function(knodes, U, tab, kc, uc) {
   V <- matrix(NA_real_, length(kc), length(U))
   for (j in seq_along(U)) V[, j] <- .interp1(knodes, tab[j, ], kc)
-  if (length(U) == 1L) return(V[, 1])
-  j <- findInterval(uc, U, all.inside = TRUE)
-  t <- pmin(pmax((uc - U[j]) / (U[j + 1] - U[j]), 0), 1)
-  n <- seq_along(kc)
-  V[cbind(n, j)] * (1 - t) + V[cbind(n, j + 1)] * t
+  une <- function(u) {
+    if (length(U) == 1L) return(V[, 1])
+    j <- findInterval(u, U, all.inside = TRUE)
+    t <- pmin(pmax((u - U[j]) / (U[j + 1] - U[j]), 0), 1)
+    n <- seq_along(kc)
+    V[cbind(n, j)] * (1 - t) + V[cbind(n, j + 1)] * t
+  }
+  if (!is.matrix(uc)) return(une(uc))
+  out <- matrix(NA_real_, nrow(uc), ncol(uc))
+  for (q in seq_len(ncol(uc))) out[, q] <- une(uc[, q])
+  out
 }
 
 #' Carte de l'indice de contrainte hydrique à la maille de sortie : BILJOU modulé par le rayonnement
@@ -933,13 +940,22 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #' @param etp_carte `"penman"` (défaut) : Penman de `biljouR` seul (comportement d'avant 054) ;
 #'   `"safran_rapport"` (mission 054) : ETP SAFRAN modulée par le rapport de Penman, la bonne
 #'   échelle par rapport aux bornes, non activée par défaut tant que la RU apprise est trop uniforme.
+#' @param ru_decalages `NULL` (défaut, RU ponctuelle seule) ou vecteur croissant de décalages
+#'   (mm) de la RU, par exemple les quantiles des résidus de [ru_residual_law()] (mission 056) :
+#'   l'Istress est aussi calculé pour la RU `max(ru + décalage, ru_plancher)` de chaque cellule,
+#'   sur la même table BILJOU (seule la table (RU x k) est élargie, pas de nouvelle passe de
+#'   calcul par décalage). Grille seulement. Les couches sont rendues dans l'attribut
+#'   `grad_quantiles` (`gq01`... = -Istress, plus haut = plus humide).
+#' @param ru_plancher RU minimale (mm) des RU décalées (10 mm = pas des nœuds de RU,
+#'   provisoire : à vérifier).
 #' @param node_res Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).
 #'   L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
 #'   provisoires : à vérifier.
 #' @return Grille : `SpatRaster` `is_topo`, `nj_topo`, `is_plat`, `k_sv`, `ru_maille`,
 #'   `grad_hydrique_carte` (= `-is_topo`, plus haut = plus humide). Points : `points` avec ces
 #'   colonnes et `maille_safran`. Attributs `methode`, `k_methode`, `ecart`, `mailles`,
-#'   `parametres`, `sens`, `repli`.
+#'   `parametres`, `sens`, `repli` ; avec `ru_decalages` : `grad_quantiles` (`SpatRaster`) et
+#'   `ru_decalages` (liste `decalages`, `plancher`).
 #' @examples
 #' \donttest{
 #' s <- read_safran(system.file("extdata", "safran_sim2_12mailles_extrait.csv",
@@ -959,9 +975,22 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
                                n_controle = 30, seed = 1, k_methode = attr(k, "methode"),
                                interpolation = c("bilineaire", "proche"), node_res = 1000,
                                t_lapse = NULL, alt_mailles = NULL,
-                               etp_carte = c("penman", "safran_rapport")) {
+                               etp_carte = c("penman", "safran_rapport"),
+                               ru_decalages = NULL, ru_plancher = 10) {
   interpolation <- match.arg(interpolation)
   etp_carte <- match.arg(etp_carte)
+  nq <- length(ru_decalages)
+  if (nq) {
+    if (!is.numeric(ru_decalages) || anyNA(ru_decalages) || is.unsorted(ru_decalages)) {
+      stop("`ru_decalages` doit \u00eatre un vecteur num\u00e9rique croissant, sans NA.", call. = FALSE)
+    }
+    if (!is.numeric(ru_plancher) || length(ru_plancher) != 1L || !(ru_plancher > 0)) {
+      stop("`ru_plancher` doit \u00eatre un nombre positif (mm).", call. = FALSE)
+    }
+    if (!is.null(points)) {
+      stop("`ru_decalages` n'existe que pour la grille (pas pour des points).", call. = FALSE)
+    }
+  }
   corr_t <- !is.null(t_lapse)
   if (corr_t) {
     if (is.list(t_lapse)) t_lapse <- t_lapse$gradient
@@ -1047,9 +1076,17 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     attr(out, "parametres") <- param
     attr(out, "sens") <- .SENS_HYDRIQUE
     attr(out, "repli") <- repli
+    if (nq && !pts && !is.null(gq)) {
+      g <- terra::rast(k, nlyrs = nq)
+      terra::values(g) <- gq
+      names(g) <- sprintf("gq%02d", seq_len(nq))
+      attr(out, "grad_quantiles") <- g
+      attr(out, "ru_decalages") <- list(decalages = ru_decalages, plancher = ru_plancher)
+    }
     out
   }
   res <- matrix(NA_real_, nrow(K), length(noms), dimnames = list(NULL, noms))
+  gq <- if (nq && !pts) matrix(NA_real_, nrow(K), nq) else NULL
 
   raison <- NULL
   if (is.null(safran)) raison <- "climat SAFRAN absent"
@@ -1247,7 +1284,8 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     if (sum(w) <= 0) w <- rep(1, 12)
     w <- w / sum(w)
     kc <- as.numeric(K[i, , drop = FALSE] %*% w)
-    U <- sort(unique(ru_c[i]))
+    ruq <- if (nq) pmax(outer(ru_c[i], ru_decalages, "+"), ru_plancher) else NULL
+    U <- sort(unique(c(ru_c[i], ruq)))
     if (!is.data.frame(ru) && length(U) > 1L) {
       U <- seq(pas_ru * floor(min(U) / pas_ru), pas_ru * ceiling(max(U) / pas_ru), by = pas_ru)
       U <- U[U > 0]
@@ -1315,6 +1353,7 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     tab_nj <- cbind(tab_nj, plat[, "nj"])
     o$is_topo <- .interp_table(knodes, U, tab_is, kc, ru_c[i])
     o$nj_topo <- .interp_table(knodes, U, tab_nj, kc, ru_c[i])
+    if (nq) o$is_q <- .interp_table(knodes, U, tab_is, kc, ruq)
     o$n_noeuds_k <- length(knodes)
     # ecart a un calcul direct sur les cellules de controle de l'unite
     o$ctl <- ctl
@@ -1335,6 +1374,7 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     res[o$i, "is_plat"] <- o$is_plat
     res[o$i, "is_topo"] <- o$is_topo
     res[o$i, "nj_topo"] <- o$nj_topo
+    if (nq) gq[o$i, ] <- -o$is_q
     if (length(o$ctl)) {
       ctl_ids <- c(ctl_ids, o$ctl)
       ctl_dir <- c(ctl_dir, o$direct)
@@ -1508,4 +1548,219 @@ ru_fill_by_cell <- function(ru, ru_mailles, safran) {
   names(out) <- "ru_carte"
   attr(out, "part_completee") <- length(manque) / max(1, length(v))
   out
+}
+
+#' Loi de la réserve utile apprise : décalages des quantiles des résidus de validation croisée
+#'
+#' Mission 056 (décision de Pascal du 2026-11-22). La RU apprise ([fit_gradient()]) n'a pas de
+#' compétence locale (r = 0,05 aux placettes de l'emprise) : la carte hydrique ne doit pas la
+#' présenter comme un nombre. Sa **loi** en chaque cellule est la prédiction plus les
+#' résidus de validation croisée spatiale par blocs ([spatial_cv()], résidu = observé - prédit
+#' hors bloc). Ces résidus sont ceux de placettes localisées à 700 m près : ils contiennent
+#' l'incertitude de la RU à l'échelle de la cellule, sans variable fine.
+#'
+#' La loi est la même partout (écart constant), choisie contre trois variantes mesurées en
+#' validation croisée par blocs sur la GRECO D (calage de l'intervalle à 80 %, sans fuite :
+#' les quantiles viennent des résidus des autres plis) : résidus par lithologie, résidus
+#' normalisés par l'écart-type de la forêt, forêt de quantiles (`ranger`, `quantreg`).
+#' Toutes calent à 78-80 % ; la plus simple, qui ne coûte rien à la carte, est retenue.
+#'
+#' @param cv Résultat de [spatial_cv()] (éléments `predictions` avec `observe`, `predit`, et
+#'   `plis`).
+#' @param k Nombre de quantiles (19 par défaut) : niveaux au milieu de `k` tranches de même
+#'   probabilité, `(j - 0,5) / k`. Avec `k` impair, le niveau 0,5 en fait partie.
+#' @param niveau Niveau de l'intervalle dont on mesure le calage (0,8).
+#' @return Une liste : `k`, `probs`, `decalages` (mm, croissants), `n`, `ecart_type_mm`,
+#'   `biais_mm`, `niveau`, `calage` (`data.frame` : `pli`, `n`, `couverture`), `couverture`
+#'   (part des placettes dans l'intervalle à `niveau`, tous plis), `largeur_moyenne_mm`,
+#'   `statut`.
+#' @examples
+#' set.seed(1)
+#' cv <- list(predictions = data.frame(observe = rnorm(200, 100, 50), predit = 100,
+#'                                     sd = 1, pli = rep(1:5, 40)),
+#'            plis = rep(1:5, 40))
+#' ru_residual_law(cv, k = 9)$couverture
+#' @export
+ru_residual_law <- function(cv, k = 19L, niveau = 0.8) {
+  p <- cv$predictions
+  if (is.null(p) || !all(c("observe", "predit") %in% names(p))) {
+    stop("`cv` doit venir de spatial_cv() (predictions$observe, predictions$predit).", call. = FALSE)
+  }
+  if (!is.numeric(k) || length(k) != 1L || k < 3 || k != round(k)) {
+    stop("`k` doit \u00eatre un entier >= 3.", call. = FALSE)
+  }
+  if (!is.numeric(niveau) || length(niveau) != 1L || niveau <= 0 || niveau >= 1) {
+    stop("`niveau` doit \u00eatre dans ]0 ; 1[.", call. = FALSE)
+  }
+  plis <- if (!is.null(cv$plis)) cv$plis else p$pli
+  res <- p$observe - p$predit
+  ok <- is.finite(res)
+  if (sum(ok) < 30L) stop("Moins de 30 r\u00e9sidus de validation crois\u00e9e.", call. = FALSE)
+  k <- as.integer(k)
+  probs <- (seq_len(k) - 0.5) / k
+  bornes <- c((1 - niveau) / 2, 1 - (1 - niveau) / 2)
+  dans <- rep(NA, length(res))
+  larg <- numeric(0)
+  for (f in unique(plis[ok])) {
+    te <- ok & plis == f
+    q <- stats::quantile(res[ok & plis != f], bornes, names = FALSE)
+    dans[te] <- res[te] >= q[1] & res[te] <= q[2]
+    larg <- c(larg, q[2] - q[1])
+  }
+  calage <- do.call(rbind, lapply(sort(unique(plis[ok])), function(f) {
+    i <- ok & plis == f
+    data.frame(pli = f, n = sum(i), couverture = mean(dans[i]))
+  }))
+  list(k = k, probs = probs, decalages = stats::quantile(res[ok], probs, names = FALSE),
+       n = sum(ok), ecart_type_mm = stats::sd(res[ok]), biais_mm = mean(res[ok]),
+       niveau = niveau, calage = calage, couverture = mean(dans[ok]),
+       largeur_moyenne_mm = mean(larg),
+       statut = "provisoire (mission 056) : loi de l'ecart constant, a verifier hors GRECO D")
+}
+
+#' Probabilité de chaque classe hydrique par cellule
+#'
+#' Mission 056. L'indice -Istress croît avec la RU (BILJOU, à climat donné) : l'Istress calculé
+#' pour `k` quantiles équiprobables de la RU ([ru_residual_law()], [hydric_stress_grid()]) donne
+#' directement la loi du gradient hydrique de la cellule. La probabilité d'une classe est la part
+#' des `k` quantiles qui y tombent (bornes GRECO du pipeline ; une valeur égale à une borne tombe
+#' dans la classe supérieure, comme [discretise()]). La somme des probabilités vaut 1.
+#'
+#' @param grad_q `SpatRaster` à `k` couches (ou matrice cellules x `k`) du gradient hydrique
+#'   (-Istress, plus haut = plus humide) aux quantiles équiprobables de la RU.
+#' @param bornes Bornes croissantes des classes (`thresholds$hydric`) ; `length(bornes) + 1`
+#'   classes.
+#' @param prefixe Préfixe des classes (`"H"`).
+#' @param egalite Règle quand plusieurs classes ont la même probabilité maximale (mission 056) :
+#'   `"seche"` (défaut : la plus sèche), `"humide"` (la plus humide) ou `"mediane"` (la classe
+#'   ex aequo la plus proche de celle qui contient la RU médiane de la loi, c'est-à-dire du
+#'   quantile central ; à distance égale, la plus sèche). Les probabilités ne changent pas.
+#' @return Même forme que `grad_q` : `prob_H1`... `prob_Hn`, `classe_h` (classe la plus
+#'   probable, selon `egalite`), `fiabilite_h` (probabilité de cette classe, de 1 / n à 1),
+#'   `grad_hydrique_classe` (gradient moyen des quantiles qui tombent dans la classe retenue :
+#'   toujours dans les bornes de la classe, donc jamais en contradiction avec elle).
+#'   `SpatRaster` ou `data.frame` ; `NA` hors des cellules calculées.
+#' @examples
+#' g <- matrix(c(-40, -35, -30, -5, -4, -3), 2, 3, byrow = TRUE)
+#' class_probabilities(g, c(-31.01, -18.29, -9.56))
+#' @export
+class_probabilities <- function(grad_q, bornes, prefixe = "H",
+                                egalite = c("seche", "humide", "mediane")) {
+  egalite <- match.arg(egalite)
+  if (!is.numeric(bornes) || !length(bornes) || anyNA(bornes) || is.unsorted(bornes, strictly = TRUE)) {
+    stop("`bornes` doit \u00eatre num\u00e9rique, croissant, sans NA.", call. = FALSE)
+  }
+  est_rast <- inherits(grad_q, "SpatRaster")
+  G <- if (est_rast) terra::values(grad_q, mat = TRUE) else as.matrix(grad_q)
+  if (!is.numeric(G)) stop("`grad_q` doit \u00eatre num\u00e9rique.", call. = FALSE)
+  nc <- length(bornes) + 1L
+  cl <- matrix(findInterval(G, bornes) + 1L, nrow(G), ncol(G))
+  cl[is.na(G)] <- NA_integer_
+  n_ok <- rowSums(!is.na(cl))
+  P <- matrix(vapply(seq_len(nc), function(c) rowSums(cl == c, na.rm = TRUE) / n_ok,
+                     numeric(nrow(G))), nrow(G), nc)
+  v <- n_ok > 0L
+  P[!v, ] <- NA_real_
+  classe <- rep(NA_integer_, nrow(G))
+  Pv <- P[v, , drop = FALSE]
+  classe[v] <- switch(egalite,
+    seche = max.col(Pv, ties.method = "first"),
+    humide = nc + 1L - max.col(Pv[, nc:1, drop = FALSE], ties.method = "first"),
+    mediane = {
+      # classe du quantile central ; parmi les classes ex aequo, la plus proche, puis la plus seche
+      cmed <- cl[v, ceiling(ncol(cl) / 2)]
+      ex <- Pv >= apply(Pv, 1, max) - 1e-12
+      d <- abs(outer(cmed, seq_len(nc), "-"))
+      d[!ex] <- Inf
+      max.col(-d, ties.method = "first")
+    })
+  fiab <- rep(NA_real_, nrow(G))
+  fiab[v] <- P[cbind(which(v), classe[v])]
+  # gradient moyen conditionnel a la classe retenue (au moins un quantile y tombe)
+  gcl <- rep(NA_real_, nrow(G))
+  dans <- cl[v, , drop = FALSE] == classe[v]
+  dans[is.na(dans)] <- FALSE
+  gcl[v] <- rowSums(G[v, , drop = FALSE] * dans, na.rm = TRUE) / rowSums(dans)
+  out <- cbind(P, classe, fiab, gcl)
+  colnames(out) <- c(paste0("prob_", prefixe, seq_len(nc)), paste0("classe_", tolower(prefixe)),
+                     paste0("fiabilite_", tolower(prefixe)), "grad_hydrique_classe")
+  if (est_rast) {
+    r <- terra::rast(grad_q, nlyrs = ncol(out))
+    terra::values(r) <- out
+    names(r) <- colnames(out)
+    return(r)
+  }
+  as.data.frame(out)
+}
+
+#' Fiabilité de la composante hydrique de chaque type
+#'
+#' Mission 056. Pour chaque type, probabilité moyenne, sur ses cellules, de **la classe H du
+#' type** (numéro lu dans le code du type, après fusions de types rares) : c'est la fiabilité de
+#' la composante hydrique du type tel qu'il est publié.
+#'
+#' @param proba `SpatRaster` de [class_probabilities()] (couches `prob_H1`...).
+#' @param cells Numéros de cellule de `proba` (une ligne par cellule typée).
+#' @param types Type de chaque cellule (`"T2-H1-B3"`, même longueur que `cells`).
+#' @return Vecteur nommé par type.
+#' @examples
+#' p <- class_probabilities(matrix(c(-40, -40, -12, -5), 2, 2), c(-31.01, -18.29, -9.56))
+#' r <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 2, ymin = 0, ymax = 1,
+#'                  crs = "EPSG:2154", nlyrs = ncol(p))
+#' terra::values(r) <- as.matrix(p)
+#' names(r) <- names(p)
+#' type_hydric_reliability(r, 1:2, c("T1-H1-B1", "T1-H3-B1"))
+#' @export
+type_hydric_reliability <- function(proba, cells, types) {
+  if (!inherits(proba, "SpatRaster")) stop("`proba` doit \u00eatre un SpatRaster.", call. = FALSE)
+  if (length(cells) != length(types)) stop("`cells` et `types` : m\u00eame longueur.", call. = FALSE)
+  pn <- grep("^prob_H", names(proba), value = TRUE)
+  P <- terra::values(proba[[pn]], mat = TRUE)[cells, , drop = FALSE]
+  ch <- suppressWarnings(as.integer(sub(".*H([0-9]+).*", "\\1", types)))
+  ok <- is.finite(ch) & ch >= 1L & ch <= length(pn)
+  ph <- rep(NA_real_, length(ch))
+  ph[ok] <- P[cbind(which(ok), ch[ok])]
+  r <- tapply(ph, types, mean)
+  stats::setNames(as.numeric(r), names(r))
+}
+
+#' Parts de surface des classes hydriques, en probabilités et en classe la plus probable
+#'
+#' Mission 056. Pour les cellules typées : part de chaque classe H en espérance des probabilités,
+#' en classe la plus probable, fiabilité moyenne des cellules de la classe, et parts des placettes
+#' (de la GRECO ; de l'emprise) classées avec les mêmes bornes. Les placettes de la GRECO valent
+#' 25 % par classe par construction (les bornes en sont les quartiles).
+#'
+#' @param proba `SpatRaster` de [class_probabilities()].
+#' @param cells Numéros de cellule typée de `proba`.
+#' @param bornes Bornes hydriques (`thresholds$hydric`).
+#' @param plac_greco,plac_emprise Gradient hydrique (-Istress) des placettes de la GRECO, puis de
+#'   celles de l'emprise (`NA` écartés).
+#' @return `data.frame` : `classe`, `part_esperance`, `part_plus_probable`, `part_placettes_greco`,
+#'   `part_placettes_emprise`, `fiabilite_moyenne`, `n_cellules`, `n_placettes_emprise`.
+#' @examples
+#' p <- class_probabilities(matrix(c(-40, -40, -12, -5), 2, 2), c(-31.01, -18.29, -9.56))
+#' r <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 2, ymin = 0, ymax = 1,
+#'                  crs = "EPSG:2154", nlyrs = ncol(p))
+#' terra::values(r) <- as.matrix(p)
+#' names(r) <- names(p)
+#' hydric_class_shares(r, 1:2, c(-31.01, -18.29, -9.56), c(-40, -20, -10, -5), c(-40, -5))
+#' @export
+hydric_class_shares <- function(proba, cells, bornes, plac_greco, plac_emprise) {
+  pn <- grep("^prob_H", names(proba), value = TRUE)
+  nc <- length(pn)
+  P <- terra::values(proba[[pn]], mat = TRUE)[cells, , drop = FALSE]
+  cl <- terra::values(proba[["classe_h"]], mat = FALSE)[cells]
+  fi <- terra::values(proba[["fiabilite_h"]], mat = FALSE)[cells]
+  part <- function(x) {
+    x <- x[is.finite(x)]
+    as.numeric(table(factor(findInterval(x, bornes) + 1L, seq_len(nc)))) / max(1, length(x))
+  }
+  data.frame(classe = sub("prob_", "", pn),
+             part_esperance = as.numeric(colMeans(P)),
+             part_plus_probable = as.numeric(table(factor(cl, seq_len(nc)))) / length(cl),
+             part_placettes_greco = part(plac_greco),
+             part_placettes_emprise = part(plac_emprise),
+             fiabilite_moyenne = as.numeric(tapply(fi, factor(cl, seq_len(nc)), mean)),
+             n_cellules = length(cl), n_placettes_emprise = sum(is.finite(plac_emprise)))
 }

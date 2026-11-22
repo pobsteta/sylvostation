@@ -157,3 +157,23 @@ test_that("type_colours : code illisible, repli sur la palette qualitative", {
   cl <- type_colours(c("A", "B", "A"))
   expect_identical(cl, unname(grDevices::hcl.colors(2, "Dark 3")[c(1, 2, 1)]))
 })
+
+
+test_that("discretise (mission 056) : classes imposees pour un gradient, les autres restent seuillees", {
+  g <- data.frame(trophic = c(1, 5, 9), hydric = c(-40, -20, -5), bioclim = c(0, 0, 1))
+  th <- list(trophic = c(3, 7), hydric = c(-31.01, -18.29, -9.56), bioclim = 0.5)
+  base <- discretise(g, th)
+  expect_equal(base$hydric_cl, c(1L, 2L, 4L))
+  # la classe la plus probable remplace la classe du gradient continu ; le type suit
+  d <- discretise(g, th, classes = list(hydric = c(2L, 2L, 3L)))
+  expect_equal(d$hydric_cl, c(2L, 2L, 3L))
+  expect_equal(d$trophic_cl, base$trophic_cl)
+  expect_equal(d$bioclim_cl, base$bioclim_cl)
+  expect_equal(d$type, c("T1-H2-B1", "T2-H2-B1", "T3-H3-B2"))
+  # sans `classes` : comportement d'avant
+  expect_identical(discretise(g, th, classes = NULL), base)
+  # controles : gradient inconnu, longueur fausse, classe hors des bornes
+  expect_error(discretise(g, th, classes = list(autre = 1:3)), "classes")
+  expect_error(discretise(g, th, classes = list(hydric = 1:2)), "classes")
+  expect_error(discretise(g, th, classes = list(hydric = c(1L, 2L, 5L))), "classes")
+})

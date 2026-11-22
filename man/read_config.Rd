@@ -29,7 +29,13 @@ provisoires) : \code{solar_linke} (3), \code{solar_albedo} (0,2), \code{solar_st
 \code{hydric_node_res_m} (1000), \code{ru_min_placettes} (5), \code{etp_carte} (mission 054 :
 \code{"penman"} par défaut, Penman de \code{biljouR} seul, comportement d'avant 054, ou
 \code{"safran_rapport"}, ETP SAFRAN modulée par le rapport de Penman, la bonne échelle par rapport aux
-bornes, activée avec la correction de la RU apprise), la calibration sur la GRECO
+bornes, activée avec la correction de la RU apprise), \code{hydrique_classe} (mission 056 :
+\code{"ponctuelle"} par défaut, comportement d'avant ; \code{"probabiliste"} : la classe hydrique est
+la plus probable d'après la loi de la RU, avec une carte de fiabilité) et \code{hydrique_k} (19,
+nombre de quantiles de la RU), \code{hydrique_egalite} (\code{"seche"} par défaut, \code{"humide"} ou
+\code{"mediane"} : classe retenue quand deux classes ont la même probabilité maximale ; \code{"ponctuelle"}
+avec \code{etp_carte: penman} est le seul couple qui redonne la carte d'avant la mission 056),
+la calibration sur la GRECO
 (mission 035, provisoires) : \code{litho_min_cover} (0,5), \code{litho_encoding_k} (10), \code{soilgrids_ph} (\code{TRUE}), \code{cv_block_m} (\code{NULL} : portée
 estimée de la réponse) \code{cv_block_sensibilite_m} (8 358 m) et \code{cv_min_blocs_par_pli} (4),
 les choix de la mission 039 : \code{climat_temperature} (\code{"corrigee"} ou \code{"bilineaire"}),
