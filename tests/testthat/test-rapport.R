@@ -404,3 +404,22 @@ test_that("trames_azonales : ni halo blanc ni trait sous un numero ; hachures de
     expect_identical(A$img[fen, col], B$img[fen, col], info = paste("numero", A$pos$id[i]))
   }
 })
+
+test_that("contour_classe : contour vectoriel a tampon, jamais plus loin que le tampon du masque (055)", {
+  skip_if_not_installed("terra"); skip_if_not_installed("sf"); skip_if_not_installed("png")
+  e <- env_reperes()
+  m <- matrix(1L, 100, 100); m[40:42, 10:90] <- 9L      # bande etroite : 3 cellules de 20 m
+  r <- raster_reperes(m)
+  f <- tempfile(fileext = ".png")
+  grDevices::png(f, width = 600, height = 600, bg = "white", res = 288)
+  graphics::par(mar = c(0, 0, 0, 0))
+  graphics::plot.new(); graphics::plot.window(xlim = c(1000000, 1002000), ylim = c(6800000, 6802000), xaxs = "i", yaxs = "i")
+  e$contour_classe(r, 9L, "black", tampon_m = 50, simplifie_m = 10, lwd = 1)
+  grDevices::dev.off()
+  noir <- png::readPNG(f)[, , 1] < 0.5
+  expect_gt(sum(noir), 200)
+  # bande : y de 6801160 a 6801220 ; le contour reste a moins de 50 m + 10 m de simplification
+  lig <- which(rowSums(noir) > 0)
+  yb <- 6802000 - lig / 600 * 2000
+  expect_true(all(yb > 6801160 - 55 & yb < 6801220 + 55))
+})

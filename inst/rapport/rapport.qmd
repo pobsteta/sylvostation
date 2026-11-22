@@ -605,12 +605,16 @@ trames_azonales <- function(a, pos = NULL, ecart_mm = 1.8, lwd = 0.6, fact = 4) 
   }
   invisible(NULL)
 }
-# Contour épais de la classe alluviale (masque élargi) : repère la vallée à l'échelle de la page.
-contour_classe <- function(r, id, col, fact = 4, lwd = 2.4) {
+# Contour épais de la classe alluviale : masque à la cellule, vectorisé, élargi d'un tampon vectoriel
+# (`tampon_m`, angles arrondis, marches <= 1 cellule) puis légèrement simplifié. Dessin seulement.
+contour_classe <- function(r, id, col, tampon_m = 50, simplifie_m = 10, lwd = 2.4) {
   if (!any(terra::values(r, mat = FALSE) == id, na.rm = TRUE)) return(invisible(NULL))
   m <- terra::rast(r); terra::values(m) <- ifelse(terra::values(r, mat = FALSE) == id, 1, NA)
+  p <- sf::st_as_sf(terra::as.polygons(m, dissolve = TRUE))
+  sf::st_crs(p) <- 2154
+  p <- sf::st_simplify(sf::st_union(sf::st_buffer(p, tampon_m)), dTolerance = simplifie_m)
   usr <- graphics::par("usr"); graphics::clip(usr[1], usr[2], usr[3], usr[4])
-  terra::lines(terra::as.polygons(masque_elargi(m, fact), dissolve = TRUE), col = col, lwd = lwd)
+  graphics::plot(sf::st_geometry(p), add = TRUE, border = col, col = NA, lwd = lwd)
   invisible(NULL)
 }
 col_types <- couleurs_types(leg$type)
