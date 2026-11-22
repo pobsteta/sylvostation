@@ -103,7 +103,9 @@ Frugale : une chaîne plus longue, et une dépendance de plus.
   (`grad_hydrique_classe`) : toujours dans les bornes de la classe, donc sans contradiction avec le
   type. Le gradient continu publié (`gradients.tif`) reste l'Istress de la RU médiane de la loi.
 - **Égalités.** Clé `hydrique_egalite` : `seche` (défaut actuel), `humide`, `mediane` (classe ex
-  aequo la plus proche de celle du quantile central). Règle **non tranchée**, question posée à Pascal.
+  aequo la plus proche de celle du quantile central). **Décision de Pascal du 2026-11-22 : `seche`**,
+  par prudence pour le choix des essences. Parts H1..H4 en D11 : seche 20,7/25,8/25,8/27,6 % ;
+  humide 15,8/23,7/27,7/32,7 % ; mediane 15,9/27,3/29,2/27,7 %.
 - **Valeur sacrifiée :** la lecture simple « une cellule, une classe, un nombre », au profit de
   l'honnêteté sur l'incertitude de la réserve utile ; et du temps de calcul.
 

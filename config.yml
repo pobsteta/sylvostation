@@ -87,7 +87,7 @@ hydrique_k: 19          # quantiles équiprobables de la RU (niveaux (j - 0,5) /
 # Égalité entre deux classes de même probabilité maximale (15 % des cellules en D11) :
 #   seche = la plus sèche (valeur actuelle) ; humide = la plus humide ;
 #   mediane = la classe ex aequo la plus proche de celle qui contient la RU médiane de la loi.
-# Question posée à Pascal : la règle n'est pas tranchée.
+# Décision de Pascal du 2026-11-22 : la plus sèche (seche), par prudence pour le choix des essences.
 hydrique_egalite: seche
 # NB (mission 035) : en mode « proche », la maille est reconstruite par un raster de 1 km reprojeté :
 # 3,8 % des placettes de la GRECO D (109 sur 2 894) reçoivent la maille voisine (jusqu'à 2,5 °C d'écart).

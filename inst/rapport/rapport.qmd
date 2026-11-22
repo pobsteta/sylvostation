@@ -849,7 +849,8 @@ if (proba_ok) {
       "construction : les bornes en sont les quartiles. L'espérance des probabilités est la part la plus ",
       "fidèle de chaque classe. La classe la plus probable s'en écarte de ", virg_h(100 * max(abs(pp - esp)), 1),
       " point(s) au plus (classe ", hp$classe[k_ec], " : ", pct(pp[k_ec]), " contre ", pct(esp[k_ec]), ") ; ",
-      "elle dépend aussi de la règle d'égalité entre classes ex aequo (`hydrique_egalite`).",
+      "elle dépend aussi de la règle d'égalité entre classes ex aequo (`hydrique_egalite`) : à égalité, la ",
+      "classe la plus sèche est retenue (décision de Pascal du 2026-11-22, par prudence pour le choix des essences).",
       if ("part_placettes_emprise" %in% names(hp)) paste0(" Les ", hp$n_placettes_emprise[1],
         " placettes de l'emprise ne couvrent pas la même population de cellules que la carte : ",
         "leurs parts sont données à titre de repère.") else "", "\n\n", sep = "")
