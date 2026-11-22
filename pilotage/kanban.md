@@ -25,7 +25,7 @@
 
 ## Planifié
 
-- [056](missions/056-classe-hydrique-probabiliste.md) — classe hydrique et sa fiabilité depuis la loi de la RU, ETP SAFRAN (dev, sonnet) · en cours
+
 
 
 
@@ -47,6 +47,7 @@
 
 
 ## Terminé
+- [056](missions/056-classe-hydrique-probabiliste.md) — classe hydrique et sa fiabilité depuis la loi de la RU, ETP SAFRAN (fusion 2b0007b)
 
 - [053-stations-azonales](missions/053-stations-azonales.md) · cycle 5 · acquereur puis dev · couches azonales (référentiels § 43) et mesure ; règle validée par Pascal
 
