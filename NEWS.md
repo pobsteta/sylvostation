@@ -5,6 +5,23 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 054 : l'ETP de la carte hydrique est l'ETP SAFRAN modulée par le relief
+
+- `hydric_stress_grid()` : nouvel argument `etp_carte` (`"penman"` par défaut, l'ancien calcul, la
+  carte est strictement inchangée ; ou `"safran_rapport"`). ETP de la carte en `safran_rapport` = ETP SAFRAN interpolée × Penman(k, T corrigée, altitude du
+  nœud) / Penman(k = 1, T SAFRAN, altitude des mailles), jour par jour : la carte est sur la même
+  échelle que les bornes des classes (calculées aux placettes avec l'ETP SAFRAN), au lieu de
+  16 à 20 % au-dessus (diagnostic 052). Pour k = 1 sans correction de température, l'ETP est
+  l'ETP SAFRAN interpolée. Sans colonne `ETP`, repli signalé sur le Penman seul. Placettes, bornes,
+  modèle régional et typologie inchangés.
+- `config.yml` : clé `etp_carte` (`penman` par défaut | `safran_rapport`), validée par `read_config()`.
+- `safran_rapport` est la bonne échelle par rapport aux bornes, mais reste désactivé par défaut tant
+  que la RU apprise est trop uniforme (r = 0,05, mission 052) : mesuré, la carte passe à
+  H1/H2/H3/H4 = 5/30/45/19 % contre 35/30/25/10 % pour les placettes. Il sera activé en même temps
+  que la correction de la RU (décision de Pascal, 2026-11-22).
+- Textes : état de preuve (ligne 6 bis), rapport (étape 5), avenants à l'ADR 0006 et au
+  référentiel § 25.4. Les tests de l'ancien Penman passent `etp_carte = "penman"`.
+
 ## Mission 051 : le rapport suit son modèle, titres des cartes lisibles
 
 - `_targets.R` : nouvelle cible `rapport_modele_fichiers` (`format = "file"` sur `rapport.qmd` et

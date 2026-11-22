@@ -69,6 +69,13 @@ hydric_n_controle: 30
 # pour BILJOU ; aucune correction d'altitude. RU de maille : médiane de l'emprise si la
 # maille compte moins de ru_min_placettes placettes IFN.
 safran_interpolation: bilineaire
+# ETP de la carte hydrique (mission 054). safran_rapport = ETP SAFRAN interpolée x rapport
+# Penman(k, T corrigée) / Penman(k = 1, T SAFRAN) : c'est la BONNE échelle par rapport aux bornes
+# des classes (calculées aux placettes avec l'ETP SAFRAN). Il reste désactivé par défaut tant que
+# la RU apprise est trop uniforme (r = 0,05 ; mesure 054 : la carte passe à H1/H2/H3/H4 =
+# 5/30/45/19 % contre 35/30/25/10 % pour les placettes) ; il sera activé en même temps que la
+# correction de la RU (décision de Pascal, 2026-11-22). penman = Penman de biljouR seul (avant 054).
+etp_carte: penman
 # NB (mission 035) : en mode « proche », la maille est reconstruite par un raster de 1 km reprojeté :
 # 3,8 % des placettes de la GRECO D (109 sur 2 894) reçoivent la maille voisine (jusqu'à 2,5 °C d'écart).
 hydric_node_res_m: 1000

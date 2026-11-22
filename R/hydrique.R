@@ -861,13 +861,23 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #'    « Rayonnement visible » : il est lu ici comme le rayonnement global de courte
 #'    longueur d'onde, **à vérifier** ; la hauteur du vent `FF` (10 m supposés par
 #'    `biljouR`) est aussi **à vérifier** ;
-#' 2. ETP de Penman de `biljouR` ([biljouR::safran_to_meteo()] avec `compute_pet = TRUE` :
-#'    `penman_pet(T, rg, wind_to_2m(FF, 10), HU, doy, latitude, altitude)`) ; latitude du
+#' 2. ETP du jour. **Mission 054, `etp_carte = "safran_rapport"` (non défaut : la bonne échelle
+#'    par rapport aux bornes, activée avec la correction de la RU apprise)** : l'ETP SAFRAN
+#'    (`ETP_Q`, Penman-Monteith FAO-56) interpolée au nœud, multipliée par le rapport
+#'    `Penman(k, T corrigée, altitude du nœud) / Penman(k = 1, T SAFRAN, altitude des
+#'    mailles)`, jour par jour, `Penman` étant `biljouR::penman_pet(T, rg, wind_to_2m(FF, 10),
+#'    HU, doy, latitude, altitude)` ; la carte est ainsi sur la même échelle que les bornes des
+#'    classes, calculées aux placettes avec l'ETP SAFRAN (le Penman de 1948 seul, sans
+#'    résistance de surface, dépasse l'ETP SAFRAN de 16 à 20 % sur les mailles de la GRECO D).
+#'    Sans correction de température, le rapport vaut 1 pour k = 1 : l'ETP est l'ETP SAFRAN
+#'    interpolée. Sans colonne `ETP`, repli signalé sur le Penman seul. **`etp_carte =
+#'    "penman"`** : ETP de Penman de `biljouR` ([biljouR::safran_to_meteo()] avec
+#'    `compute_pet = TRUE`), comportement d'avant 054 ; latitude du
 #'    centre de la maille, altitude = moyenne de `altitude` dans la maille (**provisoire**) ;
 #' 3. `Istress(x)` = BILJOU(ETP(x), P(nœud), RU(maille)) ;
 #' 4. **plat de référence** (`is_plat`) par la même formule avec k = 1 : l'écart
-#'    `is_topo - is_plat` est purement topographique (l'ETP SAFRAN, Penman-Monteith,
-#'    n'est pas la référence).
+#'    `is_topo - is_plat` est purement topographique (avec `etp_carte = "penman"`, l'ETP SAFRAN,
+#'    Penman-Monteith, n'est pas la référence).
 #'
 #' **Table par nœud (ou par maille).** BILJOU ne tourne pas cellule par cellule (environ 2 s par
 #' passe sur 30 ans). Dans chaque nœud (ou maille), chaque cellule reçoit un facteur scalaire `k_sv`, moyenne de ses 12
@@ -920,6 +930,9 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #'   l'altitude de Penman est `z_nœud`. Gradient constant chaque jour : inversions hivernales
 #'   ignorées (à vérifier). Exige `interpolation = "bilineaire"` et `altitude`.
 #' @param alt_mailles `data.frame` de [safran_cell_altitude()] (si `t_lapse`).
+#' @param etp_carte `"penman"` (défaut) : Penman de `biljouR` seul (comportement d'avant 054) ;
+#'   `"safran_rapport"` (mission 054) : ETP SAFRAN modulée par le rapport de Penman, la bonne
+#'   échelle par rapport aux bornes, non activée par défaut tant que la RU apprise est trop uniforme.
 #' @param node_res Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).
 #'   L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
 #'   provisoires : à vérifier.
@@ -945,8 +958,10 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
                                budburst = 110, leaf_fall = 300, pas_k = 0.02, pas_ru = 10,
                                n_controle = 30, seed = 1, k_methode = attr(k, "methode"),
                                interpolation = c("bilineaire", "proche"), node_res = 1000,
-                               t_lapse = NULL, alt_mailles = NULL) {
+                               t_lapse = NULL, alt_mailles = NULL,
+                               etp_carte = c("penman", "safran_rapport")) {
   interpolation <- match.arg(interpolation)
+  etp_carte <- match.arg(etp_carte)
   corr_t <- !is.null(t_lapse)
   if (corr_t) {
     if (is.list(t_lapse)) t_lapse <- t_lapse$gradient
@@ -995,7 +1010,10 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
   param <- list(lai_max = lai_max, forest_type = forest_type, budburst = budburst,
                 leaf_fall = leaf_fall, pas_k = pas_k, pas_ru = pas_ru, n_controle = n_controle,
                 rg = "SSI x 0,01 x k (SSI en J/cm2, v\u00e9rifi\u00e9 2026-11-18)",
-                etp = "Penman biljouR (penman_pet, vent ramen\u00e9 \u00e0 2 m depuis 10 m)",
+                etp = if (etp_carte == "penman")
+                  "Penman biljouR (penman_pet, vent ramen\u00e9 \u00e0 2 m depuis 10 m)" else
+                  "ETP SAFRAN interpol\u00e9e x rapport Penman(k, T corrig\u00e9e) / Penman(k = 1, T SAFRAN)",
+                etp_carte = etp_carte,
                 interpolation = interpolation, node_res = node_res,
                 t_lapse = if (corr_t) t_lapse else NA_real_,
                 statut = "provisoire (r\u00e9f\u00e9rentiels \u00a7 25.5, mission 021)")
@@ -1132,13 +1150,24 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
   #    lui-meme, avec les series interpolees entre les centres des mailles au centre du
   #    noeud ; latitude et altitude ponderees de meme.
   vars_s <- c("PRELIQ", "PRENEI", "T", "FF", "HU", "SSI")
+  # ETP de la carte (mission 054) : l'ETP SAFRAN module par le rapport de Penman ; sans la
+  # colonne ETP, repli sur le Penman seul (signale)
+  rapport <- etp_carte == "safran_rapport"
+  if (rapport && (!"ETP" %in% names(s) || all(is.na(s$ETP)))) {
+    warning("Carte hydrique : colonne ETP SAFRAN absente ou vide, ETP de Penman de biljouR sans ",
+            "mise \u00e0 l'\u00e9chelle SAFRAN.", call. = FALSE)
+    rapport <- FALSE
+    param$etp_carte <- "penman"
+    param$etp <- "Penman biljouR (penman_pet, vent ramen\u00e9 \u00e0 2 m depuis 10 m)"
+  }
+  if (rapport) vars_s <- c(vars_s, "ETP")
   if (interpolation == "proche") {
     unites <- lapply(mm, function(m) {
       sm <- s[cle == m, , drop = FALSE]
       sm <- sm[order(sm$DATE), c("DATE", vars_s), drop = FALSE]
       i <- which(ma == m & utile)
-      list(i = i, sm = sm, lat = lat_m[mailles$maille == m], alt = unname(alt_m[m]),
-           ctl = if (pts) i else ctls[[m]], maille = m)
+      list(i = i, sm = sm, sm0 = sm, lat = lat_m[mailles$maille == m], alt = unname(alt_m[m]),
+           alt0 = unname(alt_m[m]), ctl = if (pts) i else ctls[[m]], maille = m)
     })
   } else {
     cand <- which(!is.na(ma) & utile)
@@ -1185,6 +1214,8 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
       w <- Wn[u, ]
       sm <- .safran_point(large, w)
       alt <- pondere(w, unname(alt_m[mailles$maille]), alt_ok)
+      sm0 <- sm
+      alt0 <- alt
       dT <- NA_real_
       if (corr_t) {
         zn <- mean(z_cel[i], na.rm = TRUE)
@@ -1195,7 +1226,7 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
           alt <- zn
         }
       }
-      list(i = i, sm = sm, lat = pondere(w, lat_m), alt = alt, dT = dT,
+      list(i = i, sm = sm, sm0 = sm0, alt0 = alt0, lat = pondere(w, lat_m), alt = alt, dT = dT,
            ctl = if (pts) i else intersect(i, ctl_tous),
            maille = .maille_proche_vec(gx[u], gy[u], mailles))
     })
@@ -1236,11 +1267,26 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     # meteo (dates, pluie) lue une fois via le plat ; les autres profils ne changent que
     # le rayonnement, donc l'ETP : Penman direct, sans relire les dates (mission 028)
     met0 <- .meteo_topo(sm, profs[[1]], lat, alt)
-    vent2 <- biljouR::wind_to_2m(sm$FF, 10)
-    PET <- do.call(cbind, c(list(met0$pet), lapply(profs[-1], function(p) {
-      as.numeric(biljouR::penman_pet(tmean = sm$T, rg = .ssi_mj(sm$SSI) * p[mois], wind = vent2,
-                                     rh = sm$HU, doy = doy, latitude = lat, altitude = alt))
-    })))
+    pen <- function(p, s_, z) as.numeric(biljouR::penman_pet(
+      tmean = s_$T, rg = .ssi_mj(s_$SSI) * p[mois], wind = biljouR::wind_to_2m(s_$FF, 10),
+      rh = s_$HU, doy = doy, latitude = lat, altitude = z))
+    if (rapport) {
+      # ETP SAFRAN du noeud x Penman(k, T corrigee, altitude du noeud) / Penman(k = 1, T SAFRAN,
+      # altitude des mailles) ; sans correction de T, le rapport vaut 1 pour k = 1
+      den <- pen(rep(1, 12), un$sm0, un$alt0)
+      rap <- function(p) {
+        r <- pen(p, sm, alt) / den
+        r[!is.finite(r)] <- 1
+        e <- sm$ETP * r
+        bad <- !is.finite(e)               # jour sans ETP SAFRAN : Penman seul
+        e[bad] <- pen(p, sm, alt)[bad]
+        e
+      }
+      PET <- do.call(cbind, lapply(profs, rap))
+      met0$pet <- PET[, 1]
+    } else {
+      PET <- do.call(cbind, c(list(met0$pet), lapply(profs[-1], function(p) pen(p, sm, alt))))
+    }
     ng <- if (pts) 0L else length(grp)
     # colonnes : plat x U ; classes x U ; un calcul direct par controle (RU de la cellule)
     pidx <- c(rep(1L, length(U)), rep(seq_len(ng) + 1L, each = length(U)),

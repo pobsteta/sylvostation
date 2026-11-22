@@ -836,6 +836,26 @@ test_that("evidence_table_real : ligne 6 bis de la carte hydrique de 25 m (missi
   expect_match(evidence_table_real(f)$detail[grepl("6 bis", e$etape)], "GRASS absent")
 })
 
+test_that("evidence_table_real : le texte de la ligne 6 bis suit etp_carte (mission 054)", {
+  f <- list(offline = TRUE, ser_code = "D11", methode_hydrique_carte = "biljou_topo",
+            k_methode = "r.sun", ru_carte = "maille", ru_origine = "9640_23610 : 68 mm, x")
+  d6 <- function(f) {
+    e <- evidence_table_real(f)
+    e$detail[grepl("6 bis", e$etape)]
+  }
+  f$etp_carte <- "safran_rapport"
+  a <- d6(f)
+  expect_match(a, "ETP SAFRAN interpol", fixed = TRUE)
+  expect_match(a, "RU apprise est trop uniforme", fixed = TRUE)
+  expect_match(a, "r = 0,05", fixed = TRUE)
+  f$etp_carte <- "penman"
+  b <- d6(f)
+  expect_false(grepl("RU apprise est trop uniforme", b, fixed = TRUE))
+  expect_match(b, "16 \u00e0 20 % au-dessus", fixed = TRUE)   # ecart connu declare
+  expect_match(b, "compens\u00e9 par hasard", fixed = TRUE)
+  expect_match(b, "ETP de Penman (biljouR)", fixed = TRUE)
+})
+
 test_that("evidence_table_real : texte de la RU suit ru_carte (apprise ou maille, mission 049)", {
   f <- list(offline = TRUE, ser_code = "D11", methode_hydrique_carte = "biljou_topo",
             k_methode = "r.sun", ru_origine = "9640_23610 : 68 mm, placettes de la maille")

@@ -23,7 +23,8 @@ hydric_stress_grid(
   interpolation = c("bilineaire", "proche"),
   node_res = 1000,
   t_lapse = NULL,
-  alt_mailles = NULL
+  alt_mailles = NULL,
+  etp_carte = c("penman", "safran_rapport")
 )
 }
 \arguments{
@@ -69,6 +70,10 @@ l'altitude de Penman est \code{z_nœud}. Gradient constant chaque jour : inversi
 ignorées (à vérifier). Exige \code{interpolation = "bilineaire"} et \code{altitude}.}
 
 \item{alt_mailles}{\code{data.frame} de \code{\link[=safran_cell_altitude]{safran_cell_altitude()}} (si \code{t_lapse}).}
+
+\item{etp_carte}{\code{"penman"} (défaut) : Penman de \code{biljouR} seul (comportement d'avant 054) ;
+\code{"safran_rapport"} (mission 054) : ETP SAFRAN modulée par le rapport de Penman, la bonne
+échelle par rapport aux bornes, non activée par défaut tant que la RU apprise est trop uniforme.}
 }
 \value{
 Grille : \code{SpatRaster} \code{is_topo}, \code{nj_topo}, \code{is_plat}, \code{k_sv}, \code{ru_maille},
@@ -102,13 +107,21 @@ Météo-France du 2026-03-31 ; k de \code{\link[=solar_factor]{solar_factor()}})
 « Rayonnement visible » : il est lu ici comme le rayonnement global de courte
 longueur d'onde, \strong{à vérifier} ; la hauteur du vent \code{FF} (10 m supposés par
 \code{biljouR}) est aussi \strong{à vérifier} ;
-\item ETP de Penman de \code{biljouR} (\code{\link[biljouR:safran_to_meteo]{biljouR::safran_to_meteo()}} avec \code{compute_pet = TRUE} :
-\code{penman_pet(T, rg, wind_to_2m(FF, 10), HU, doy, latitude, altitude)}) ; latitude du
+\item ETP du jour. \strong{Mission 054, \code{etp_carte = "safran_rapport"} (non défaut : la bonne échelle
+par rapport aux bornes, activée avec la correction de la RU apprise)} : l'ETP SAFRAN
+(\code{ETP_Q}, Penman-Monteith FAO-56) interpolée au nœud, multipliée par le rapport
+\verb{Penman(k, T corrigée, altitude du nœud) / Penman(k = 1, T SAFRAN, altitude des mailles)}, jour par jour, \code{Penman} étant \code{biljouR::penman_pet(T, rg, wind_to_2m(FF, 10), HU, doy, latitude, altitude)} ; la carte est ainsi sur la même échelle que les bornes des
+classes, calculées aux placettes avec l'ETP SAFRAN (le Penman de 1948 seul, sans
+résistance de surface, dépasse l'ETP SAFRAN de 16 à 20 \% sur les mailles de la GRECO D).
+Sans correction de température, le rapport vaut 1 pour k = 1 : l'ETP est l'ETP SAFRAN
+interpolée. Sans colonne \code{ETP}, repli signalé sur le Penman seul. \strong{\code{etp_carte = "penman"}} :
+ETP de Penman de \code{biljouR} (\code{\link[biljouR:safran_to_meteo]{biljouR::safran_to_meteo()}} avec
+\code{compute_pet = TRUE}), comportement d'avant 054 ; latitude du
 centre de la maille, altitude = moyenne de \code{altitude} dans la maille (\strong{provisoire}) ;
 \item \code{Istress(x)} = BILJOU(ETP(x), P(nœud), RU(maille)) ;
 \item \strong{plat de référence} (\code{is_plat}) par la même formule avec k = 1 : l'écart
-\code{is_topo - is_plat} est purement topographique (l'ETP SAFRAN, Penman-Monteith,
-n'est pas la référence).
+\code{is_topo - is_plat} est purement topographique (avec \code{etp_carte = "penman"}, l'ETP SAFRAN,
+Penman-Monteith, n'est pas la référence).
 }
 
 \strong{Table par nœud (ou par maille).} BILJOU ne tourne pas cellule par cellule (environ 2 s par

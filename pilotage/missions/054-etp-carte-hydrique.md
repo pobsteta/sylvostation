@@ -8,7 +8,11 @@ sera ainsi sur la même échelle que les bornes des classes, calculées aux plac
 SAFRAN (diagnostic 052 : +11,6 d'Istress d'écart ; décision de l'orchestrateur en délégation,
 2026-11-22).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** dans `hydric_stress_grid()`, donner à BILJOU l'ETP SAFRAN interpolée
+multipliée, jour par jour, par Penman(k, T corrigée) / Penman(k = 1, T SAFRAN) au lieu du Penman
+de `biljouR` seul, pour que la carte soit sur la même échelle que les bornes calculées aux
+placettes ; le basculement de la carte vers l'humide (RU apprise trop uniforme) est mesuré et
+déclaré, pas corrigé.
 
 ## Constat (mission 052, relue)
 

@@ -43,6 +43,31 @@ disponible par `euptf2` (Szabó et al. 2021) → réserve utile par couche → `
 
 Frugale : une chaîne plus longue, et une dépendance de plus.
 
+## Avenant du 2026-11-22 (mission 054) : l'ETP de la carte
+
+- **Constat (mission 052).** Aux placettes, `hydric_stress()` donne à BILJOU l'ETP SAFRAN
+  (Penman-Monteith FAO-56) ; dans la carte, `hydric_stress_grid()` utilisait le Penman de 1948
+  de `biljouR`, 16 à 20 % au-dessus de l'ETP SAFRAN sur les mailles de la GRECO D. Les bornes
+  des classes (quartiles des placettes) n'étaient donc pas à la même échelle que la carte
+  (+11,6 d'Istress).
+- **Décision (orchestrateur, en délégation, 2026-11-22).** ETP de la carte = ETP SAFRAN
+  interpolée × Penman(k, T corrigée) / Penman(k = 1, T SAFRAN), jour par jour ; clé
+  `etp_carte` de `config.yml`. **Défaut : `penman` (ancien calcul, carte inchangée)**, par
+  décision de Pascal du 2026-11-22 : `safran_rapport` est la bonne échelle par rapport aux
+  bornes, mais reste désactivé tant que la RU apprise est trop uniforme (r = 0,05 ; mesuré : carte
+  H1/H2/H3/H4 = 5/30/45/19 % contre 35/30/25/10 % pour les placettes) ; il sera activé en même
+  temps que la correction de la RU.
+  Placettes, bornes, modèle régional et typologie inchangés.
+- **Le crible FRANCE.** *Frugale* : une seule clé, un rapport au lieu d'un nouveau modèle d'ETP.
+  *Responsable* : la carte et les bornes partagent l'échelle de l'ETP SAFRAN. *Anticiper* :
+  sans colonne `ETP`, repli signalé sur le Penman seul ; retour à l'ancien calcul par la
+  config. *Coût* : la carte bascule vers l'humide (la RU apprise, trop uniforme, r = 0,05 aux
+  placettes, n'est pas corrigée par cet avenant) ; Pascal voit la carte avant la fusion.
+  *Limite* : le rapport suppose que le Penman de `biljouR` rend la sensibilité relative de
+  l'ETP à k (terme aérodynamique non modulé) : à vérifier.
+- **Valeur sacrifiée :** la cohérence interne de la carte avec le Penman seul (l'ancienne
+  ETP), au profit de la cohérence avec les bornes.
+
 ## Sources
 
 `docs/brief-technique.md` étape 5 ; Granier et al. 1999 (BILJOU) ; Szabó et al. 2021

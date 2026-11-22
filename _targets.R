@@ -441,7 +441,8 @@ if (!isTRUE(cfg$demo)) {
         solar_k$k, ru, safran, altitude = terrain[["altitude"]], annees = annees,
         pas_k = cfg$hydric_pas_k, n_controle = cfg$hydric_n_controle, k_methode = solar_k$methode,
         interpolation = cfg$safran_interpolation, node_res = cfg$hydric_node_res_m,
-        t_lapse = if (corr) t_lapse, alt_mailles = if (corr) alt_mailles)
+        t_lapse = if (corr) t_lapse, alt_mailles = if (corr) alt_mailles,
+        etp_carte = cfg$etp_carte)
       list(r = h, methode = attr(h, "methode"), ecart = attr(h, "ecart"),
            mailles = attr(h, "mailles"), repli = attr(h, "repli"))
     }),
@@ -870,6 +871,7 @@ if (!isTRUE(cfg$demo)) {
       taxref_version = cfg$taxref_version,
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
       methode_hydrique_carte = hydric_grid$methode, k_methode = solar_k$methode,
+      etp_carte = cfg$etp_carte,                        # mission 054
       ru_carte = if (is.null(ru_map)) "maille" else "apprise",  # RU reellement utilisee (mission 049)
       ru_origine = paste(sprintf("%s : %s mm, %s", ru_mailles$maille, round(ru_mailles$ru_mm),
                                  ru_mailles$origine), collapse = " ; "),

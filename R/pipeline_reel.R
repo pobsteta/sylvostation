@@ -1259,7 +1259,7 @@ real_type_legend <- function(legend, labels = NULL) {
 #'   `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_carte` (`"apprise"` ou `"maille"` : la RU réellement utilisée par la carte), `ru_origine` (texte), `ecart_moyen_abs`,
-#'   `ecart_max_abs`, `n_controle`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
+#'   `ecart_max_abs`, `n_controle`, `etp_carte` (mission 054 : `"penman"` ou `"safran_rapport"`). Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
 #'   que la carte n'a pas été calculée.
 #' @return Un `data.frame` : `etape`, `etat`, `dans_ce_run`, `detail`.
 #' @examples
@@ -1396,9 +1396,13 @@ evidence_table_real <- function(f) {
     return(e(etape, "non ex\u00e9cut\u00e9", "Carte hydrique non calcul\u00e9e.", dans = "non"))
   }
   chiffre <- function(x) if (is.null(x) || !length(x) || is.na(x)) "NA" else format(signif(x, 3))
+  rapport <- identical(f$etp_carte, "safran_rapport")   # mission 054
   quoi <- switch(m,
-    biljou_topo = paste0("ETP de Penman (biljouR) sur le rayonnement SAFRAN (SSI, J/cm2) ",
-                         "multipli\u00e9 par k (r.sun, ciel clair)"),
+    biljou_topo = if (rapport) paste0(
+      "ETP SAFRAN interpol\u00e9e x rapport Penman(k, T corrig\u00e9e) / Penman(k = 1) ; k de r.sun ",
+      "(ciel clair) sur le rayonnement SAFRAN (SSI, J/cm2)") else paste0(
+      "ETP de Penman (biljouR) sur le rayonnement SAFRAN (SSI, J/cm2) ",
+      "multipli\u00e9 par k (r.sun, ciel clair)"),
     biljou_climatique = paste0("repli : k = 1 (GRASS absent), ETP de Penman (biljouR) sur le ",
                                "rayonnement SAFRAN, sans modulation topographique"),
     climatique_etp_safran = paste0("repli : colonnes SAFRAN T, FF, HU ou SSI absentes, BILJOU ",
@@ -1418,11 +1422,26 @@ evidence_table_real <- function(f) {
     "La couche hydric de la carte est -Istress ", maille, ". Placettes IFN : Istress sans k, sur la ",
     "RU de la placette (r\u00e8gle des 700 m) ; carte et placettes ne sont pas \u00e0 la m\u00eame ",
     "\u00e9chelle (", .ru_comparaison_txt(f$ru_carte), "). ",
-    "Les bornes hydriques sont les quartiles de l'Istress des placettes IFN de la GRECO (mission ",
-    "048), appliqu\u00e9s \u00e0 une carte dont l'Istress est calcul\u00e9 avec k : cet \u00e9cart d'\u00e9chelle ",
-    "d\u00e9place des cellules d'un type hydrique \u00e0 l'autre (classes extr\u00eames in\u00e9gales) et peut ",
-    "changer les fusions de types rares (merge_rare) ; le calcul n'est ",
-    "pas corrig\u00e9. TWI, MRVBF et ",
+    if (rapport) paste0(
+      "ETP de la carte (mission 054) : ETP SAFRAN interpol\u00e9e x Penman(k, T corrig\u00e9e) / ",
+      "Penman(k = 1, T SAFRAN), jour par jour, donc sur la m\u00eame \u00e9chelle d'ETP que les bornes ",
+      "(calcul\u00e9es aux placettes avec l'ETP SAFRAN) ; `etp_carte: penman` est le d\u00e9faut (ancien calcul). ",
+      "Les bornes hydriques sont les quartiles de l'Istress des placettes IFN de la GRECO (mission ",
+      "048), appliqu\u00e9s \u00e0 une carte dont l'Istress est calcul\u00e9 avec k. Reste un \u00e9cart ",
+      "de RU : la RU apprise est trop uniforme (r = 0,05 aux placettes, mission 052), ce qui ",
+      "penche la carte vers l'humide (H3 et H4 sur-repr\u00e9sent\u00e9es, H1 sous-repr\u00e9sent\u00e9e face aux placettes) ; cet ",
+      "\u00e9cart peut changer les fusions de types rares (merge_rare) ; le calcul n'est pas ",
+      "corrig\u00e9. ") else paste0(
+      "ETP de la carte : Penman de biljouR (`etp_carte: penman`), environ 16 \u00e0 20 % au-dessus de ",
+      "l'ETP SAFRAN utilis\u00e9e pour les bornes, \u00e9cart compens\u00e9 par hasard par la RU trop ",
+      "uniforme (diagnostic 052) ; `etp_carte: safran_rapport` donnera la bonne \u00e9chelle, \u00e0 activer avec la ",
+      "correction de la RU. ",
+      "Les bornes hydriques sont les quartiles de l'Istress des placettes IFN de la GRECO (mission ",
+      "048), appliqu\u00e9s \u00e0 une carte dont l'Istress est calcul\u00e9 avec k : cet \u00e9cart d'\u00e9chelle ",
+      "d\u00e9place des cellules d'un type hydrique \u00e0 l'autre (classes extr\u00eames in\u00e9gales) et peut ",
+      "changer les fusions de types rares (merge_rare) ; le calcul n'est ",
+      "pas corrig\u00e9. "),
+    "TWI, MRVBF et ",
     "hauteur_reseau sont des pr\u00e9dicteurs du seul mod\u00e8le local trophique (ancrages GBIF) ; la ",
     "composante hydrique locale passe par Istress seul. Limites : (a) k en ciel clair appliqu\u00e9 au ",
     "rayonnement nuageux, contraste d'exposition surestim\u00e9 ; (b) ombres du relief hors de ",
