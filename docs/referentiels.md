@@ -2593,3 +2593,104 @@ couches ZNIEFF / habitats Natura 2000 de l'INPN (hôte refusé) ; couche SIG de 
 4. Dans quelle mesure `E` coïncide avec un indice LiDAR (pente, rugosité) : validation indirecte de la famille éboulis.
 5. Surface de la classe 3.1 et des notations de tourbe (`Tz`, `T`, `Tx-y`) sur la **GRECO D** (BD Charm des 7 départements) si l'orchestrateur veut la tourbe hors emprise ; reclassement de `Tx-y` dans la table lithologique.
 6. Effet sur la règle azonale : classe prenant le pas sur le type, ou type annoté (à proposer, mesures à l'appui).
+
+## 44. microclima, mesoclim, microclimf (I. Maclean) : descendre la météo SAFRAN de 8 km à 20 m (mission 057, 2026-11-23)
+
+- **Décision éclairée :** le `dev` de la mission 057 doit-il mesurer l'un de ces paquets pour remplacer la météo
+  par nœud de 1 km de `hydric_stress_grid` (marches de 1 km) et faire suivre le relief à la température, au
+  rayonnement et à l'ETP ; et lequel mesurer en premier.
+- **Propriétaire :** Pascal (délégué à l'orchestrateur). **Rédigé par :** `acquereur`, mission 057, consulté le 2026-11-23.
+- **Outils de cette passe :** `WebFetch` (page convertie puis résumée par un petit modèle : les signatures ci-dessous
+  viennent des fichiers `man/*.Rd` et `R/*.R` du dépôt, lus ainsi, **non recoupés par l'exécution**) et lecture directe
+  des fichiers de l'installation locale de microclimf. **Pas de R ni de shell** dans cette passe : la commande
+  `packageDescription` / `getNamespaceExports` n'a pas été lancée ; `DESCRIPTION`, `NAMESPACE` et `INDEX` ont été lus dans
+  `~/R/x86_64-pc-linux-gnu-library/4.6/microclimf/`. Le texte des pages d'aide installées (`help/*.rdb`) est binaire : non lu.
+- **Écart relevé entre sources (sur la version) :** `DESCRIPTION` du dépôt et de l'installation locale : **2.0.0** ;
+  un résumé de recherche web (préprint) parle de **0.2.0**. Non tranché : retenir 2.0.0 (deux lectures concordantes du fichier), 0.2.0 **à vérifier**.
+- **Écart relevé entre sources (sur le pas de temps de microclimf) :** `DESCRIPTION` annonce « the models can be run
+  either in hourly or in daily time-increments » et « an interpolation method to derive hourly estimates from daily data is also
+  included » ; mais le `NAMESPACE` (23 exports, identique au dépôt et à l'installation locale), l'`INDEX` local, les pages
+  `runpointmodel`, `runmicro`, `soiltemp` (« hourly »), `checkinputs` et la vignette ne montrent **ni mode journalier ni
+  interpolation jour vers heure** ; `checkinputs` arrête si la météo ne couvre pas des jours entiers de 24 h. **Mode journalier : non
+  vérifié, probablement absent de la version publiée ; à vérifier en lisant le code C++ ou en demandant à l'auteur.**
+
+### 44.1 microclima
+
+| Point | Constat | Source | État |
+|---|---|---|---|
+| Auteurs, dépôt | Ilya M. D. Maclean (mainteneur), Jonathan Mosedale, Jonathan Bennie, James Duffy ; `https://github.com/ilyamaclean/microclima` (branche `master`, 209 commits) | `DESCRIPTION` (raw.githubusercontent.com) ; page GitHub | lu |
+| Version, licence | 0.1.0 (lue par le résumeur) ; GPL-2 | `DESCRIPTION` | version **à vérifier** ; licence lue |
+| Dernier commit | **2024-09-05** (« rnoaa stripped as a dependency »). Aucune « release » listée. Paquet **peu actif** | API GitHub `commits` | lu |
+| Référence | Maclean, Mosedale, Bennie (2019) *Microclima: an R package for modelling meso- and microclimate*, Methods Ecol. Evol. 10 : 280-290, doi `10.1111/2041-210X.13093` | Crossref ; README | lu |
+| Forçage météo | **Horaire** (`hourlydata`) et pluie journalière (`dailyprecip`) ; à défaut, télécharge NCEP/NCAR (`get_NCEP`, `hourlyNCEP`) ou NCEP-DOE. `weather.elev = "ncep"` ou ERA5 ou une altitude | `man/runauto.Rd`, `man/microclimaforNMR.Rd` | lu ; accepter une grille SAFRAN journalière : **non prévu**, il faudrait passer par une interpolation horaire (`hourlytemp`, **à vérifier**) |
+| MNT, couvert, sol | `r` ou `dem` (SpatRaster, cellules carrées, NA = mer) ; couvert par `l` (LAI), `x`, ou `habitat` ; albédos `albg`, `albr`, `albc` ; pas de sol | `man/runauto.Rd` | lu |
+| Fonctions clés | `runauto(r, dstart, dfinish, hgt = 0.05, l, x, habitat = NA, hourlydata = NA, dailyprecip = NA, use.raster = FALSE, coastal = TRUE, r.is.dem = TRUE, save = 0, albg = 0.15, albr = 0.15, albc = 0.23, mesoresolution = 100, zmin = 0, slope = NA, aspect = NA, windthresh = 4.5, emthresh = 0.78, reanalysis2 = FALSE, steps = 8, plot.progress = TRUE, continuous = TRUE, summarydata = TRUE, save.memory = FALSE, weather.elev = "ncep", cad.effects = TRUE, run.gads = 1)` ; `microclimaforNMR(lat, long, dstart, dfinish, l, x, coastal = TRUE, hourlydata = NA, dailyprecip = NA, dem = NA, demmeso = dem, albr = 0.15, resolution = 100, zmin = 0, slope = NA, aspect = NA, horizon = NA, svf = NA, difani = TRUE, windthresh = 4.5, emthresh = 0.78, reanalysis2 = FALSE, steps = 8, use.raster = TRUE, plot.progress = TRUE, tidyr = FALSE, weather.elev = "ncep", cad.effects = TRUE)` ; autres exports : `shortwavetopo`, `skyviewtopo`, `longwavetopo`, `lapserate`, `windcoef`, `basindelin`, `hourlytemp`, `get_dem` | `man/*.Rd`, `NAMESPACE` (64 exports) | lu |
+| Sorties | `runauto` : `temps` (température par cellule et par **heure**), `tmax`, `tmin`, `tmean`, `frosthours`. `microclimaforNMR` : `hourlyradwind` (rayonnement, facteur de vue du ciel, couvert, vent, pente, exposition), `tref`, `acoast`, `basins`, `flowacc`. **Pas d'ETP** ; rayonnement sur pente et exposition : **oui** (via `shortwavetopo`, `hourlyradwind`), sous forme horaire | `man/*.Rd` | lu |
+| Données externes | NCEP (NOAA, domaine public, à vérifier) ; MNT téléchargé depuis le registre AWS « Open Data » si `dem` absent (`get_dem`, licence **à vérifier**) ; base d'aérosols GADS (`run.gads`) | `man/microclimaforNMR.Rd`, `man/runauto.Rd` | licences **à vérifier** |
+| Coût annoncé | Aucun chiffre de surface ni de durée lu ; `cad.effects` et `coastal` « plus lents » | `man/*.Rd` | **à vérifier** |
+
+### 44.2 mesoclim
+
+| Point | Constat | Source | État |
+|---|---|---|---|
+| Auteurs, dépôt | Ilya Maclean (créateur, mainteneur), Alexandra Gardner, Jonathan Mosedale (Université d'Exeter) ; `https://github.com/ilyamaclean/mesoclim` (branche `main`, 335 commits) ; site `https://ilyamaclean.github.io/mesoclim` | `DESCRIPTION` ; README | lu |
+| Version, licence | 0.1.1 ; GPL-2 ; aucune « release » listée | `DESCRIPTION` ; page GitHub | version lue par le résumeur, **à vérifier** |
+| Dernier commit | **2026-10-01** (« Extend UKCP sample data to cover lizard50m.tif »), travail en cours (« coastal work in progress » le 2026-09-30) : **actif, pas stabilisé** | API GitHub `commits` | lu |
+| Référence | Aucune citation ni DOI trouvés dans le README, la page GitHub ni les vignettes | README | **à vérifier** (pas de publication de référence identifiée) |
+| Rôle | Descente d'échelle **mésoclimatique** (relief, drainage d'air froid, effet côtier), de la grille grossière à moins de 1 km, **sans** microclimat sous couvert ; descente temporelle jour vers heure ; correction de biais | README | lu |
+| Forçage météo | Variables **journalières** : `tmin`, `tmax`, `relhum`, `pres`, `swrad` (flux descendant, pas net), `lwrad`, `windspeed`, `winddir`, `prec` ; sources prévues : ERA5 (horaire, `era5toclimarray()`), UKCP18 RCM (12 km, journalier, `ukcp18toclimarray()`), NCEP (annoncé, section vide). Format `climdata` en liste de SpatRasters, vérifié par `checkinputs(..., tstep = "day")`. **Les unités ne sont pas dites** | vignettes `mesoclim_1_preparedata`, `mesoclim_2_spdscale` | lu ; **SAFRAN utilisable en principe** (grille journalière) mais **non prévu** : il faut fabriquer la liste d'entrée (voir 44.4) |
+| MNT, couvert, sol | Trois MNT : `dtmc` (grossier, grille météo), `dtmm` (1 km, effet côtier), `dtmf` (fin, 50 m dans l'exemple ; mer = NA) ; **température de surface de la mer** (`sst`) exigée par `spatialdownscale` (exemple : Tinker et al. 2024) ; **ni couvert ni sol** | vignette `mesoclim_2_spdscale` | lu ; `sst` pour un domaine continental **à vérifier** (annulable ou fictive ?) |
+| Fonctions clés | `spatialdownscale(climdata, sst, dtmf, dtmm, basins, wca, skyview, horizon, cad, coastal, thgto, whgto, include_tmean, rhmin, pksealevel, patchsim, terrainshade, precipmethod, fast, noraincut, toArrays)` ; `spatialdownscale_tiles(...)` (tuiles de 10 km² par défaut, avec `overlap` et `sz`) ; `temporaldownscale(climdaily, adjust = TRUE, srte = 0.09, relmin = 10, noraincut = 0)` ; `tempdaily_downscale()`, `swdownscale()`, `lwdownscale()`, `winddownscale()`, `relhumdownscale()`, `presdownscale()`, `precipdownscale()` ; `calculate_terrain_shading()`, `lapserate()`, `get_dem()`, `checkinputs()`, `biascorrect_climdata()` | vignettes ; index `https://ilyamaclean.github.io/mesoclim/reference/index.html` | lu (les types des arguments non lus : **à vérifier**) |
+| Sorties | Liste de SpatRasters pour les neuf variables ci-dessus, **journalières** à la maille fine (`mesoclimate` si `toArrays = FALSE`) ; température journalière min/max ; pas de sortie horaire sauf `temporaldownscale`. Rayonnement : `swdownscale` (**ombrage du relief** et facteur de vue du ciel, `terrainshade`) ; correction de pente et d'exposition **non décrite** (**à vérifier**). **Pas d'ETP** | vignettes | lu |
+| Données externes | ERA5 (Copernicus CDS : inscription et conditions d'usage ; licence Copernicus, **à vérifier** sur la page du jeu de données) ; UKCP18 (CEDA, jeton d'accès) ; `sst` ; MNT : pas de licence donnée par la vignette | vignette `mesoclim_1_preparedata` | lu pour l'accès ; licences **à vérifier** |
+| Coût annoncé | Exemple d'un mois sur la presqu'île du Lizard en tuiles : « 3-4 minutes » ; délimitation des bassins : « plusieurs minutes » sur une grande surface ; aucune durée pour 10 ans | vignette `mesoclim_2_spdscale` | lu, **non extrapolable** |
+
+### 44.3 microclimf
+
+| Point | Constat | Source | État |
+|---|---|---|---|
+| Auteurs, dépôt | Ilya M. D. Maclean (seul auteur et mainteneur) ; `https://github.com/ilyamaclean/microclimf` (branche `main`, 200 commits, 6 tickets ouverts) | `DESCRIPTION` ; page GitHub | lu (deux sources) |
+| Version, licence | **2.0.0** ; GPL (>= 2). Installée ici : même version, depuis GitHub (`RemoteSha` `d362ad9c4be43ab3241da5e325d1642e214f5cef`), compilée le 2026-06-30 avec R 4.6.1 | `DESCRIPTION` du dépôt ; `DESCRIPTION` local | lu ; écart de version : voir en tête |
+| Dernier commit | **2026-08-19** (« Add .Rbuildignore… ») : le dépôt a avancé depuis l'installation locale du 2026-06-30 | API GitHub `commits` | lu |
+| Référence | Maclean, I. M. D. (2026) *Microclimf: Fast modelling of microclimate across real landscapes in R*, Methods Ecol. Evol. 17 (4), doi `10.1111/2041-210x.70253` ; préprint EcoEvoRxiv doi `10.32942/X2BD17`. Validation sur le terrain : RMSE de 0,69 à 2,9 °C (forêts boréales et tropicales) | Crossref ; recherche web (préprint) | lu (pages de l'éditeur : accès refusé 403) ; pas de validation en France |
+| Forçage météo | **Horaire** : `obs_time` (**UTC**), `temp` (°C), `relhum` (%), `pres` (kPa), `swdown`, `difrad`, `lwdown` (W/m²), `windspeed` (m/s), `winddir` (°), `precip` (mm par heure ; si seulement le total journalier : jour / 24). Forme data.frame (un point) ou liste de SpatRasters (météo variable dans l'espace : `runpointmodela(climarrayr, tme, ...)`). **SAFRAN journalier : pas directement** ; il faudrait d'abord un passage à l'horaire (mesoclim `temporaldownscale`, ou à la main) | vignette `running-microclimf` ; `man/runpointmodel.Rd`, `man/runpointmodela.Rd` | lu |
+| MNT, couvert, sol | MNT en projection équivalente, x, y, z en mètres ; le couvert (`vegp` : `pai`, `hgt`, `x`, `gsmax`, `leafr`, `leaft`, `clump`, `leafd`) vient de `vegpfromhab()` (16 codes d'habitat) ou de l'utilisateur ; `pai` peut varier dans le temps ; sol (`soilc` : `soiltype` entier, `groundr`) vient de `soilcfromtype()` ; tous sur la grille du MNT | vignette ; `man/modelin.Rd` | lu |
+| Fonctions clés | `runpointmodel(weather, reqhgt = 0.05, dtm, vegp, soilc, runchecks = TRUE, zref = 2, windhgt = zref, soilm = NA, matemp = NA, dTmx = 25, maxiter = 20, yearG = TRUE, lat = NA, long = NA, vegp_p = NA, groundp_p = NA, soiltype = NA, mxhgt = NA)` ; `runpointmodela(climarrayr, tme, reqhgt = 0.05, dtm, vegp, soilc, matemp = NA, zref = 2, windhgt = 2, soilm = NA, dTmx = 25, maxiter = 20, yearG = TRUE)` ; `subsetpointmodel(pointmodel, tstep = "month", what = "tmax", days = NA, Tc = NA)` ; `runmicro(micropoint, reqhgt, vegp, soilc, dtm, dtmc = NA, altcorrect = 0, snow = FALSE, snowmod = NA, runchecks = TRUE, pai_a = NA, tfact = 1.5, out = rep(TRUE, 10), slr = NA, apr = NA, hor = NA, twi = NA, wsa = NA, svf = NA, method = "Cpp")` ; `runmicro_big(micropoint, reqhgt, pathout = getwd(), vegp, soilc, dtm, dtmc = NA, altcorrect = 0, tilesize = NA, toverlap = 0, writeasnc = FALSE, runchecks = TRUE, pai_a = NA, tfact = 1.5, out = rep(TRUE, 10))` ; `runbioclim(climdata, reqhgt, vegp, soilc, dtm, dtmc = NA, tme = NA, temp = "air", zref = 2, windhgt = zref, soilm = NA, runchecks = TRUE, altcorrect = 0, pai_a = NA, tfact = 1.5, out = rep(TRUE, 19), vegpisannual = TRUE)` ; `modelin(micropoint, vegp, soilc, dtm, dtmc = NA, altcorrect = 0, runchecks = TRUE)` ; `checkinputs(weather, vegp, soilc, dtm, windhgt = 2)` ; `vegpfromhab(habitats, hgts = NA, pai = NA, lat = NA, long = NA, tme = NA, clump0 = TRUE)` ; `soiltemp(micro, reqhgt = 0.05, pai_a = NA, tfact = 1.5)` ; `writetonc(mout, fileout, dtm, reqhgt, vars = NULL)` ; `resampleclimdata(climarrayr, dtm)` | `man/*.Rd`, `R/Cppwrappers.R`, `R/dataprep.R` ; 23 exports (`NAMESPACE` local : identique) | lu ; `help()` local non lu. L'argument `svf` de `runmicro` est nommé `sva` dans sa page d'aide (incohérence du dépôt) |
+| Sorties | `microout` : `Tz` (température de l'air à `reqhgt`, °C), `tleaf`, `T0` (sol), `relhum`, `soilm` (m³/m³, 10 cm), `windspeed`, `Rdirdown`, `Rdifdown`, `Rlwdown`, `Rswup`, `Rlwup` (W/m²), **par heure** et par cellule ; `runbioclim` : 19 variables bioclimatiques (BIO1-BIO19) ; netCDF4 par `writetonc`/`runmicro_big` (valeurs entières × 100). **Rayonnement par pente et exposition : oui** (rasters `slr`, `apr`, horizons `hor` en 24 directions, `svf`, calculés depuis le MNT). **Pas d'ETP** (ni de sortie nommée ETP) | vignette ; `man/runmicro.Rd`, `man/runbioclim.Rd` | lu |
+| Résolution typique | Exemple : péninsule du Lizard, environ 400 km², MNT de 10 m, météo de 1 km (environ 400 cellules) ; météo grossière avec MNT agrégé d'un facteur 10 pour `dtmc` ; `altcorrect` : 0 aucune, 1 gradient fixe 5 °C/100 m, 2 gradient variable selon l'humidité | vignette ; `man/runmicro.Rd` | lu |
+| Données externes | Aucune obligatoire dans le paquet (jeux d'exemple : `climdata`, `habitats`, `soilc`, `dtmcaerth` à 1 m, `albedo`, `snowenv`…). Source de météo suggérée : `mcera5`, `microclimdata` (ERA5) ; les licences de ces sources ne sont pas traitées ici. Le MNT, le couvert et le sol sont à fournir (en France : LiDAR HD, BD Forêt, SoilGrids : voir § 3, 4, 37) | vignette | lu ; licences ERA5 **à vérifier** |
+| Coût annoncé | Exemple du Lizard : « ~20 secondes » pour le modèle spatial et pour `runbioclim` (période et nombre d'heures **non précisés par le résumé**) ; tuiles `runmicro_big` pour la mémoire, `out` pour la réduire, méthode `"Cpp"` moins gourmande ; « takes quite a while » pour la grande zone. Le calcul se fait sur toutes les cellules et tous les pas de temps à la fois : la mémoire croît avec cellules × heures | vignette ; `DESCRIPTION` ; `man/runmicro_big.Rd` | lu ; **durée pour 15 × 15 km à 20 m et 10 ans : non annoncée, à mesurer** |
+
+### 44.4 Lien entre les trois paquets, et conclusion pour l'usage visé
+
+- **Filiation (lue dans `DESCRIPTION` de microclimf et dans les README) :** microclima (2019) est le premier ; microclimf
+  « builds on the microclima and microclimc packages » et contient tout ce qu'il faut sans les autres (« no other
+  microclimate package dependencies ») ; mesoclim est un **paquet distinct** : il ne fait que le mésoclimat (relief, drainage d'air
+  froid, côte) et prépare des entrées « suitable for subsequent microclimate modelling ». Il ne remplace ni l'un ni l'autre ;
+  microclimf **remplace en pratique** microclima pour le microclimat sous couvert (microclima est peu entretenu :
+  dernier commit en 2024). Pas de phrase d'auteur sur « qui remplace qui » : c'est une lecture, **à vérifier** auprès de l'auteur.
+- **Usage visé** (SAFRAN journalier à 8 km, 15 × 15 km, 10 ans, 20 m à 1 km ; 15 km / 20 m = 750 × 750 = **562 500 cellules**,
+  contre 225 cellules à 1 km ; 10 ans = 3 652 jours = **87 648 heures**) :
+  - **mesoclim** est le seul des trois à partir de données **journalières** (`tmin`, `tmax`, `relhum`, `pres`, `swrad`,
+    `lwrad`, `windspeed`, `winddir`, `prec`) et à rendre du journalier à la maille fine ; il corrige le relief (gradient,
+    ombrage, vent) sans couvert ni sol. Contre : conçu autour d'ERA5 et d'UKCP18, exige `sst` et trois MNT, développement en cours,
+    aucune publication de référence trouvée, aucune ETP, correction pente-exposition du rayonnement non décrite.
+  - **microclimf** est le plus abouti (publié 2026, validé par RMSE de 0,69 à 2,9 °C sous couvert) et sort le rayonnement par pente et
+    exposition, mais exige de l'**horaire**, calcule sous couvert (ce qui n'est pas la demande : la demande est la météo au-dessus
+    de la canopée) et la mémoire croît avec cellules × heures : 562 500 × 87 648 est hors de portée sans tuiles ni choix de jours
+    (`subsetpointmodel`, `runbioclim`). Aucune ETP.
+  - **microclima** : horaire, NCEP par défaut, plus ancien et peu actif ; **à écarter** pour cet usage.
+- **Variables SAFRAN manquantes ou à convertir** (colonnes de `QUOT_SIM2`, § 23) : `T`, `FF`, `Q`, `DLI`, `SSI`, `HU`, `ETP`,
+  `TINF_H`, `TSUP_H`, `PRELIQ`, `PRENEI`. Il n'y a **ni pression, ni direction du vent** ; `TINF_H` / `TSUP_H` seraient les
+  températures minimale et maximale du jour (**à vérifier** dans `sim-quotidienne-parametres-20260331.pdf`) ; `SSI` et `DLI` seraient
+  le rayonnement global et le rayonnement atmosphérique (**à vérifier**, unités comprises). La pression se déduit de l'altitude, la direction du vent
+  est à fixer ou à ignorer (conséquence sur l'effet d'abri **à mesurer**).
+- **ETP :** aucun des trois ne la produit. Elle se recalcule à la maille fine à partir de la température, du rayonnement et de l'humidité
+  descendus (formule à choisir par le `dev`), ou se corrige l'ETP SAFRAN par un rapport de rayonnement : décision de méthode, pas de donnée.
+- **Conclusion : mesoclim d'abord** (journalier, correction du relief, sans couvert, tuilable) pour remplacer la météo par nœud de 1 km
+  de `hydric_stress_grid`, **à condition que `sst` et la côte puissent être neutralisés** sur un domaine continental (**à vérifier**, premier
+  test du `dev`). microclimf n'est à mesurer qu'en second, sur quelques jours choisis, pour comparer le rayonnement par pente et exposition à celui de mesoclim.
+  Rien de ceci n'a été exécuté : toutes les affirmations sur le comportement sont des lectures de documentation.
+- **Règle des 700 m :** toute sortie de ces paquets à 20 m est une **variable fine** : interdite aux placettes IFN (carte seulement). **Licences :**
+  les trois paquets sont GPL ; ils ne sont pas dans `DESCRIPTION` du projet (décision préalable requise, mission 057).
+

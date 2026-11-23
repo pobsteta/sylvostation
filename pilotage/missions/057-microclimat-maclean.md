@@ -10,7 +10,9 @@ intermédiaire ; puis mesurer s'ils peuvent remplacer la météo calculée par n
 température, le rayonnement et l'ETP suivraient le relief de façon continue (demande de Pascal
 du 2026-11-23).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** Je vérifie à la source ce que microclima, mesoclim et microclimf savent faire (entrées, sorties, coût, licences)
+pour dire au `dev` lequel mesurer en premier afin de remplacer la météo par nœud de 1 km de `hydric_stress_grid` ;
+résultat dans `docs/referentiels.md` § 44 (consulté le 2026-11-23, sans exécution de R, lecture de documentation seulement).
 
 ## Ce qu'on sait
 
