@@ -2719,3 +2719,36 @@ Ce paragraphe est écrit au fil de l'eau : les sous-parties suivent l'ordre des 
   (calculé jour par jour et maille par maille avec T, humidité, pression), interpolée bilinéairement, puis remontée à l'altitude fine
   (`.tempelev()`). Même structure que la méthode actuelle (bilinéaire + gradient × dénivelé) ; seul le gradient change (physique, variable, contre
   −0,486 °C/100 m estimé dans SAFRAN).
+
+**44.5.2 Point 1 : justesse (validation croisée par maille SAFRAN, exécuté)**
+
+Protocole (script `04_cv_temp.R`, `04b_cv_lapse.R`) : bloc de 15 × 16 mailles SAFRAN du massif vosgien et de la plaine d'Alsace
+(x 8 840 à 9 960, y 23 050 à 24 250 hm, Lambert II étendu ; l'est du domaine manque dans la BD ALTI), année **2018** (365 jours), MNT fin 500 m
+(BD ALTI 250 m agrégée). On retire une maille sur trois dans les deux directions (9 plans, mailles intérieures seulement : chaque maille retirée garde ses
+8 voisines), on la prédit, on compare à la valeur SAFRAN de la maille retirée. **182 mailles retirées, dont 15 « en relief »** (|altitude de la maille − moyenne
+de ses 4 voisines| > 100 m, même définition qu'en § 37.2). Mêmes mailles et mêmes jours pour toutes les méthodes. Erreurs en °C.
+
+- *actuel* : 4 voisines + G × dénivelé, G = −0,486 à −0,512 °C/100 m lu dans SAFRAN hors maille (la méthode de `hydric_stress_grid`) ;
+- *mesoclim* : `spatialdownscale` ramène chaque maille au niveau de la mer avec son gradient humide, interpole, remonte (code de `.tempelev()` de mesoclim, avec
+  `sst = NA`, `cad = FALSE`) ; la maille retirée est reconstituée par `.spatinterp()`, le remplisseur de trous de mesoclim ;
+- *gradient mesoclim, 4 voisines* : la méthode actuelle, mais avec le gradient humide de `lapserate()` : isole l'effet du seul gradient.
+
+| Variable | Méthode | RMSE journalière | RMSE de la moyenne annuelle | idem, 15 mailles en relief |
+|---|---|---|---|---|
+| T moyenne | bilinéaire (avant 039) | 0,444 | 0,299 | 0,746 |
+| T moyenne | **actuel** (gradient SAFRAN) | **0,356** | **0,138** | **0,197** |
+| T moyenne | mesoclim | 0,439 | 0,168 | 0,282 |
+| T moyenne | gradient mesoclim, 4 voisines | 0,363 | 0,145 | 0,238 |
+| T minimale (`TINF_H`) | actuel | 0,553 | 0,266 | 0,430 |
+| T minimale | mesoclim | 0,696 | 0,366 | 0,707 |
+| T minimale | gradient mesoclim, 4 voisines | 0,568 | 0,291 | 0,545 |
+| T maximale (`TSUP_H`) | actuel | 0,483 | 0,160 | 0,275 |
+| T maximale | mesoclim | 0,600 | 0,183 | 0,316 |
+| T maximale | gradient mesoclim, 4 voisines | 0,488 | 0,154 | 0,238 |
+
+Lecture : **mesoclim ne fait pas mieux que la méthode actuelle sur la température** (au mieux égal à 0,01 °C près sur l'erreur journalière quand on ne change que le gradient ;
+0,03 à 0,09 °C de plus sur la moyenne annuelle en relief). Le gradient humide de mesoclim vaut en moyenne **0,57 °C/100 m** (hiver 0,64, été 0,49 ; T minimale 0,60, maximale 0,53)
+contre 0,49 à 0,51 lu dans SAFRAN : il varie avec la saison comme SAFRAN, sans gain mesurable. La moitié de l'écart « mesoclim » contre « gradient mesoclim, 4 voisines » vient du remplisseur de trous (lissage plus fort
+que la moyenne de 4 voisines) : c'est une limite du protocole (mesoclim n'est pas fait pour retirer une maille intérieure), pas du paquet ; la comparaison honnête à retenir est la ligne
+« gradient mesoclim, 4 voisines ». **Limites :** une seule année ; 15 mailles en relief seulement (erreur de ±0,05 °C sur ces lignes) ; la référence est la maille SAFRAN elle-même (le même ordre d'idée
+qu'en 039), pas un thermomètre : aucun gain de justesse sous couvert ou à 20 m ne peut être lu ici.
