@@ -2694,3 +2694,28 @@ couches ZNIEFF / habitats Natura 2000 de l'INPN (hôte refusé) ; couche SIG de 
 - **Règle des 700 m :** toute sortie de ces paquets à 20 m est une **variable fine** : interdite aux placettes IFN (carte seulement). **Licences :**
   les trois paquets sont GPL ; ils ne sont pas dans `DESCRIPTION` du projet (décision préalable requise, mission 057).
 
+
+### 44.5 Mesure (mission 057, volet mesure, 2026-11-23) : mesoclim 0.1.1 exécuté
+
+Scripts hors pipeline : `/tmp/claude-1000/-home-pascal-dev-sylvostation/f16539d8-3284-498e-a03c-43d0475a9c2d/scratchpad/m057/`
+(`lib.R`, `01_prep.R` à `06_timing_d11.R`) ; rien dans `R/`, `_targets.R`, `config.yml`, `DESCRIPTION`, `data/sorties/`.
+Ce paragraphe est écrit au fil de l'eau : les sous-parties suivent l'ordre des mesures.
+
+**44.5.1 Mise en oeuvre : ce qui a marché (exécuté)**
+
+- Forçage : SAFRAN brut `QUOT_SIM2_<année>.csv.gz` (cache du projet, 497 mailles de la GRECO D, années 2017-2019). Le cache
+  `emprise_*.csv` du projet ne garde pas `TINF_H`, `TSUP_H`, `DLI` : relus dans le fichier brut.
+- Entrées de `spatialdownscale()` fabriquées : `tmin` = `TINF_H`, `tmax` = `TSUP_H`, `relhum` = `HU` (%), `prec` = `PRELIQ + PRENEI`
+  (mm), `windspeed` = `FF` (m/s, hauteur 10 m, `windheight_m = 10`), `swrad` = `SSI` × 10 000 / 86 400 (W/m²), `lwrad` = `DLI` × 10 000 / 86 400
+  (W/m²), `pres` (kPa) = atmosphère standard à l'altitude moyenne de la maille, `winddir` = 270° partout (SAFRAN n'a pas de direction). Les
+  unités de `SSI` et `DLI` (J/cm² par jour) sont **supposées** (moyennes 1 157 et 2 759 : plausibles en W/m² 134 et 319), **à vérifier** dans
+  `sim-quotidienne-parametres-20260331.pdf`. `TINF_H` / `TSUP_H` = minimum / maximum du jour : **à vérifier**.
+- Grille grossière : SpatRasters en **EPSG:27572** (grille native de SAFRAN, 8 000 m) ; MNT fin en **EPSG:2154**. `checkinputs()` passe ; mesoclim reprojette
+  seul. Altitude de maille = moyenne BD ALTI 250 m (`safran_cell_altitude()` du projet).
+- **`sst` : neutralisée sans difficulté.** `sst = NA` suffit : mesoclim écrit « Ignoring coastal effects as no valid sea surface temperature data
+  provided - assuming inland area » et passe `coastal = FALSE` (lu dans `tempdaily_downscale()`, puis exécuté). Aucune température de mer fictive à fabriquer. À vérifier : l'effet sur
+  le vent (`winddownscale()` exige encore `dtmm`, un MNT de 1 km : `aggregate(dtmf, ...)` suffit).
+- Ce qu'il faut savoir du code (lu) : la température fine = température de maille ramenée au niveau de la mer avec le **gradient humide de `lapserate()`**
+  (calculé jour par jour et maille par maille avec T, humidité, pression), interpolée bilinéairement, puis remontée à l'altitude fine
+  (`.tempelev()`). Même structure que la méthode actuelle (bilinéaire + gradient × dénivelé) ; seul le gradient change (physique, variable, contre
+  −0,486 °C/100 m estimé dans SAFRAN).
