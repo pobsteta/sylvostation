@@ -157,3 +157,58 @@ test_that("interp_noeuds : arguments refuses", {
   expect_error(hydric_stress_grid(g$k, g$ru, g$s, points = pts, interp_noeuds = TRUE),
                "interp_noeuds")
 })
+
+# grille de 3 x 3 noeuds (cellules de 250 m, 12 x 12), rampe d'altitude en x et en y
+grille3_058 <- function() {
+  g <- grille_058(uniforme = FALSE)
+  c0 <- c(mean(c(terra::xmin(g$k), terra::xmax(g$k))), mean(c(terra::ymin(g$k), terra::ymax(g$k))))
+  k <- terra::rast(xmin = c0[1] - 1500, xmax = c0[1] + 1500, ymin = c0[2] - 1500, ymax = c0[2] + 1500,
+                   resolution = 250, crs = "EPSG:2154", nlyrs = 12, vals = 1)
+  names(k) <- sprintf("k_%02d", 1:12)
+  xy <- terra::xyFromCell(k, seq_len(terra::ncell(k)))
+  alt <- k[[1]]
+  terra::values(alt) <- 400 + 0.08 * (xy[, 1] - min(xy[, 1])) + 0.08 * (xy[, 2] - min(xy[, 2]))
+  g$k <- k
+  g$alt <- alt
+  g
+}
+
+# rapport bord / interieur sur un axe ("x" : colonnes 4|5 et 8|9 ; "y" : lignes 4|5 et 8|9)
+rapport_axe <- function(r, axe) {
+  m <- matrix(terra::values(r[["is_topo"]], mat = FALSE), terra::nrow(r), byrow = TRUE)
+  d <- if (axe == "x") abs(m[, -1] - m[, -ncol(m)]) else t(abs(m[-1, ] - m[-nrow(m), ]))
+  b <- c(4, 8)
+  mean(d[, b], na.rm = TRUE) / mean(d[, -b], na.rm = TRUE)
+}
+
+test_that("grille de 3 x 3 noeuds, rampe en x et en y : plus de marche sur les deux axes", {
+  skip_if_not_installed("biljouR")
+  g <- grille3_058()
+  args <- list(g$k, g$ru, g$s, altitude = g$alt, n_controle = 0, t_lapse = -0.0055,
+               alt_mailles = g$am, node_res = 1000)
+  h0 <- do.call(hydric_stress_grid, args)
+  h1 <- do.call(hydric_stress_grid, c(args, list(dt_cellule = TRUE, interp_noeuds = TRUE)))
+  expect_gt(rapport_axe(h0, "x"), 2)
+  expect_gt(rapport_axe(h0, "y"), 2)
+  expect_lt(rapport_axe(h1, "x"), 1.5)
+  expect_lt(rapport_axe(h1, "y"), 1.5)
+})
+
+test_that("interp_noeuds : un noeud voisin hors foret (k absent) ne laisse aucun NA hors du trou", {
+  skip_if_not_installed("biljouR")
+  g <- grille3_058()
+  k <- g$k
+  # le noeud central (colonnes et lignes 5 a 8) est hors foret : k = NA
+  v <- terra::values(k, mat = TRUE)
+  col <- rep(1:12, times = 12)
+  lig <- rep(1:12, each = 12)
+  trou <- col >= 5 & col <= 8 & lig >= 5 & lig <= 8
+  v[trou, ] <- NA
+  terra::values(k) <- v
+  h <- hydric_stress_grid(k, g$ru, g$s, altitude = g$alt, n_controle = 0, t_lapse = -0.0055,
+                          alt_mailles = g$am, node_res = 1000, dt_cellule = TRUE,
+                          interp_noeuds = TRUE)
+  z <- terra::values(h[["is_topo"]], mat = FALSE)
+  expect_true(all(is.na(z[trou])))
+  expect_false(anyNA(z[!trou]))
+})
