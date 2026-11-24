@@ -7,6 +7,8 @@
 
 ## Bac à sable
 
+- Formes à bords droits qui restent sur la carte hydrique (blocs et escaliers, hors réseau de 1 km) : origine à établir (RU, lithologie ?)
+
 - Mode réel du pipeline (`demo: false`) : SER entière, LiDAR HD sur 225 dalles, ancrage GBIF branché, sols réels
 - Valeurs indicatrices réelles (Baseflor / EcoPlant), coefficients de pédotransfert publiés
 - Rasters de référence AgroParisTech, relevés GNSS de terrain (30 à 50)
@@ -24,7 +26,6 @@
 
 
 ## Planifié
-- [058](missions/058-carres-1km-hydrique.md) — effacer les carrés de 1 km de la carte hydrique (dev) · en cours
 
 
 
@@ -48,6 +49,7 @@
 
 
 ## Terminé
+- [058](missions/058-carres-1km-hydrique.md) — carrés de 1 km effacés : T par cellule et moyenne des 4 nœuds (rapport bord/intérieur 2,86 -> 1,11), fusion ed464ee
 - [057](missions/057-microclimat-maclean.md) — microclima, mesoclim, microclimf : non retenus (mesoclim pas plus juste que la méthode actuelle, référentiels § 44.6)
 - [056](missions/056-classe-hydrique-probabiliste.md) — classe hydrique et sa fiabilité depuis la loi de la RU, ETP SAFRAN (fusion 2b0007b)
 
