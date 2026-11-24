@@ -26,7 +26,9 @@ hydric_stress_grid(
   alt_mailles = NULL,
   etp_carte = c("penman", "safran_rapport"),
   ru_decalages = NULL,
-  ru_plancher = 10
+  ru_plancher = 10,
+  dt_cellule = FALSE,
+  n_k_dt = 5L
 )
 }
 \arguments{
@@ -86,6 +88,18 @@ calcul par décalage). Grille seulement. Les couches sont rendues dans l'attribu
 
 \item{ru_plancher}{RU minimale (mm) des RU décalées (10 mm = pas des nœuds de RU,
 provisoire : à vérifier).}
+
+\item{dt_cellule}{\code{FALSE} (défaut, comportement d'avant 058) ou \code{TRUE} (mission 058) : la
+correction de température \code{t_lapse} et l'altitude de Penman sont celles de \strong{chaque cellule}
+et non de l'altitude moyenne de son nœud. Le nœud garde sa table BILJOU ; la table est
+complétée par deux tables d'écart, calculées pour les décalages de température extrêmes
+\verb{e = t_lapse x (z_cellule - z_nœud)} des cellules du nœud (aux \code{n_k_dt} classes de k les
+mieux espacées et au plat), puis l'Istress de la cellule reçoit la correction quadratique en
+\code{e} interpolée en k et en RU (l'effet de la température sur l'Istress est lisse). Exige
+\code{t_lapse}, \code{altitude} et \code{interpolation = "bilineaire"} ; sans objet pour des points.}
+
+\item{n_k_dt}{Nombre de classes de k où sont calculées les tables d'écart de \code{dt_cellule}
+(au moins 2 ; provisoire, à vérifier par l'écart aux cellules de contrôle).}
 }
 \value{
 Grille : \code{SpatRaster} \code{is_topo}, \code{nj_topo}, \code{is_plat}, \code{k_sv}, \code{ru_maille},
@@ -111,6 +125,15 @@ Latitude et altitude de Penman sont pondérées de même (altitude moyenne des m
 \strong{provisoire}, sans correction des températures : option A différée). Avec \code{"proche"},
 chaque cellule prend la série de sa maille (comportement d'avant 033). La réserve utile
 reste celle de la maille la plus proche (\code{\link[=ru_by_safran_cell]{ru_by_safran_cell()}}).
+
+\strong{Marches de 1 km (mission 058).} Avec \code{t_lapse}, la température et l'altitude de Penman d'un
+nœud étaient celles de l'altitude \strong{moyenne} du nœud : toutes ses cellules partageaient la même
+correction, d'où une marche à la limite de deux nœuds (sur un extrait de D11, l'écart entre
+voisines est 2,1 fois plus fort au bord d'un nœud qu'à l'intérieur ; neutraliser la correction
+d'altitude seule le ramène à 1,4, la série météo du nœud à 2,0, les poids mensuels de k à 2,1).
+Avec \code{dt_cellule = TRUE}, chaque cellule reçoit sa propre correction (voir \code{dt_cellule}) ; la
+météo reste celle du nœud (sa part dans la marche est mesurée à moins de 0,02 une fois la
+correction par cellule posée).
 
 Pour chaque cellule \code{x} de la grille, avec la météo de son nœud (ou de sa maille) :
 \enumerate{
