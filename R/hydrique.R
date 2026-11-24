@@ -1039,6 +1039,10 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     if (!corr_t || !is.null(points)) {
       stop("`dt_cellule` exige `t_lapse` et une grille (pas des points).", call. = FALSE)
     }
+    if (t_lapse == 0) {
+      stop("`dt_cellule` exige un gradient `t_lapse` non nul (l'altitude de Penman de la cellule ",
+           "se d\u00e9duit du d\u00e9calage de temp\u00e9rature divis\u00e9 par ce gradient).", call. = FALSE)
+    }
     if (!is.numeric(n_k_dt) || length(n_k_dt) != 1L || n_k_dt < 2) {
       stop("`n_k_dt` doit \u00eatre un entier >= 2.", call. = FALSE)
     }

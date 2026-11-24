@@ -97,6 +97,8 @@ test_that("dt_cellule : le calcul direct d'une cellule de controle prend sa prop
 test_that("dt_cellule : arguments refuses", {
   g <- grille_058()
   expect_error(hydric_stress_grid(g$k, g$ru, g$s, dt_cellule = TRUE), "t_lapse")
+  expect_error(hydric_stress_grid(g$k, g$ru, g$s, altitude = g$k[[1]] * 0 + 500, t_lapse = 0,
+                                  alt_mailles = g$am, dt_cellule = TRUE), "non nul")
   expect_error(hydric_stress_grid(g$k, g$ru, g$s, altitude = g$k[[1]] * 0 + 500, t_lapse = -0.0055,
                                   alt_mailles = g$am, dt_cellule = TRUE, n_k_dt = 1), "n_k_dt")
 })
