@@ -32,7 +32,9 @@ provisoires) : \code{solar_linke} (3), \code{solar_albedo} (0,2), \code{solar_st
 bornes, activée avec la correction de la RU apprise), \code{hydric_dt_cellule} (mission 058 :
 \code{FALSE} par défaut, comportement d'avant ; \code{TRUE} : la température corrigée du relief et
 l'altitude de Penman sont celles de chaque cellule, non de l'altitude moyenne du nœud de
-1 km : efface les marches de 1 km de la carte), \code{hydrique_classe} (mission 056 :
+1 km : efface les marches de 1 km de la carte), \code{hydric_interp_noeuds} (mission 058 :
+\code{FALSE} par défaut ; \code{TRUE} : l'Istress de chaque cellule est interpolé entre les quatre nœuds
+les plus proches, la météo variant alors de façon continue), \code{hydrique_classe} (mission 056 :
 \code{"ponctuelle"} par défaut, comportement d'avant ; \code{"probabiliste"} : la classe hydrique est
 la plus probable d'après la loi de la RU, avec une carte de fiabilité) et \code{hydrique_k} (19,
 nombre de quantiles de la RU), \code{hydrique_egalite} (\code{"seche"} par défaut, \code{"humide"} ou

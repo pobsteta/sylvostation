@@ -808,11 +808,11 @@ if (proba_ok) {
       ". **Là où la carte ne tranche pas (sous 50 %), il faut un sondage à la tarière** avant de ",
       "décider ; entre 50 et 90 %, la classe est la plus probable mais une voisine reste possible, un sondage ",
       "est conseillé. La fiabilité mesure l'incertitude de la réserve utile seule, pas celle du climat ni du ",
-      "relief. **Limite de résolution (mission 058).** La pluie, le vent et le rayonnement sont ceux d'un ",
-      "réseau de nœuds de 1 km (interpolés entre mailles SAFRAN de 8 km) ; la température et l'altitude de ",
-      "Penman sont celles de chaque cellule (clé `hydric_dt_cellule`). Avec `hydric_dt_cellule: false`, ",
-      "elles sont celles de l'altitude moyenne du nœud, et la carte porte des marches de 1 km ",
-      "à la limite des nœuds.\n\n", sep = "")
+      "relief. **Limite de résolution (mission 058).** La pluie, le vent et le rayonnement viennent de ",
+      "nœuds de 1 km (interpolés entre mailles SAFRAN de 8 km), la valeur de chaque cellule étant ",
+      "interpolée entre les quatre nœuds les plus proches (clé `hydric_interp_noeuds`) ; la température et ",
+      "l'altitude de Penman sont celles de chaque cellule (`hydric_dt_cellule`). Avec ces deux clés à ",
+      "`false`, la carte porte des marches de 1 km à la limite des nœuds.\n\n", sep = "")
 }
 ```
 

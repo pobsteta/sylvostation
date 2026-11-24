@@ -28,7 +28,8 @@ hydric_stress_grid(
   ru_decalages = NULL,
   ru_plancher = 10,
   dt_cellule = FALSE,
-  n_k_dt = 5L
+  n_k_dt = 5L,
+  interp_noeuds = FALSE
 )
 }
 \arguments{
@@ -100,6 +101,14 @@ mieux espacées et au plat), puis l'Istress de la cellule reçoit la correction 
 
 \item{n_k_dt}{Nombre de classes de k où sont calculées les tables d'écart de \code{dt_cellule}
 (au moins 2 ; provisoire, à vérifier par l'écart aux cellules de contrôle).}
+
+\item{interp_noeuds}{\code{FALSE} (défaut) ou \code{TRUE} (mission 058) : l'Istress de chaque cellule
+est la moyenne, pondérée bilinéairement par la position de la cellule, des valeurs que lui
+donnent les tables des \strong{quatre nœuds les plus proches} (chacune évaluée au k, à la RU et à
+la température de la cellule, avec la météo du centre de son nœud) : la météo varie alors
+de façon continue d'une cellule à l'autre. Les classes de k, les RU et les décalages de
+température de la table d'un nœud sont ceux des cellules qui l'utilisent (les quatre carrés
+voisins), donc plus de classes et de passes BILJOU. Grille avec \code{interpolation = "bilineaire"}.}
 }
 \value{
 Grille : \code{SpatRaster} \code{is_topo}, \code{nj_topo}, \code{is_plat}, \code{k_sv}, \code{ru_maille},
@@ -131,9 +140,12 @@ nœud étaient celles de l'altitude \strong{moyenne} du nœud : toutes ses cellu
 correction, d'où une marche à la limite de deux nœuds (sur un extrait de D11, l'écart entre
 voisines est 2,1 fois plus fort au bord d'un nœud qu'à l'intérieur ; neutraliser la correction
 d'altitude seule le ramène à 1,4, la série météo du nœud à 2,0, les poids mensuels de k à 2,1).
-Avec \code{dt_cellule = TRUE}, chaque cellule reçoit sa propre correction (voir \code{dt_cellule}) ; la
-météo reste celle du nœud (sa part dans la marche est mesurée à moins de 0,02 une fois la
-correction par cellule posée).
+Avec \code{dt_cellule = TRUE}, chaque cellule reçoit sa propre correction (voir \code{dt_cellule}). La
+météo du nœud (pluie, rayonnement, température de base) reste constante par nœud : sa part dans
+la marche, faible sur un terrain humide (2,02 contre 2,13), atteint la moitié sur un terrain
+sec (extrait sud-est de D11 : 2,34 avec \code{dt_cellule}, 1,30 en plus d'une météo commune).
+Avec \code{interp_noeuds = TRUE}, la valeur de chaque cellule est interpolée entre les quatre nœuds
+les plus proches (voir \code{interp_noeuds}), et la météo varie sans marche.
 
 Pour chaque cellule \code{x} de la grille, avec la météo de son nœud (ou de sa maille) :
 \enumerate{
