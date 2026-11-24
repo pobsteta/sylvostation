@@ -7,8 +7,6 @@
 
 ## Bac à sable
 
-- Formes à bords droits qui restent sur la carte hydrique (blocs et escaliers, hors réseau de 1 km) : origine à établir (RU, lithologie ?)
-
 - Mode réel du pipeline (`demo: false`) : SER entière, LiDAR HD sur 225 dalles, ancrage GBIF branché, sols réels
 - Valeurs indicatrices réelles (Baseflor / EcoPlant), coefficients de pédotransfert publiés
 - Rasters de référence AgroParisTech, relevés GNSS de terrain (30 à 50)
@@ -26,6 +24,7 @@
 
 
 ## Planifié
+- [059](missions/059-bords-droits-hydrique.md) — origine des formes à bords droits de la carte hydrique (dev, diagnostic) · en cours
 
 
 
