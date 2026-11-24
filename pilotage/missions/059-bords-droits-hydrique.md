@@ -147,3 +147,61 @@ classe H ne suit les mailles SAFRAN, les nœuds de 1 km (rapport bord/intérieur
 17,9 %/17,5 % de changements, mesures de 058) ni la maille de 250 m de cu700. Les formes sont
 rares en nombre d'arêtes mais grandes à l'œil : un bloc rectangulaire compte quelques arêtes
 mais des dizaines d'hectares.
+
+### R5. Neutralisation de tout le bord, et essai de lissage (fenêtre de 6 km)
+
+| variante | écart de RU à la limite de formation / ailleurs | changement de classe à la limite | cellules dont la classe change | H1 (base 11,3 %) | fiabilité moyenne (base 0,3995) |
+|---|---|---|---|---|---|
+| sans lithologie ni formation | 1,77 / 1,74 mm | 22,9 % / 19,7 % | 38,6 % | 11,0 % | 0,375 |
+| formation lissée (moyenne mobile de 21 cellules, 420 m) | 2,8 / 2,0 mm | 23,4 % / 16,4 % | 14,5 % | 16,4 % | 0,409 |
+
+Sans les deux covariables, le saut à la limite disparaît (1,77 contre 1,74 mm), mais 39 % des
+cellules changent de classe : ce niveau de RU par type de roche est une information réelle du
+modèle, pas un artefact. Seule la **forme** est artificielle : le lissage de la couche formation
+suffit à ramener le saut de 15,3 à 2,8 mm et le changement de classe à la limite de 43 % à
+23 % (fond : 16 %), pour 14,5 % de cellules qui changent de classe et sans coût de calcul
+(`hydric_stress_grid` : 318 s sur la fenêtre, identique ; un filtre de plus sur la couche).
+
+### R6. Origine, forme par forme (fenêtre de 6 km ; images en bas)
+
+| forme | couche responsable | preuve chiffrée |
+|---|---|---|
+| escaliers de 400 à 500 m (nord-ouest, est, sud-est) | `coarse_formation_enc` : mode dans 700 m calculé à 100 m puis plus proche voisin (`formation_encoded_layer`) | saut de RU 15,3 mm contre 1,7 (x 9) ; 43 % contre 17 % de changement de classe ; sans la couche : 1,8 mm et 23 % |
+| trait horizontal de la fiabilité | limite rectiligne de formation (les contours noirs de `classe_h_contours_zoom.png` le suivent) | idem ; fiabilité moyenne de la fenêtre sans formation : 0,379 contre 0,3995 |
+| grand bloc H1 de l'est | niveau de RU bas de la lithologie 4,11 (polygone BD Charm-50) ; bords nord et ouest sur la limite de lithologie, bords est et sud-est sur celle de formation | sans lithologie : H1 de 11,3 % à 4,0 % ; limite de lithologie : saut 6,2 mm contre 1,8 (x 3,4) ; 25 % contre 17 % |
+| mailles SAFRAN, nœuds de 1 km, maille de 250 m de cu700, masque forêt, règle azonale | aucune | cu700 : 0,03 mm d'écart hors limite (bilinéaire) ; nœuds : rapport 1,29 et 17,9 % / 17,5 % (058) ; forêt et azonal n'agissent pas sur la classe H |
+
+Le bloc est donc en partie **réel** (une lithologie plus sèche, limite géologique cartographiée
+au 1/50 000) et en partie **artificiel** (ses escaliers). Restent non expliqués par un contour,
+à moins de 20 m près : quelques bords du bas de la fenêtre (sud-est), probablement le mode de
+formation dont les valeurs encodées voisines sont égales (pas de contour dessiné quand
+l'encodage ne change pas).
+
+### R7. Recommandation chiffrée
+
+1. **Rien faire n'est pas défendable à la lecture** : 2 % des limites de classe H (1,8 % en
+   excès) et les plus visibles, mais ce sont des limites qui ressemblent à des limites de
+   station sans l'être.
+2. **Dire la limite dans le rapport** (coût : une phrase, quelques minutes) : « Les limites
+   rectilignes ou en escalier de la carte hydrique viennent de la carte géologique au 1/50 000 et de
+   la maille de 100 m de la formation dominante ; elles ne sont pas des limites de station. »
+3. **Corriger la forme sans toucher au niveau** (mission de développement, 1 à 2 h, aucun
+   surcoût de calcul) : lisser `coarse_formation_enc` (et `coarse_litho_enc` par un filtre de
+   ~200 m) avant la prédiction de `ru_map`, ou lisser `ru_map` elle-même. Gain mesuré pour la
+   formation : saut 15,3 -> 2,8 mm, changement de classe à la limite 43 % -> 23 % ; prix : 14,5 %
+   des cellules de la fenêtre changent de classe, et le modèle de RU est appliqué à une
+   covariable plus lisse que celle de l'apprentissage (à contrôler en validation croisée
+   avant fusion). La limite de lithologie, plus petite (0,5 % des arêtes), est une limite
+   géologique réelle : à garder, et à dire.
+   Je recommande 2 tout de suite et 3 si l'orchestrateur veut effacer les escaliers.
+
+### Images (scratchpad)
+
+- `/tmp/claude-1000/-home-pascal-dev-sylvostation/1dd4ebee-c9bb-4f7c-9eec-224c0dc53916/scratchpad/m059/images/classe_h_contours_zoom.png`
+- `/tmp/claude-1000/-home-pascal-dev-sylvostation/1dd4ebee-c9bb-4f7c-9eec-224c0dc53916/scratchpad/m059/images/fiabilite_h_contours_zoom.png`
+- `/tmp/claude-1000/-home-pascal-dev-sylvostation/1dd4ebee-c9bb-4f7c-9eec-224c0dc53916/scratchpad/m059/images/classe_h_contours_complet.png`
+- `/tmp/claude-1000/-home-pascal-dev-sylvostation/1dd4ebee-c9bb-4f7c-9eec-224c0dc53916/scratchpad/m059/a2_couches.png`
+
+Limites : neutralisation sur la fenêtre seulement (10 années, `n_controle` = 0), pas
+recalculée sur les 750 x 750 cellules (33 min par variante environ) ; l'ampleur de R4 vient de
+la RU et de la classe du store, sans recalcul.
