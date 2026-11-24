@@ -129,3 +129,21 @@ l'écart ordinaire entre voisines) y fait changer la classe H dans 43 % des cas 
 covariable, le saut tombe à 1,8 mm et la classe revient au niveau de fond. La lithologie fait de
 même en plus faible (3,4 fois). La maille de 250 m de cu700 ne fait pas de bord : elle est
 rééchantillonnée en bilinéaire (écart 0,03 mm hors limites, jamais de saut).
+
+### R4. Ampleur sur D11 entier (emprise d'essai, 750 x 750 ; `c3.R`, store tel quel, sans recalcul)
+
+144 137 arêtes séparent deux classes H différentes (12,8 % des arêtes). Arêtes où la couche
+d'entrée change de valeur, contre les autres :
+
+| limite | arêtes (part) | écart de RU (mm) limite / ailleurs | changement de classe limite / ailleurs | limites de classe H posées dessus | excès sur le fond |
+|---|---|---|---|---|---|
+| formation | 12 709 (1,13 %) | 11,6 / 1,5 | 28,4 % / 12,7 % | 3 609 (2,5 %) | 1 992 (1,4 %) |
+| lithologie | 6 380 (0,57 %) | 10,0 / 1,6 | 24,0 % / 12,8 % | 1 528 (1,1 %) | 709 (0,5 %) |
+| les deux | 18 724 (1,67 %) | 11,0 / 1,5 | 26,7 % / 12,7 % | 5 007 (3,5 %) | 2 636 (1,8 %) |
+
+Lecture : environ 2 % des limites de classe H (excès sur le fond, 1,8 %) sont créées par un saut
+de RU de formation ou de lithologie ; 3,5 % se trouvent sur une telle limite. Aucune limite de
+classe H ne suit les mailles SAFRAN, les nœuds de 1 km (rapport bord/intérieur 1,29 et
+17,9 %/17,5 % de changements, mesures de 058) ni la maille de 250 m de cu700. Les formes sont
+rares en nombre d'arêtes mais grandes à l'œil : un bloc rectangulaire compte quelques arêtes
+mais des dizaines d'hectares.
