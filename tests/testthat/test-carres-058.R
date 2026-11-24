@@ -2,7 +2,7 @@
 # Extrait reel de 12 mailles SAFRAN (Licence Ouverte 2.0) ; relief fabrique en memoire
 # (synthetic = TRUE : jamais presente comme un resultat sur donnees reelles).
 
-grille_058 <- function() {
+grille_058 <- function(uniforme = TRUE) {
   s <- read_safran(system.file("extdata", "safran_sim2_12mailles_extrait.csv",
                                package = "sylvostation"))
   m <- sylvostation:::.mailles_safran(s)
@@ -15,13 +15,15 @@ grille_058 <- function() {
   names(k) <- sprintf("k_%02d", 1:12)
   # meteo uniforme : la serie d'une maille recopiee sur toutes les mailles (la serie des deux
   # noeuds est alors identique : seul l'effet de l'altitude est teste)
-  un <- s[paste(s$LAMBX, s$LAMBY) == paste(9640, 23690), ]
-  s <- do.call(rbind, lapply(seq_len(nrow(m)), function(i) {
-    d <- un
-    d$LAMBX <- m$LAMBX[i]
-    d$LAMBY <- m$LAMBY[i]
-    d
-  }))
+  if (uniforme) {
+    un <- s[paste(s$LAMBX, s$LAMBY) == paste(9640, 23690), ]
+    s <- do.call(rbind, lapply(seq_len(nrow(m)), function(i) {
+      d <- un
+      d$LAMBX <- m$LAMBX[i]
+      d$LAMBY <- m$LAMBY[i]
+      d
+    }))
+  }
   s$synthetic <- TRUE
   list(s = s, k = k, ru = data.frame(maille = "9640_23690", ru_mm = 80),
        am = data.frame(maille = m$maille, z_moy = 400), synthetic = TRUE)

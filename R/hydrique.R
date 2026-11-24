@@ -965,6 +965,13 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #'   mieux espacées et au plat), puis l'Istress de la cellule reçoit la correction quadratique en
 #'   `e` interpolée en k et en RU (l'effet de la température sur l'Istress est lisse). Exige
 #'   `t_lapse`, `altitude` et `interpolation = "bilineaire"` ; sans objet pour des points.
+#' @param interp_noeuds `FALSE` (défaut) ou `TRUE` (mission 058) : l'Istress de chaque cellule
+#'   est la moyenne, pondérée bilinéairement par la position de la cellule, des valeurs que lui
+#'   donnent les tables des **quatre nœuds les plus proches** (chacune évaluée au k, à la RU et à
+#'   la température de la cellule, avec la météo du centre de son nœud) : la météo varie alors
+#'   de façon continue d'une cellule à l'autre. Les classes de k, les RU et les décalages de
+#'   température de la table d'un nœud sont ceux des cellules qui l'utilisent (les quatre carrés
+#'   voisins), donc plus de classes et de passes BILJOU. Grille avec `interpolation = "bilineaire"`.
 #' @param n_k_dt Nombre de classes de k où sont calculées les tables d'écart de `dt_cellule`
 #'   (au moins 2 ; provisoire, à vérifier par l'écart aux cellules de contrôle).
 #' @param node_res Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).
@@ -996,7 +1003,7 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
                                t_lapse = NULL, alt_mailles = NULL,
                                etp_carte = c("penman", "safran_rapport"),
                                ru_decalages = NULL, ru_plancher = 10, dt_cellule = FALSE,
-                               n_k_dt = 5L) {
+                               n_k_dt = 5L, interp_noeuds = FALSE) {
   interpolation <- match.arg(interpolation)
   etp_carte <- match.arg(etp_carte)
   nq <- length(ru_decalages)
@@ -1034,6 +1041,10 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     }
   }
   dt_cellule <- isTRUE(dt_cellule)
+  interp_noeuds <- isTRUE(interp_noeuds)
+  if (interp_noeuds && (!is.null(points) || interpolation != "bilineaire")) {
+    stop("`interp_noeuds` exige une grille et `interpolation = \"bilineaire\"`.", call. = FALSE)
+  }
   if (!is.numeric(node_res) || length(node_res) != 1L || !(node_res > 0)) {
     stop("`node_res` doit \u00eatre un nombre positif (m).", call. = FALSE)
   }
@@ -1074,6 +1085,7 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
                 etp_carte = etp_carte,
                 interpolation = interpolation, node_res = node_res,
                 t_lapse = if (corr_t) t_lapse else NA_real_, dt_cellule = dt_cellule,
+                interp_noeuds = interp_noeuds,
                 statut = "provisoire (r\u00e9f\u00e9rentiels \u00a7 25.5, mission 021)")
 
   # cellules ou points : coordonnees (x = est, y = nord), facteurs, RU
@@ -1258,6 +1270,48 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     }
     Wn <- .safran_poids(gx, gy, mailles)
     large <- .safran_large(s, vars_s, mailles)
+    # mission 058 : les quatre noeuds les plus proches de chaque cellule et leurs poids bilineaires
+    # (interpolation par axe entre les centres des noeuds, constante au-dela du premier et du
+    # dernier) ; chaque noeud calcule sa table sur les cellules qui l'utilisent
+    ext_cells <- ext_wt <- NULL
+    if (interp_noeuds) {
+      cols_u <- sort(unique(cu))
+      rows_u <- sort(unique(lu))
+      xc <- gx[match(cols_u, cu)]
+      yc <- -gy[match(rows_u, lu)]                       # croissant (y = nord, signe change)
+      nodo <- matrix(NA_integer_, length(cols_u), length(rows_u))
+      nodo[cbind(match(cu, cols_u), match(lu, rows_u))] <- seq_along(cu)
+      axe <- function(v, cc) {
+        j <- findInterval(v, cc)
+        a <- pmax(j, 1L)
+        b <- pmin(j + 1L, length(cc))
+        t <- ifelse(a == b, 0, (v - cc[a]) / (cc[b] - cc[a]))
+        list(a = a, b = b, t = pmin(pmax(t, 0), 1))
+      }
+      ax <- axe(xy[cand, 1], xc)
+      ay <- axe(-xy[cand, 2], yc)
+      uu <- c(nodo[cbind(ax$a, ay$a)], nodo[cbind(ax$b, ay$a)],
+              nodo[cbind(ax$a, ay$b)], nodo[cbind(ax$b, ay$b)])
+      ww <- c((1 - ax$t) * (1 - ay$t), ax$t * (1 - ay$t), (1 - ax$t) * ay$t, ax$t * ay$t)
+      cc4 <- rep(seq_along(cand), 4L)
+      ok4 <- !is.na(uu)
+      cc4 <- cc4[ok4]
+      uu <- uu[ok4]
+      ww <- ww[ok4]
+      # un couple (cellule, noeud) une seule fois (poids sommes aux limites de la grille)
+      cle4 <- paste(cc4, uu)
+      id4 <- match(cle4, unique(cle4))
+      ww <- as.numeric(rowsum(ww, id4))
+      cc4 <- cc4[match(seq_along(ww), id4)]
+      uu <- uu[match(seq_along(ww), id4)]
+      garde <- ww > 0 | uu == grp_u[cc4]                      # le noeud propre est toujours garde
+      cc4 <- cc4[garde]
+      uu <- uu[garde]
+      ww <- ww[garde]
+      par_u <- split(seq_along(uu), factor(uu, levels = seq_along(gx)))
+      ext_cells <- lapply(par_u, function(ix) cand[cc4[ix]])
+      ext_wt <- lapply(par_u, function(ix) ww[ix])
+    }
     # temperature corrigee du relief (mission 039) : altitude moyenne des cellules du noeud
     # (ou du point) contre altitude des mailles interpolee avec les memes poids
     if (corr_t) {
@@ -1276,7 +1330,8 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
       if (sum(w) > 0) sum(w * v) / sum(w) else 0
     }
     unites <- lapply(seq_along(gx), function(u) {
-      i <- cand[grp_u == u]
+      propre <- cand[grp_u == u]
+      i <- if (interp_noeuds) ext_cells[[u]] else propre
       w <- Wn[u, ]
       sm <- .safran_point(large, w)
       alt <- pondere(w, unname(alt_m[mailles$maille]), alt_ok)
@@ -1285,7 +1340,7 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
       dT <- NA_real_
       e <- NULL
       if (corr_t) {
-        zn <- mean(z_cel[i], na.rm = TRUE)
+        zn <- mean(z_cel[propre], na.rm = TRUE)
         zb <- if (any(w > 0 & is.na(zm_s))) NA_real_ else sum(w * zm_s, na.rm = TRUE)
         if (is.finite(zn) && is.finite(zb)) {
           dT <- t_lapse * (zn - zb)
@@ -1298,8 +1353,9 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
           }
         }
       }
-      list(i = i, sm = sm, sm0 = sm0, alt0 = alt0, lat = pondere(w, lat_m), alt = alt, dT = dT, e = e,
-           ctl = if (pts) i else intersect(i, ctl_tous),
+      list(i = i, wt = if (interp_noeuds) ext_wt[[u]] else NULL, sm = sm, sm0 = sm0, alt0 = alt0,
+           lat = pondere(w, lat_m), alt = alt, dT = dT, e = e,
+           ctl = if (pts) i else intersect(propre, ctl_tous),
            maille = .maille_proche_vec(gx[u], gy[u], mailles))
     })
   }
@@ -1325,7 +1381,8 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
       U <- seq(pas_ru * floor(min(U) / pas_ru), pas_ru * ceiling(max(U) / pas_ru), by = pas_ru)
       U <- U[U > 0]
     }
-    o <- list(i = i, k_sv = kc, maille = un$maille, dT = if (is.null(un$dT)) NA_real_ else un$dT)
+    o <- list(i = i, wt = un$wt, k_sv = kc, maille = un$maille,
+              dT = if (is.null(un$dT)) NA_real_ else un$dT)
     ctl <- un$ctl
     # profils mensuels de k a passer dans Penman : plat, puis classes, puis controles/points
     if (!pts) {
@@ -1457,6 +1514,11 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     o
   }
   sorties <- lapply(unites, calcul_unite)
+  if (interp_noeuds) {
+    acc <- matrix(0, nrow(K), 4L, dimnames = list(NULL, c("k_sv", "is_plat", "is_topo", "nj_topo")))
+    acc_q <- if (nq) matrix(0, nrow(K), nq) else NULL
+    acc_w <- numeric(nrow(K))
+  }
   ctl_ids <- integer(0)
   ctl_dir <- ctl_tab <- numeric(0)
   infos_u <- list()
@@ -1465,11 +1527,20 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
       stop("Carte hydrique : \u00e9chec du calcul d'une unit\u00e9 (maille ou n\u0153ud).",
            call. = FALSE)
     }
-    res[o$i, "k_sv"] <- o$k_sv
-    res[o$i, "is_plat"] <- o$is_plat
-    res[o$i, "is_topo"] <- o$is_topo
-    res[o$i, "nj_topo"] <- o$nj_topo
-    if (nq) gq[o$i, ] <- -o$is_q
+    if (interp_noeuds) {
+      # moyenne ponderee des valeurs des quatre noeuds les plus proches (mission 058)
+      for (v in c("k_sv", "is_plat", "is_topo", "nj_topo")) {
+        acc[o$i, v] <- acc[o$i, v] + o$wt * o[[v]]
+      }
+      if (nq) acc_q[o$i, ] <- acc_q[o$i, , drop = FALSE] + o$wt * (-o$is_q)
+      acc_w[o$i] <- acc_w[o$i] + o$wt
+    } else {
+      res[o$i, "k_sv"] <- o$k_sv
+      res[o$i, "is_plat"] <- o$is_plat
+      res[o$i, "is_topo"] <- o$is_topo
+      res[o$i, "nj_topo"] <- o$nj_topo
+      if (nq) gq[o$i, ] <- -o$is_q
+    }
     if (length(o$ctl)) {
       ctl_ids <- c(ctl_ids, o$ctl)
       ctl_dir <- c(ctl_dir, o$direct)
@@ -1477,6 +1548,11 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     }
     infos_u[[length(infos_u) + 1L]] <- data.frame(maille = o$maille, n_noeuds_k = o$n_noeuds_k,
                                                   n_noeuds_ru = o$n_noeuds_ru, dT = o$dT)
+  }
+  if (interp_noeuds) {
+    ok <- acc_w > 0
+    for (v in colnames(acc)) res[ok, v] <- acc[ok, v] / acc_w[ok]
+    if (nq) gq[ok, ] <- acc_q[ok, , drop = FALSE] / acc_w[ok]
   }
   # ecart table / calcul direct, par maille SAFRAN (cellules de controle tirees par maille)
   ecarts <- list()
