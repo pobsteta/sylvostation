@@ -444,7 +444,8 @@ if (!isTRUE(cfg$demo)) {
         pas_k = cfg$hydric_pas_k, n_controle = cfg$hydric_n_controle, k_methode = solar_k$methode,
         interpolation = cfg$safran_interpolation, node_res = cfg$hydric_node_res_m,
         t_lapse = if (corr) t_lapse, alt_mailles = if (corr) alt_mailles,
-        etp_carte = cfg$etp_carte,
+        etp_carte = cfg$etp_carte, dt_cellule = corr && isTRUE(cfg$hydric_dt_cellule),
+        interp_noeuds = identical(cfg$safran_interpolation, "bilineaire") && isTRUE(cfg$hydric_interp_noeuds),
         # mission 056 : Istress aux k quantiles de la RU (loi des residus de la validation croisee)
         ru_decalages = if (!is.null(ru_loi) && !is.null(ru_map)) ru_loi$decalages)
       gq <- attr(h, "grad_quantiles")
@@ -1003,6 +1004,10 @@ if (!isTRUE(cfg$demo)) {
       }
       # carte hydrique (mission 021) : ecart table / calcul direct, RU par maille
       if (NROW(hydric_grid$ecart)) tabs$hydrique_ecart_table <- hydric_grid$ecart
+      # parametres reellement appliques a la carte (mission 058), lus par le rapport
+      pr_h <- attr(hydric_grid$r, "parametres")
+      tabs$hydrique_parametres <- data.frame(
+        dt_cellule = isTRUE(pr_h$dt_cellule), interp_noeuds = isTRUE(pr_h$interp_noeuds))
       tabs$hydrique_mailles <- if (is.null(hydric_grid$mailles)) ru_mailles else
         merge(ru_mailles, hydric_grid$mailles, by = "maille", all.x = TRUE)
       # mission 039 : variables des modeles regionaux (climat du trophique : trophique_climat),

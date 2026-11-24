@@ -5,6 +5,27 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 058 : plus de marches de 1 km dans la carte hydrique
+
+Deux clés de `config.yml`, vraies, qui effacent les carrés de 1 km (classe la plus probable, fiabilité,
+Istress) ; `false` redonne la carte d'avant.
+
+- `hydric_dt_cellule` (`hydric_stress_grid(dt_cellule = TRUE)`) : la température corrigée du relief et
+  l'altitude de Penman sont celles de **chaque cellule**, non de l'altitude moyenne de son nœud de 1 km.
+  Deux tables d'écart (décalages extrêmes de température du nœud, 5 classes de k et le plat) donnent une
+  correction quadratique interpolée en k et en RU.
+- `hydric_interp_noeuds` (`interp_noeuds = TRUE`) : l'Istress de chaque cellule est interpolé
+  bilinéairement entre les **4 nœuds les plus proches** (chaque table évaluée au k, à la RU et à la
+  température de la cellule, météo du centre du nœud) : la pluie et le rayonnement varient sans marche.
+- **Diagnostic** (extrait de D11, 300 x 300 cellules, 10 ans, chaque cause neutralisée seule) : rapport de
+  l'écart entre voisines au bord d'un nœud sur l'écart à l'intérieur : actuel 2,13 ; série météo commune
+  2,02 ; `dT` et altitude de Penman neutres **1,38** ; poids mensuels de k communs 2,13 ; les trois 1,29 ;
+  plancher (coupures sans nœud) 1,15. Sur un extrait sec, la série du nœud pèse la moitié (2,34 -> 1,30).
+- **D11 entier** : rapport 2,86 -> **1,11** (forêt 2,69 -> 1,10) ; classe H qui change au bord d'un nœud
+  24,6 % -> 13,4 % (intérieur 12,9 %) ; parts H1-H4 et fiabilité moyenne inchangées à 0,4 point près ;
+  `hydric_grid` 1 727 s -> 2 543 s (x 1,47) ; `dt_cellule` seul : rapport 1,81, 2 034 s (x 1,18).
+  Détail dans `pilotage/missions/058-carres-1km-hydrique.md`.
+
 ## Mission 056 : la classe hydrique et sa fiabilité, à partir de la loi de la RU
 
 Décision de Pascal du 2026-11-22 (« B »). La RU apprise n'a pas de compétence locale ; la carte

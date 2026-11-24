@@ -801,6 +801,17 @@ if (proba_ok) {
                              pct(sum(hl$n * hl$couverture) / sum(hl$n)),
                              " des placettes de la GRECO tenues hors du bloc d'apprentissage (tous plis). ") else "",
       "\n\n", sep = "")
+  # Limite de résolution (mission 058), selon les paramètres réellement appliqués à la carte
+  ph <- lire("hydrique_parametres")
+  dtc <- !is.null(ph) && isTRUE(ph$dt_cellule[1])
+  ino <- !is.null(ph) && isTRUE(ph$interp_noeuds[1])
+  lim_058 <- paste0(" **Limite de résolution (mission 058).** La pluie, le vent et le rayonnement viennent de ",
+    "nœuds de 1 km (interpolés entre mailles SAFRAN de 8 km)",
+    if (ino) ", la valeur de chaque cellule étant interpolée entre les quatre nœuds les plus proches"
+    else ", constants dans chaque nœud",
+    "; ", if (dtc) "la température et l'altitude de Penman sont celles de chaque cellule" else
+      "la température et l'altitude de Penman sont celles de l'altitude moyenne du nœud",
+    if (!ino || !dtc) " : la carte peut porter des marches de 1 km à la limite des nœuds" else "", ".")
   cat("**Comment lire la fiabilité.** Fiabilité moyenne : **", pct(mean(fv)), "** ; le hasard entre ", nc_h,
       " classes donnerait ", pct(1 / nc_h), ". **", pct(mean(fv < 0.5)), "** des cellules sont sous 50 % : la carte ne ",
       "tranche pas entre deux classes, et ", if (any(fv >= 0.9)) paste0(pct(mean(fv >= 0.9)),
@@ -808,7 +819,7 @@ if (proba_ok) {
       ". **Là où la carte ne tranche pas (sous 50 %), il faut un sondage à la tarière** avant de ",
       "décider ; entre 50 et 90 %, la classe est la plus probable mais une voisine reste possible, un sondage ",
       "est conseillé. La fiabilité mesure l'incertitude de la réserve utile seule, pas celle du climat ni du ",
-      "relief.\n\n", sep = "")
+      "relief.", lim_058, "\n\n", sep = "")
 }
 ```
 
