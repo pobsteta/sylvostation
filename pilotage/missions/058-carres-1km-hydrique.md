@@ -141,7 +141,7 @@ du nœud pèse donc la moitié des marches en terrain sec (piste 1 de la fiche).
 
 | Extrait de D11 (300 x 300 cellules, 10 ans) | actuel | `dt_cellule` | + série commune | `dt_cellule` + `interp_noeuds` |
 |---|---|---|---|---|
-| centre (humide) | 2,13 | 1,29 | 2,02 (seule : 2,02) | 1,26 |
+| centre (humide) | 2,13 | 1,29 | 1,30 | 1,26 |
 | sud-ouest | 2,56 | 1,30 | 1,14 | non mesuré |
 | sud-est (sec) | 3,56 | 2,34 | 1,30 | **1,10** |
 
