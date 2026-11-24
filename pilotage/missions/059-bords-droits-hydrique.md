@@ -8,7 +8,7 @@ quelques centaines de mètres, trait horizontal sur la fiabilité). Un forestier
 lire une limite de station là où il n'y a qu'un artefact de données. **Diagnostic seulement :
 aucun changement du pipeline avant décision.**
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** identifier, par superposition des contours puis neutralisation couche par couche, quelle couche d'entrée (RU apprise et ses covariables, SAFRAN, MNT, masque) dessine les blocs et escaliers à bords droits de la carte hydrique, mesurer leur ampleur sur D11 et recommander (rien, dire, ou corriger), sans modifier le pipeline.
 
 ## Ce qu'on sait
 
