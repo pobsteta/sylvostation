@@ -97,3 +97,27 @@ est montrée à Pascal avant fusion.
 
 Relecteur, puis l'orchestrateur (délégation totale). Pascal voit la carte avant fusion et peut
 reprendre la main.
+
+## Diagnostic chiffré (agent, 2026-11-24)
+
+Extrait de D11 : fenêtre de 300 x 300 cellules de 20 m (6 km x 6 km, alignée sur les nœuds de
+1 km), 10 années SAFRAN (2010-2019), config du run réel (`safran_rapport`, 19 quantiles de RU,
+`t_lapse`), copie du store `wt048run`. Chaque cause est neutralisée seule, dans une copie de
+`hydric_stress_grid()` (hors package) : série commune à toute la fenêtre, `dT` = 0 et altitude de
+Penman = altitude des mailles interpolée (au lieu de la moyenne du nœud), poids mensuels de k
+communs. Rapport = écart moyen entre voisines au bord d'un nœud / à l'intérieur (Istress,
+couche `is_topo`) ; changement de classe H = classe la plus probable (égalité `seche`).
+
+| Variante | rapport bord/intérieur | rapport (fiabilité) | classe change au bord | à l'intérieur |
+|---|---|---|---|---|
+| actuel | 2,13 | 1,74 | 27,3 % | 17,7 % |
+| série météo commune | 2,02 | 1,70 | 25,5 % | 18,1 % |
+| dT et altitude de Penman neutres | **1,38** | 1,23 | 21,2 % | 17,7 % |
+| poids mensuels de k communs | 2,13 | 1,74 | 27,2 % | 17,7 % |
+| les trois | 1,29 | 1,18 | 20,9 % | 18,7 % |
+
+Sur le run complet (562 500 cellules), le même calcul donne 2,86 (Istress), k_sv 1,00, RU 1,32.
+**Lecture : la cause est la correction d'altitude par nœud (dT et altitude de Penman, altitude
+moyenne du nœud), pour l'essentiel ; la série météo du nœud compte pour une petite part
+(0,1) ; les poids mensuels de k n'y sont pour rien.** Limite : neutraliser dT enlève aussi la
+vraie variation d'altitude à l'intérieur du nœud, donc le plancher de 1,3 est un peu bas.
