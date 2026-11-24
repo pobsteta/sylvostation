@@ -79,3 +79,32 @@ aucun changement du pipeline avant décision.**
 ## Qui veille, qui tranche
 
 L'orchestrateur (délégation totale) ; Pascal voit les images et peut reprendre la main.
+
+## Diagnostic (agent, 2026-11-24)
+
+Scripts et sorties : `scratchpad/m059/` (copie du store `wt048run`, 750 x 750 cellules de
+20 m, emprise d'essai de D11 ; fenêtre de 6 km = celle de 058).
+
+### R1. Lecture des couches d'entrée dans la fenêtre
+
+`a2_couches.png` : la RU apprise (`ru_map`) reproduit les formes. Elle prend les limites de
+`coarse_formation_enc` (escaliers de 100 m : mode dans 700 m calculé à 100 m puis rééchantillonné
+au plus proche voisin, `R/geologie.R` `formation_encoded_layer()`) et de `coarse_litho_enc`
+(polygones BD Charm-50, limites courbes). Le trait horizontal de la fiabilité est une limite
+de formation rectiligne. Le bloc H1 de l'est coïncide avec le polygone de lithologie 4,11 et la
+formation 3,67.
+
+### R2. Coïncidence naïve des limites (D11 entier, 750 x 750)
+
+Part des 144 137 arêtes de limite de classe H (12,8 % des arêtes) à 1 cellule (20 m) d'une
+limite de couche, et sur-représentation par rapport à toutes les arêtes :
+
+| couche | part des limites H | part de toutes les arêtes | rapport |
+|---|---|---|---|
+| lithologie (polygones) | 2,1 % | 1,7 % | 1,23 |
+| formation (escaliers 100 m) | 4,9 % | 3,4 % | 1,45 |
+| azonal (n'agit pas sur classe H) | 9,4 % | 6,1 % | 1,55 |
+| maille de 250 m (cu700) | 23,7 % | 23,6 % | 1,00 |
+
+La coïncidence seule est faible : le bruit des classes (une arête sur huit) la noie. La preuve
+est donc la neutralisation (R3).
