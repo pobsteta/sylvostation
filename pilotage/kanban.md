@@ -24,7 +24,7 @@
 
 
 ## Planifié
-- [059](missions/059-bords-droits-hydrique.md) — origine des formes à bords droits de la carte hydrique (dev, diagnostic) · en cours
+- [060](missions/060-lissage-formation-ru.md) — phrase de limite dans le rapport, formation lissée avant la RU apprise (dev) · en cours
 
 
 
@@ -48,6 +48,7 @@
 
 
 ## Terminé
+- [059](missions/059-bords-droits-hydrique.md) — diagnostic : escaliers = formation géologique en carrés de 100 m via la RU apprise ; lithologie = limite réelle
 - [058](missions/058-carres-1km-hydrique.md) — carrés de 1 km effacés : T par cellule et moyenne des 4 nœuds (rapport bord/intérieur 2,86 -> 1,11), fusion ed464ee
 - [057](missions/057-microclimat-maclean.md) — microclima, mesoclim, microclimf : non retenus (mesoclim pas plus juste que la méthode actuelle, référentiels § 44.6)
 - [056](missions/056-classe-hydrique-probabiliste.md) — classe hydrique et sa fiabilité depuis la loi de la RU, ETP SAFRAN (fusion 2b0007b)
