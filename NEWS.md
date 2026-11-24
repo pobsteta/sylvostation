@@ -7,23 +7,24 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
 
 ## Mission 058 : plus de marches de 1 km dans la carte hydrique
 
-`hydric_stress_grid(dt_cellule = TRUE)` (clé `hydric_dt_cellule`, vrai dans `config.yml`) : la
-température corrigée du relief et l'altitude de Penman sont celles de **chaque cellule**, non de
-l'altitude moyenne de son nœud de 1 km. `hydric_dt_cellule: false` redonne la carte d'avant.
+Deux clés de `config.yml`, vraies, qui effacent les carrés de 1 km (classe la plus probable, fiabilité,
+Istress) ; `false` redonne la carte d'avant.
 
-- **Diagnostic** (extrait de D11, 300 x 300 cellules, 10 ans, chaque cause neutralisée seule) :
-  rapport de l'écart entre voisines au bord d'un nœud sur l'écart à l'intérieur : actuel 2,13 ;
-  série météo commune 2,02 ; `dT` et altitude de Penman neutres **1,38** ; poids mensuels de k
-  communs 2,13 ; les trois 1,29. La cause est la correction d'altitude par nœud. Plancher de la
-  mesure (coupures décalées de 25 cellules, sans nœud) : 1,15.
-- **Méthode** : le nœud garde sa table BILJOU ; deux tables d'écart (pour les décalages de
-  température extrêmes `e = t_lapse x (z_cellule - z_nœud)` des cellules du nœud, à 5 classes de
-  k et au plat) donnent une correction quadratique en `e`, interpolée en k et en RU. Pas de
-  nouvelle passe par cellule ; la météo (pluie, rayonnement) reste celle du nœud.
-- **Mesure** (même extrait) : rapport 2,13 -> 1,29 ; changement de classe H au bord 27,3 % -> 17,9 %
-  (intérieur 17,7 % -> 17,5 %) ; parts H1-H4 11,5/27,0/25,4/36,1 % -> 11,3/27,0/25,1/36,6 % ; fiabilité
-  moyenne 0,399 -> 0,399 ; temps 123 -> 142 s ; écart table / calcul direct (T de la cellule) 0,7 à 1,1 %.
-  Chiffres de D11 entier : voir `pilotage/missions/058-carres-1km-hydrique.md`.
+- `hydric_dt_cellule` (`hydric_stress_grid(dt_cellule = TRUE)`) : la température corrigée du relief et
+  l'altitude de Penman sont celles de **chaque cellule**, non de l'altitude moyenne de son nœud de 1 km.
+  Deux tables d'écart (décalages extrêmes de température du nœud, 5 classes de k et le plat) donnent une
+  correction quadratique interpolée en k et en RU.
+- `hydric_interp_noeuds` (`interp_noeuds = TRUE`) : l'Istress de chaque cellule est interpolé
+  bilinéairement entre les **4 nœuds les plus proches** (chaque table évaluée au k, à la RU et à la
+  température de la cellule, météo du centre du nœud) : la pluie et le rayonnement varient sans marche.
+- **Diagnostic** (extrait de D11, 300 x 300 cellules, 10 ans, chaque cause neutralisée seule) : rapport de
+  l'écart entre voisines au bord d'un nœud sur l'écart à l'intérieur : actuel 2,13 ; série météo commune
+  2,02 ; `dT` et altitude de Penman neutres **1,38** ; poids mensuels de k communs 2,13 ; les trois 1,29 ;
+  plancher (coupures sans nœud) 1,15. Sur un extrait sec, la série du nœud pèse la moitié (2,34 -> 1,30).
+- **D11 entier** : rapport 2,86 -> **1,11** (forêt 2,69 -> 1,10) ; classe H qui change au bord d'un nœud
+  24,6 % -> 13,4 % (intérieur 12,9 %) ; parts H1-H4 et fiabilité moyenne inchangées à 0,4 point près ;
+  `hydric_grid` 1 727 s -> 2 543 s (x 1,47) ; `dt_cellule` seul : rapport 1,81, 2 034 s (x 1,18).
+  Détail dans `pilotage/missions/058-carres-1km-hydrique.md`.
 
 ## Mission 056 : la classe hydrique et sa fiabilité, à partir de la loi de la RU
 

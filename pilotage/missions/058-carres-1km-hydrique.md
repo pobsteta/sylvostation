@@ -121,3 +121,48 @@ Sur le run complet (562 500 cellules), le même calcul donne 2,86 (Istress), k_s
 moyenne du nœud), pour l'essentiel ; la série météo du nœud compte pour une petite part
 (0,1) ; les poids mensuels de k n'y sont pour rien.** Limite : neutraliser dT enlève aussi la
 vraie variation d'altitude à l'intérieur du nœud, donc le plancher de 1,3 est un peu bas.
+
+## Méthode retenue et mesures (agent, 2026-11-24)
+
+**Deux étapes, deux clés de `config.yml` (vraies, retour arrière : `false`).**
+
+1. `hydric_dt_cellule` (`dt_cellule`) : la température et l'altitude de Penman de chaque cellule,
+   non de l'altitude moyenne du nœud. Le nœud garde sa table BILJOU ; deux tables d'écart (pour les
+   décalages extrêmes `e = t_lapse x (z_cellule - z_nœud)` des cellules, 5 classes de k et le plat) donnent une
+   correction quadratique en `e`, interpolée en k et en RU. Cause n° 1 du diagnostic.
+2. `hydric_interp_noeuds` (`interp_noeuds`) : la valeur de chaque cellule est la moyenne, pondérée
+   bilinéairement par sa position, des valeurs que lui donnent les tables des **4 nœuds les plus proches**
+   (chacune au k, à la RU et à la température de la cellule). La table d'un nœud est bâtie sur les cellules
+   des 4 carrés voisins (classes de k, RU, `e`). Cause n° 2 : la météo (pluie, rayonnement) du centre du nœud.
+
+**Pourquoi les deux.** Avec `dt_cellule` seul, le rapport tombe de 2,13 à 1,29 sur l'extrait humide (centre), mais
+reste à 2,34 sur l'extrait sec (sud-est de D11, 68 % de H1) : neutraliser la série du nœud le ramène à 1,30. La série
+du nœud pèse donc la moitié des marches en terrain sec (piste 1 de la fiche). Les poids mensuels de k n'y sont pour rien.
+
+| Extrait de D11 (300 x 300 cellules, 10 ans) | actuel | `dt_cellule` | + série commune | `dt_cellule` + `interp_noeuds` |
+|---|---|---|---|---|
+| centre (humide) | 2,13 | 1,29 | 2,02 (seule : 2,02) | 1,26 |
+| sud-ouest | 2,56 | 1,30 | 1,14 | non mesuré |
+| sud-est (sec) | 3,56 | 2,34 | 1,30 | **1,10** |
+
+**D11 entier (562 500 cellules, 30 ans, run réel du pipeline hors pipeline, config de `wt048run`) :**
+
+| | avant (store `wt048run`) | après (`dt_cellule` + `interp_noeuds`) |
+|---|---|---|
+| rapport bord/intérieur, Istress, toutes cellules | 2,86 | **1,11** |
+| idem, cellules forestières | 2,69 | **1,10** |
+| rapport, fiabilité de la classe H | 2,14 | 1,09 |
+| classe H change entre voisines, au bord d'un nœud | 24,6 % | **13,4 %** |
+| idem à l'intérieur | 13,1 % | 12,9 % |
+| parts H1 / H2 / H3 / H4 (classe la plus probable) | 25,5 / 25,2 / 25,8 / 23,6 % | 25,3 / 25,6 / 25,6 / 23,5 % |
+| fiabilité moyenne | 0,4375 | 0,4372 |
+| Istress moyen | 17,656 | 17,659 |
+| cellules dont le type change | | 14,2 % |
+| temps de `hydric_grid` | 1 727 s (28 min 47 s) | 2 543 s (42 min 23 s), **x 1,47** |
+
+Plancher de la mesure (lignes de coupure décalées de 25 cellules, sans nœud) : 1,15 (extrait). Avec `dt_cellule`
+seul, D11 entier : rapport 1,81, classe qui change au bord 17,6 %, temps 2 034 s (x 1,18).
+Écart table / calcul direct sur les cellules de contrôle (T de la cellule) : 0,2 à 1,1 % de l'Istress, comme avant.
+Les parts H, la fiabilité et l'Istress moyen ne bougent pas : les marches sont effacées, pas la carte déplacée.
+**Reste** : des formes à bords droits (triangles, grands polygones) sans rapport avec le réseau de 1 km, visibles sur
+la carte de classe, hors du périmètre de cette mission (RU et lithologie ?, à vérifier).
