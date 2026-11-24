@@ -108,3 +108,24 @@ limite de couche, et sur-représentation par rapport à toutes les arêtes :
 
 La coïncidence seule est faible : le bruit des classes (une arête sur huit) la noie. La preuve
 est donc la neutralisation (R3).
+
+### R3. Neutralisation de la RU, fenêtre de 6 km (script `b1.R`, `c2.R`)
+
+`hydric_stress_grid()` recalculé (réglages du run réel : `dt_cellule`, `interp_noeuds`, 10 années
+SAFRAN 2010-2019, `n_controle` = 0) avec la RU apprise reprédite par `ru_model`, une covariable
+remplacée par sa moyenne de fenêtre. Mesure sur les arêtes où la couche change de valeur
+(« limite ») contre les autres arêtes :
+
+| variante | couche | écart de RU (mm) limite / ailleurs | part de changement de classe H limite / ailleurs | écart d'Istress limite / ailleurs |
+|---|---|---|---|---|
+| base | formation (2 215 arêtes, 1,2 %) | 15,3 / 1,7 (x 9) | 43 % / 17 % | 3,07 / 0,65 |
+| base | lithologie (974 arêtes, 0,5 %) | 6,2 / 1,8 (x 3,4) | 25 % / 17 % | 1,26 / 0,67 |
+| sans formation | formation | 1,8 / 1,8 | 23 % / 19 % | 0,72 / 0,68 |
+| sans lithologie | lithologie | 1,9 / 1,8 | 17 % / 17 % | 0,71 / 0,64 |
+| sans cu700 | formation | 10,1 / 0,03 | 29 % / 16 % | 1,82 / 0,50 |
+
+Lecture : la limite de formation est la cause principale : un saut de RU de 15 mm (neuf fois
+l'écart ordinaire entre voisines) y fait changer la classe H dans 43 % des cas ; sans cette
+covariable, le saut tombe à 1,8 mm et la classe revient au niveau de fond. La lithologie fait de
+même en plus faible (3,4 fois). La maille de 250 m de cu700 ne fait pas de bord : elle est
+rééchantillonnée en bilinéaire (écart 0,03 mm hors limites, jamais de saut).
