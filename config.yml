@@ -76,6 +76,11 @@ safran_interpolation: bilineaire
 # (r = 0,05 ; mesure 054 : H1/H2/H3/H4 = 5/30/45/19 % contre 35/30/25/10 % pour les placettes).
 # La valeur par défaut de read_config() reste penman (Penman de biljouR seul, avant 054).
 etp_carte: safran_rapport
+# Mission 058 : la température corrigée du relief et l'altitude de Penman sont celles de CHAQUE cellule
+# (corrections d'écart interpolées en k et en RU sur la table du nœud), non de l'altitude moyenne de
+# son nœud de 1 km, qui faisait des marches de 1 km. RETOUR ARRIÈRE : false (carte d'avant 058 :
+# même altitude, donc même correction, pour toutes les cellules d'un nœud).
+hydric_dt_cellule: true
 # Mission 056 (décision de Pascal du 2026-11-22, « B ») : la RU apprise n'a pas de compétence locale ;
 # la carte donne la loi de la RU (quantiles des résidus de la validation croisée par blocs), la
 # probabilité de chaque classe H et la classe la plus probable, avec une carte de fiabilité.

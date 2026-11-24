@@ -861,6 +861,15 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #' chaque cellule prend la série de sa maille (comportement d'avant 033). La réserve utile
 #' reste celle de la maille la plus proche ([ru_by_safran_cell()]).
 #'
+#' **Marches de 1 km (mission 058).** Avec `t_lapse`, la température et l'altitude de Penman d'un
+#' nœud étaient celles de l'altitude **moyenne** du nœud : toutes ses cellules partageaient la même
+#' correction, d'où une marche à la limite de deux nœuds (sur un extrait de D11, l'écart entre
+#' voisines est 2,1 fois plus fort au bord d'un nœud qu'à l'intérieur ; neutraliser la correction
+#' d'altitude seule le ramène à 1,4, la série météo du nœud à 2,0, les poids mensuels de k à 2,1).
+#' Avec `dt_cellule = TRUE`, chaque cellule reçoit sa propre correction (voir `dt_cellule`) ; la
+#' météo reste celle du nœud (sa part dans la marche est mesurée à moins de 0,02 une fois la
+#' correction par cellule posée).
+#'
 #' Pour chaque cellule `x` de la grille, avec la météo de son nœud (ou de sa maille) :
 #' 1. rayonnement du jour `d` : rg(x, d) = SSI(nœud, d) × 0,01 × k(x, mois de d)
 #'    (SSI en J/cm², unité vérifiée dans le document « Données quotidiennes SIM » de

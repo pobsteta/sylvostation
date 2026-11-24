@@ -444,7 +444,7 @@ if (!isTRUE(cfg$demo)) {
         pas_k = cfg$hydric_pas_k, n_controle = cfg$hydric_n_controle, k_methode = solar_k$methode,
         interpolation = cfg$safran_interpolation, node_res = cfg$hydric_node_res_m,
         t_lapse = if (corr) t_lapse, alt_mailles = if (corr) alt_mailles,
-        etp_carte = cfg$etp_carte,
+        etp_carte = cfg$etp_carte, dt_cellule = isTRUE(cfg$hydric_dt_cellule),
         # mission 056 : Istress aux k quantiles de la RU (loi des residus de la validation croisee)
         ru_decalages = if (!is.null(ru_loi) && !is.null(ru_map)) ru_loi$decalages)
       gq <- attr(h, "grad_quantiles")

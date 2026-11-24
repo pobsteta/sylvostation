@@ -175,6 +175,14 @@ test_that("hydrique_classe et hydrique_k (mission 056) : ponctuelle et 19 par de
 })
 
 
+test_that("hydric_dt_cellule (mission 058) : faux par defaut, vrai dans config.yml, booleen exige", {
+  expect_false(read_config(ecrire_config())$hydric_dt_cellule)
+  expect_true(read_config(ecrire_config(list(hydric_dt_cellule = TRUE)))$hydric_dt_cellule)
+  expect_error(read_config(ecrire_config(list(hydric_dt_cellule = "oui"))), "hydric_dt_cellule")
+  f <- testthat::test_path("..", "..", "config.yml")
+  if (file.exists(f)) expect_true(read_config(f)$hydric_dt_cellule)
+})
+
 test_that("hydrique_egalite (mission 056) : seche par defaut, humide et mediane acceptees, autre refuse", {
   expect_identical(read_config(ecrire_config())$hydrique_egalite, "seche")
   for (v in c("humide", "mediane")) {
