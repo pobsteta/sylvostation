@@ -26,7 +26,9 @@
 #'   bornes, activée avec la correction de la RU apprise), `hydric_dt_cellule` (mission 058 :
 #'   `FALSE` par défaut, comportement d'avant ; `TRUE` : la température corrigée du relief et
 #'   l'altitude de Penman sont celles de chaque cellule, non de l'altitude moyenne du nœud de
-#'   1 km : efface les marches de 1 km de la carte), `hydrique_classe` (mission 056 :
+#'   1 km : efface les marches de 1 km de la carte), `hydric_interp_noeuds` (mission 058 :
+#'   `FALSE` par défaut ; `TRUE` : l'Istress de chaque cellule est interpolé entre les quatre nœuds
+#'   les plus proches, la météo variant alors de façon continue), `hydrique_classe` (mission 056 :
 #'   `"ponctuelle"` par défaut, comportement d'avant ; `"probabiliste"` : la classe hydrique est
 #'   la plus probable d'après la loi de la RU, avec une carte de fiabilité) et `hydrique_k` (19,
 #'   nombre de quantiles de la RU), `hydrique_egalite` (`"seche"` par défaut, `"humide"` ou
@@ -135,6 +137,8 @@ read_config <- function(path = "config.yml") {
   etp_carte = "penman",
   # temperature et altitude de Penman de chaque cellule, non du noeud de 1 km (mission 058)
   hydric_dt_cellule = FALSE,
+  # Istress de chaque cellule interpole entre les 4 noeuds les plus proches (mission 058)
+  hydric_interp_noeuds = FALSE,
   # classe hydrique de la carte (mission 056) : ponctuelle (comportement d'avant) ou probabiliste
   # (loi de la RU, probabilite de chaque classe) ; k = nombre de quantiles de la RU
   hydrique_classe = "ponctuelle", hydrique_k = 19L, hydrique_egalite = "seche",
@@ -221,6 +225,10 @@ read_config <- function(path = "config.yml") {
   }
   if (!est_chaine_cfg(cfg$etp_carte) || !cfg$etp_carte %in% c("safran_rapport", "penman")) {
     stop("`etp_carte` doit valoir safran_rapport ou penman.", call. = FALSE)
+  }
+  if (!is.logical(cfg$hydric_interp_noeuds) || length(cfg$hydric_interp_noeuds) != 1L ||
+      is.na(cfg$hydric_interp_noeuds)) {
+    stop("`hydric_interp_noeuds` doit valoir true ou false.", call. = FALSE)
   }
   if (!is.logical(cfg$hydric_dt_cellule) || length(cfg$hydric_dt_cellule) != 1L ||
       is.na(cfg$hydric_dt_cellule)) {

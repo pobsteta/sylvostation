@@ -100,3 +100,58 @@ test_that("dt_cellule : arguments refuses", {
   expect_error(hydric_stress_grid(g$k, g$ru, g$s, altitude = g$k[[1]] * 0 + 500, t_lapse = -0.0055,
                                   alt_mailles = g$am, dt_cellule = TRUE, n_k_dt = 1), "n_k_dt")
 })
+
+test_that("interp_noeuds : meteo non uniforme, la marche de la meteo du noeud disparait aussi", {
+  skip_if_not_installed("biljouR")
+  g <- grille_058(uniforme = FALSE)      # les 12 mailles reelles : series differentes
+  alt <- rampe_058(g$k)
+  args <- list(g$k, g$ru, g$s, altitude = alt, n_controle = 0, t_lapse = -0.0055,
+               alt_mailles = g$am, node_res = 1000, dt_cellule = TRUE)
+  h1 <- do.call(hydric_stress_grid, args)
+  h2 <- do.call(hydric_stress_grid, c(args, list(interp_noeuds = TRUE)))
+  expect_gt(rapport_marche(h1), 2)       # la meteo du noeud laisse une marche
+  expect_lt(rapport_marche(h2), 1.5)     # interpolee entre noeuds : plus de marche
+  expect_true(attr(h2, "parametres")$interp_noeuds)
+  # un point connu (centre de la grille, x = est, y = nord, Lambert-93) tombe dans la grille
+  xy <- cbind(mean(c(terra::xmin(g$k), terra::xmax(g$k))), mean(c(terra::ymin(g$k), terra::ymax(g$k))))
+  v <- terra::extract(h2[["is_topo"]], xy)[, 1]
+  expect_true(is.finite(v) && v > 0)
+})
+
+test_that("interp_noeuds : relief plat et meteo uniforme, ou un seul noeud : le resultat ne change pas", {
+  skip_if_not_installed("biljouR")
+  g <- grille_058()
+  alt <- g$k[[1]] * 0 + 650
+  args <- list(g$k, g$ru, g$s, altitude = alt, n_controle = 0, t_lapse = -0.0055,
+               alt_mailles = g$am, ru_decalages = c(-20, 0, 20), dt_cellule = TRUE)
+  h0 <- do.call(hydric_stress_grid, args)
+  h1 <- do.call(hydric_stress_grid, c(args, list(interp_noeuds = TRUE)))
+  expect_equal(terra::values(h1), terra::values(h0), tolerance = 1e-6)
+  expect_equal(terra::values(attr(h1, "grad_quantiles")), terra::values(attr(h0, "grad_quantiles")),
+               tolerance = 1e-6)
+  # un seul noeud (node_res plus grand que la grille) : aucune difference non plus
+  a2 <- args
+  a2$node_res <- 5000
+  expect_equal(terra::values(do.call(hydric_stress_grid, c(a2, list(interp_noeuds = TRUE)))),
+               terra::values(do.call(hydric_stress_grid, a2)), tolerance = 1e-6)
+})
+
+test_that("interp_noeuds : le calcul direct d'une cellule de controle reste proche de la table", {
+  skip_if_not_installed("biljouR")
+  g <- grille_058(uniforme = FALSE)
+  h <- hydric_stress_grid(g$k, g$ru, g$s, altitude = rampe_058(g$k), n_controle = 30,
+                          t_lapse = -0.0055, alt_mailles = g$am, node_res = 1000,
+                          dt_cellule = TRUE, interp_noeuds = TRUE)
+  expect_lt(attr(h, "ecart")$ecart_relatif, 0.05)
+})
+
+test_that("interp_noeuds : arguments refuses", {
+  g <- grille_058()
+  expect_error(hydric_stress_grid(g$k, g$ru, g$s, interpolation = "proche", interp_noeuds = TRUE),
+               "interp_noeuds")
+  pts <- sf::st_as_sf(data.frame(x = mean(c(terra::xmin(g$k), terra::xmax(g$k))),
+                                 y = mean(c(terra::ymin(g$k), terra::ymax(g$k)))),
+                      coords = c("x", "y"), crs = 2154)
+  expect_error(hydric_stress_grid(g$k, g$ru, g$s, points = pts, interp_noeuds = TRUE),
+               "interp_noeuds")
+})
