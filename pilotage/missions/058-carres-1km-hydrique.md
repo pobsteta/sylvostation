@@ -9,7 +9,7 @@ doivent varier de façon continue d'une cellule à l'autre, sans multiplier le t
 C'est la suite de la 057 : mesoclim ne fait pas mieux, il faut donc traiter la cause (accord de
 Pascal du 2026-11-24).
 
-**Redite par l'agent :** _à compléter par l'agent._
+**Redite par l'agent :** supprimer les marches de 1 km de la carte hydrique en rendant par cellule (et non par nœud de 1 km) la météo, la correction d'altitude et l'Istress de `hydric_stress_grid()`, sans plus que doubler le temps de calcul.
 
 ## Ce qu'on sait
 
