@@ -1004,6 +1004,10 @@ if (!isTRUE(cfg$demo)) {
       }
       # carte hydrique (mission 021) : ecart table / calcul direct, RU par maille
       if (NROW(hydric_grid$ecart)) tabs$hydrique_ecart_table <- hydric_grid$ecart
+      # parametres reellement appliques a la carte (mission 058), lus par le rapport
+      pr_h <- attr(hydric_grid$r, "parametres")
+      tabs$hydrique_parametres <- data.frame(
+        dt_cellule = isTRUE(pr_h$dt_cellule), interp_noeuds = isTRUE(pr_h$interp_noeuds))
       tabs$hydrique_mailles <- if (is.null(hydric_grid$mailles)) ru_mailles else
         merge(ru_mailles, hydric_grid$mailles, by = "maille", all.x = TRUE)
       # mission 039 : variables des modeles regionaux (climat du trophique : trophique_climat),
