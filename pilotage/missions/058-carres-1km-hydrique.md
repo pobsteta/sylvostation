@@ -166,3 +166,17 @@ seul, D11 entier : rapport 1,81, classe qui change au bord 17,6 %, temps 2 034 s
 Les parts H, la fiabilité et l'Istress moyen ne bougent pas : les marches sont effacées, pas la carte déplacée.
 **Reste** : des formes à bords droits (triangles, grands polygones) sans rapport avec le réseau de 1 km, visibles sur
 la carte de classe, hors du périmètre de cette mission (RU et lithologie ?, à vérifier).
+
+## Précisions après relecture (agent, 2026-11-24)
+
+- Avec `interp_noeuds`, l'attribut `ecart` compare la table du nœud **propre** de la cellule de contrôle au
+  calcul direct : il ne couvre pas l'erreur de l'interpolation spatiale entre nœuds ; `n_noeuds_k` compte
+  les classes des tables élargies aux carrés voisins.
+- `dt_cellule` est gardé par `corr` dans `_targets.R` (T corrigée disponible) ; `interp_noeuds` n'est pas
+  gardé par `corr`, c'est correct : il ne dépend que de `safran_interpolation: bilineaire`. (L'historique
+  des commits n'est pas réécrit.)
+- `dt_cellule = TRUE` refuse `t_lapse = 0` (division par le gradient pour l'altitude de Penman).
+- Le rapport lit la table `hydrique_parametres` (paramètres réellement appliqués) pour décrire la méthode.
+- Images (`scratchpad/m058/images2/`, avant à gauche, après à droite ; `images/` = `dt_cellule` seul) :
+  `classe_h_complet.png`, `classe_h_zoom.png`, `fiabilite_complet.png`, `fiabilite_zoom.png`,
+  `types_complet.png`, `types_zoom.png`, `istress_complet.png`, `istress_zoom.png`.

@@ -975,6 +975,10 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #'   de façon continue d'une cellule à l'autre. Les classes de k, les RU et les décalages de
 #'   température de la table d'un nœud sont ceux des cellules qui l'utilisent (les quatre carrés
 #'   voisins), donc plus de classes et de passes BILJOU. Grille avec `interpolation = "bilineaire"`.
+#'   Avec `interp_noeuds`, l'attribut `ecart` compare la table du nœud **propre** de chaque
+#'   cellule de contrôle au calcul direct : il ne couvre pas l'erreur de l'interpolation spatiale
+#'   entre nœuds ; et `n_noeuds_k` (attribut `mailles`) compte les classes de k des tables
+#'   élargies aux carrés voisins, non celles des seules cellules du nœud.
 #' @param n_k_dt Nombre de classes de k où sont calculées les tables d'écart de `dt_cellule`
 #'   (au moins 2 ; provisoire, à vérifier par l'écart aux cellules de contrôle).
 #' @param node_res Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).

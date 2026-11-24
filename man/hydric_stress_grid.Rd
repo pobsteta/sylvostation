@@ -108,7 +108,11 @@ donnent les tables des \strong{quatre nœuds les plus proches} (chacune évalué
 la température de la cellule, avec la météo du centre de son nœud) : la météo varie alors
 de façon continue d'une cellule à l'autre. Les classes de k, les RU et les décalages de
 température de la table d'un nœud sont ceux des cellules qui l'utilisent (les quatre carrés
-voisins), donc plus de classes et de passes BILJOU. Grille avec \code{interpolation = "bilineaire"}.}
+voisins), donc plus de classes et de passes BILJOU. Grille avec \code{interpolation = "bilineaire"}.
+Avec \code{interp_noeuds}, l'attribut \code{ecart} compare la table du nœud \strong{propre} de chaque
+cellule de contrôle au calcul direct : il ne couvre pas l'erreur de l'interpolation spatiale
+entre nœuds ; et \code{n_noeuds_k} (attribut \code{mailles}) compte les classes de k des tables
+élargies aux carrés voisins, non celles des seules cellules du nœud.}
 }
 \value{
 Grille : \code{SpatRaster} \code{is_topo}, \code{nj_topo}, \code{is_plat}, \code{k_sv}, \code{ru_maille},
