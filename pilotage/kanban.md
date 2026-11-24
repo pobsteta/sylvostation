@@ -24,7 +24,7 @@
 
 
 ## Planifié
-- [057](missions/057-microclimat-maclean.md) — microclima, mesoclim, microclimf pour la météo de la carte hydrique (acquereur puis dev) · en cours
+- [058](missions/058-carres-1km-hydrique.md) — effacer les carrés de 1 km de la carte hydrique (dev) · en cours
 
 
 
@@ -48,6 +48,7 @@
 
 
 ## Terminé
+- [057](missions/057-microclimat-maclean.md) — microclima, mesoclim, microclimf : non retenus (mesoclim pas plus juste que la méthode actuelle, référentiels § 44.6)
 - [056](missions/056-classe-hydrique-probabiliste.md) — classe hydrique et sa fiabilité depuis la loi de la RU, ETP SAFRAN (fusion 2b0007b)
 
 - [053-stations-azonales](missions/053-stations-azonales.md) · cycle 5 · acquereur puis dev · couches azonales (référentiels § 43) et mesure ; règle validée par Pascal

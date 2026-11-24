@@ -2752,3 +2752,14 @@ contre 0,49 à 0,51 lu dans SAFRAN : il varie avec la saison comme SAFRAN, sans 
 que la moyenne de 4 voisines) : c'est une limite du protocole (mesoclim n'est pas fait pour retirer une maille intérieure), pas du paquet ; la comparaison honnête à retenir est la ligne
 « gradient mesoclim, 4 voisines ». **Limites :** une seule année ; 15 mailles en relief seulement (erreur de ±0,05 °C sur ces lignes) ; la référence est la maille SAFRAN elle-même (le même ordre d'idée
 qu'en 039), pas un thermomètre : aucun gain de justesse sous couvert ou à 20 m ne peut être lu ici.
+
+**44.6 Conclusion (2026-11-24, mission close)**
+
+- **mesoclim n'est pas retenu.** Il ne fait pas mieux que la méthode actuelle sur la température (§ 44.5.2), et il
+  ne produit pas d'ETP. microclima (horaire, sans ETP) et microclimf (horaire seulement, coût inconnu) restent écartés (§ 44).
+- **Les mesures 2 à 4 (marches de 1 km, coût, parts H) n'ont pas été faites** : mesoclim calcule la température comme la
+  méthode actuelle (interpolation entre mailles, puis correction par l'altitude) ; il ne peut donc pas effacer à lui seul des
+  marches qui viennent du découpage du calcul. Hypothèse à vérifier en mission 058 : les marches viennent des unités de calcul de
+  `hydric_stress_grid()` (une série météo, une correction d'altitude moyenne et des poids mensuels de k communs à toutes les cellules
+  d'un nœud de 1 km).
+- Décision de l'orchestrateur, acceptée par Pascal (« oui », 2026-11-24). Pipeline inchangé.
