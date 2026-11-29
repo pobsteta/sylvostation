@@ -690,8 +690,16 @@ read_safran <- function(paths) {
     stop("`paths` doit d\u00e9signer des fichiers SAFRAN existants.", call. = FALSE)
   }
   lire <- function(p) {
-    d <- utils::read.csv2(p, dec = ".", stringsAsFactors = FALSE, check.names = FALSE,
-                          colClasses = "character")
+    # Mission 043 : tout lire en texte coutait plusieurs Go sur 30 annees de la GRECO C
+    # (processus tue par le noyau, code 137). Colonnes numeriques lues en numerique ; en cas
+    # de valeur illisible, repli sur la lecture en texte (conversion en NA, comme avant).
+    entete <- strsplit(readLines(p, n = 1L), ";", fixed = TRUE)[[1]]
+    cc <- ifelse(entete == "DATE", "character", "numeric")
+    d <- tryCatch(
+      utils::read.csv2(p, dec = ".", stringsAsFactors = FALSE, check.names = FALSE,
+                       colClasses = cc),
+      error = function(e) utils::read.csv2(p, dec = ".", stringsAsFactors = FALSE,
+                                           check.names = FALSE, colClasses = "character"))
     req <- c("LAMBX", "LAMBY", "DATE", "PRENEI", "PRELIQ", "ETP")
     if (!all(req %in% names(d))) {
       stop("Colonnes SAFRAN absentes de ", basename(p), " : ",
