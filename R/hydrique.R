@@ -321,7 +321,10 @@ ru_from_texture <- function(pl, ru_source = c("euptf2", "bruand2004"),
 # Mailles SAFRAN (SIM2) : centres en Lambert II etendu (LAMBX, LAMBY en hm, EPSG:27572),
 # rendus en Lambert-93 (x = est, y = nord).
 .mailles_safran <- function(safran) {
-  m <- unique(safran[, c("LAMBX", "LAMBY")])
+  # unique() sur le data.frame passait par Map() : plus de 10 Go pour 23 millions de lignes
+  # (mission 043). Meme resultat : premiere occurrence de chaque couple, dans l'ordre.
+  cle <- suppressWarnings(as.numeric(safran$LAMBX)) * 1e5 + suppressWarnings(as.numeric(safran$LAMBY))
+  m <- safran[!duplicated(cle), c("LAMBX", "LAMBY"), drop = FALSE]
   m <- m[stats::complete.cases(m), , drop = FALSE]
   p <- sf::st_as_sf(data.frame(m, x = m$LAMBX * 100, y = m$LAMBY * 100),
                     coords = c("x", "y"), crs = 27572)
