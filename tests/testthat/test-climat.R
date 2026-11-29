@@ -193,3 +193,24 @@ test_that("ru_by_safran_cell : moins de min_placettes placettes -> mediane de l'
   expect_match(r3$origine[r3$maille == "9560_23530"], "moins de 3 placettes")
   expect_error(ru_by_safran_cell(p, s, min_placettes = 0), "min_placettes")
 })
+
+test_that("mission 043 : .climat_mailles (rowsum) donne les memes moyennes que aggregate()", {
+  s <- read_safran(system.file("extdata", "safran_sim2_12mailles_extrait.csv", package = "sylvostation"))
+  s$T[5] <- NA; s$PRELIQ[9] <- NA          # lignes incompletes : ecartees comme avant
+  ref <- function(safran, months) {
+    d <- as.data.frame(safran)
+    d$an <- as.integer(substr(as.character(d$DATE), 1, 4))
+    d$mois <- as.integer(substr(as.character(d$DATE), 5, 6))
+    d$cle <- paste(d$LAMBX, d$LAMBY, sep = "_")
+    sv <- d[d$mois %in% months, ]
+    p <- stats::aggregate(cbind(p = PRELIQ + PRENEI, etp = ETP) ~ cle + an, data = sv, FUN = sum)
+    p <- stats::aggregate(cbind(p, etp) ~ cle, data = p, FUN = mean)
+    t <- stats::aggregate(T ~ cle + an, data = d, FUN = mean)
+    t <- stats::aggregate(T ~ cle, data = t, FUN = mean)
+    m <- unique(d[, c("cle", "LAMBX", "LAMBY")])
+    merge(merge(m, p, by = "cle"), t, by = "cle", all.x = TRUE)
+  }
+  for (mo in list(4:9, 1:12)) {
+    expect_equal(.climat_mailles(s, mo), ref(s, mo), ignore_attr = TRUE)
+  }
+})

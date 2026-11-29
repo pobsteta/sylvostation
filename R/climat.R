@@ -164,20 +164,46 @@ safran_weights <- function(x, y, safran) {
 
 # Agregats climatiques par maille (saison de vegetation `months`) : p_sv, etp_sv, t_moy.
 .climat_mailles <- function(safran, months) {
-  d <- as.data.frame(safran)
-  d$an <- as.integer(substr(as.character(d$DATE), 1, 4))
-  d$mois <- as.integer(substr(as.character(d$DATE), 5, 6))
-  d$cle <- paste(d$LAMBX, d$LAMBY, sep = "_")
-  sv <- d[d$mois %in% months, , drop = FALSE]
-  p <- stats::aggregate(cbind(p = PRELIQ + PRENEI, etp = ETP) ~ cle + an, data = sv, FUN = sum)
-  p <- stats::aggregate(cbind(p, etp) ~ cle, data = p, FUN = mean)
-  if ("T" %in% names(d) && any(!is.na(d$T))) {
-    t <- stats::aggregate(T ~ cle + an, data = d, FUN = mean)
-    t <- stats::aggregate(T ~ cle, data = t, FUN = mean)
+  # Reecrit en mission 043 : la version par aggregate() sur un data.frame de 24 millions de lignes
+  # (20 ans x 3 400 mailles de la GRECO C) depassait 11 Go. Memes valeurs, memes colonnes, par
+  # rowsum() sur des cles entieres ; une ligne avec une valeur manquante est ecartee comme avant
+  # (na.omit de la formule).
+  lamx <- safran$LAMBX
+  lamy <- safran$LAMBY
+  dt <- suppressWarnings(as.integer(as.character(safran$DATE)))
+  an <- dt %/% 10000L
+  mois <- (dt %/% 100L) %% 100L
+  cle_num <- lamx * 1e5 + lamy
+  u <- unique(cle_num)
+  idx <- match(cle_num, u)
+  pos <- match(u, cle_num)
+  m <- data.frame(cle = paste(lamx[pos], lamy[pos], sep = "_"), LAMBX = lamx[pos],
+                  LAMBY = lamy[pos], stringsAsFactors = FALSE)
+  nm <- length(u)
+  a0 <- min(an, na.rm = TRUE)
+  # somme (ou moyenne) par (maille, annee), puis moyenne des annees par maille
+  agreger <- function(rows, val, somme) {
+    g <- idx[rows] + nm * (an[rows] - a0)
+    s <- rowsum(val, g, reorder = FALSE)
+    n <- as.vector(rowsum(rep(1, length(g)), g, reorder = FALSE))
+    if (!somme) s <- s / n
+    mi <- (as.integer(rownames(s)) - 1L) %% nm + 1L
+    mm <- rowsum(s, mi)
+    nn <- as.vector(rowsum(rep(1, length(mi)), mi))
+    list(maille = as.integer(rownames(mm)), val = mm / nn)
+  }
+  sv <- which(mois %in% months & !is.na(safran$PRELIQ) & !is.na(safran$PRENEI) &
+                !is.na(safran$ETP) & !is.na(an))
+  r <- agreger(sv, cbind(p = safran$PRELIQ[sv] + safran$PRENEI[sv], etp = safran$ETP[sv]), TRUE)
+  p <- data.frame(cle = m$cle[r$maille], p = r$val[, "p"], etp = r$val[, "etp"],
+                  stringsAsFactors = FALSE)
+  if ("T" %in% names(safran) && any(!is.na(safran$T))) {
+    ok <- which(!is.na(safran$T) & !is.na(an))
+    rt <- agreger(ok, cbind(T = safran$T[ok]), FALSE)
+    t <- data.frame(cle = m$cle[rt$maille], T = rt$val[, "T"], stringsAsFactors = FALSE)
   } else {
     t <- data.frame(cle = p$cle, T = NA_real_)
   }
-  m <- unique(d[, c("cle", "LAMBX", "LAMBY")])
   merge(merge(m, p, by = "cle"), t, by = "cle", all.x = TRUE)
 }
 
