@@ -212,9 +212,25 @@ safran_weights <- function(x, y, safran) {
 .climat_bilineaire <- function(r, m) {
   mailles <- .mailles_safran(m[, c("LAMBX", "LAMBY")])
   xy <- terra::xyFromCell(r, seq_len(terra::ncell(r)))   # x = est, y = nord
-  W <- .safran_poids(xy[, 1], xy[, 2], mailles)
+  # Poids creux (mission 043) : la matrice dense points x mailles (240 000 x 3 186 sur la GRECO C)
+  # depassait la memoire. Memes valeurs que .safran_interp() : NA si le point est hors des mailles
+  # ou si un coin de poids non nul est manquant ; arrondi a 1e-9.
+  P <- .safran_poids4(xy[, 1], xy[, 2], mailles)
   val <- m[match(mailles$maille, m$cle), c("p", "etp", "T")]
-  v <- vapply(val, function(z) as.numeric(.safran_interp(rbind(z), W)), numeric(nrow(xy)))
+  v <- vapply(val, function(z) {
+    acc <- numeric(nrow(xy))
+    mq <- P$hors
+    for (cc in 1:4) {
+      jj <- P$j[, cc]
+      use <- !is.na(jj) & P$w[, cc] > 0
+      vv <- z[jj]
+      acc <- acc + ifelse(use & !is.na(vv), P$w[, cc] * vv, 0)
+      mq <- mq | (use & is.na(vv))
+    }
+    acc <- round(acc, 9)
+    acc[mq] <- NA_real_
+    acc
+  }, numeric(nrow(xy)))
   v <- matrix(v, ncol = 3)
   if (all(is.na(val$T))) v[, 3] <- NA_real_
   terra::values(r) <- v
