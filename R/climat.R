@@ -245,19 +245,36 @@ safran_weights <- function(x, y, safran) {
 
 # T moyenne de chaque maille (moyenne des moyennes annuelles des jours de `months`).
 .t_mailles <- function(safran, months = 1:12) {
-  d <- .safran_norm(safran)
-  if (!"T" %in% names(d) || all(is.na(d$T))) {
+  # Reecrit en mission 043 (rowsum, cles entieres) : la version par data.frame copie et
+  # tapply() sur 23 millions de lignes depassait la memoire de la GRECO C. Memes valeurs.
+  Tv <- if ("T" %in% names(safran)) safran[["T"]] else if ("T_Q" %in% names(safran)) safran[["T_Q"]]
+  if (is.null(Tv) || all(is.na(Tv))) {
     stop("`safran` n'a pas de temp\u00e9rature (colonne T ou T_Q).", call. = FALSE)
   }
-  d <- d[!is.na(d$T), , drop = FALSE]
-  d$an <- as.integer(substr(as.character(d$DATE), 1, 4))
-  d$mois <- as.integer(substr(as.character(d$DATE), 5, 6))
-  d <- d[d$mois %in% months, , drop = FALSE]
-  if (!nrow(d)) stop("Aucune journ\u00e9e SAFRAN pour les mois demand\u00e9s.", call. = FALSE)
-  d$maille <- paste(d$LAMBX, d$LAMBY, sep = "_")
-  # moyenne annuelle par maille, puis moyenne des annees (tapply : rapide sur 30 ans)
-  ma <- tapply(d$T, list(d$maille, d$an), mean)
-  data.frame(maille = rownames(ma), T = rowMeans(ma, na.rm = TRUE), stringsAsFactors = FALSE)
+  Tv <- suppressWarnings(as.numeric(Tv))
+  dt <- suppressWarnings(as.integer(as.character(safran$DATE)))
+  an <- dt %/% 10000L
+  mois <- (dt %/% 100L) %% 100L
+  keep <- which(!is.na(Tv) & mois %in% months)
+  if (!length(keep)) stop("Aucune journ\u00e9e SAFRAN pour les mois demand\u00e9s.", call. = FALSE)
+  lamx <- suppressWarnings(as.numeric(safran$LAMBX))[keep]
+  lamy <- suppressWarnings(as.numeric(safran$LAMBY))[keep]
+  key <- lamx * 1e5 + lamy
+  u <- unique(key)
+  nm <- length(u)
+  g <- match(key, u) + nm * (an[keep] - min(an[keep]))
+  sa <- rowsum(Tv[keep], g)
+  na <- rowsum(rep(1, length(g)), g)
+  mi <- (as.integer(rownames(sa)) - 1L) %% nm + 1L
+  tm <- rowsum(as.vector(sa / na), mi)
+  nn <- rowsum(rep(1, length(mi)), mi)
+  pos <- match(u, key)
+  k <- as.integer(rownames(tm))
+  out <- data.frame(maille = paste(lamx[pos], lamy[pos], sep = "_")[k], T = as.vector(tm / nn),
+                    stringsAsFactors = FALSE)
+  out <- out[order(out$maille), , drop = FALSE]
+  rownames(out) <- out$maille
+  out
 }
 
 .check_alt_mailles <- function(alt_mailles) {
