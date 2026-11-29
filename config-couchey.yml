@@ -9,8 +9,8 @@ emprise: commune
 commune:
   insee: "21200"     # Couchey, verifie dans Admin Express (docs/referentiels.md, 42)
   buffer_m: 1000     # tampon autour du contour : provisoire, sans source, a verifier
-# Essai court d'abord (prouver la chaine) ; null = toutes les dalles de l'emprise.
-max_tiles: 4
+# Toutes les dalles de l'emprise (61). L essai court de la mission 043 etait max_tiles: 4.
+max_tiles: null
 # Classeur Zenodo de Tichy et al. (2023), telecharge le 2026-11-29 (MD5 verifie, referentiels 14).
 tichy_path: data/cache/Indicator.values-tables-2022-11-07-Zenodo.v2.xlsx
 # Departements BD Charm-50 sous les placettes IFN de la GRECO C : les 16 qui en portent au moins
