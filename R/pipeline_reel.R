@@ -519,7 +519,19 @@ mosaic_tiles <- function(files, kind = c("mnt", "mhc"), fact = 5, tile_ids = NUL
   }
   r <- terra::trim(r)
   names(r) <- kind
-  terra::toMemory(r)
+  .en_memoire(r)
+}
+
+# Raster charge en memoire. terra::toMemory() n'existe pas avant terra 1.8 (mission 043 : 1.7-65
+# installee dans le conteneur) : repli par les valeurs, memes cellules, memes noms.
+.en_memoire <- function(r) {
+  if (exists("toMemory", envir = asNamespace("terra"), inherits = FALSE)) {
+    return(get("toMemory", envir = asNamespace("terra"))(r))
+  }
+  out <- terra::rast(r)
+  terra::values(out) <- terra::values(r)
+  names(out) <- names(r)
+  out
 }
 
 #' Part de couvert forestier (MHC > `height` m) par cellule de la grille
