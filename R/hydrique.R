@@ -628,26 +628,36 @@ hydric_stress <- function(x, safran = NULL, ru_col = "ru_mm", annees = NULL,
 # BILJOU aux points sur les series SAFRAN interpolees bilineairement (mission 033) :
 # PRELIQ, PRENEI, ETP (suffixe _Q) ponderes entre les centres des mailles ; une colonne par
 # couple (serie, RU) distinct. Rend une matrice (points x is, nj, n).
-.biljou_points_bilineaire <- function(safran, mailles, xy, ru, param) {
+.biljou_points_bilineaire <- function(safran, mailles, xy, ru, param, chunk = 3000L) {
   res <- matrix(NA_real_, nrow(xy), 3, dimnames = list(NULL, c("is", "nj", "n")))
-  W <- .safran_poids(xy[, 1], xy[, 2], mailles)
-  ok <- !apply(is.na(W), 1, any) & is.finite(ru) & ru > 0
-  if (!any(ok)) return(res)
-  Wk <- W[ok, , drop = FALSE]
-  cle_w <- apply(signif(Wk, 12), 1, paste, collapse = ",")
-  uk <- unique(cle_w)
-  Wu <- Wk[match(uk, cle_w), , drop = FALSE]
-  large <- .safran_large(safran, c("PRELIQ_Q", "PRENEI_Q", "ETP_Q"), mailles)
-  RAIN <- .safran_interp(large$v$PRELIQ_Q, Wu) + .safran_interp(large$v$PRENEI_Q, Wu)
-  PET <- .safran_interp(large$v$ETP_Q, Wu)
-  met <- biljouR::safran_to_meteo(
-    data.frame(DATE = large$DATE, PRELIQ_Q = RAIN[, 1], PRENEI_Q = 0, ETP_Q = PET[, 1]),
-    cols = list(date = "DATE", rain_liq = "PRELIQ_Q", rain_sol = "PRENEI_Q", pet = "ETP_Q"))
-  serie <- match(cle_w, uk)
-  couple <- paste(serie, ru[ok])
-  uc <- !duplicated(couple)
-  r <- .biljou_cols(met, PET, serie[uc], ru[ok][uc], param, RAIN = RAIN, rain_idx = serie[uc])
-  res[which(ok), ] <- r[match(couple, couple[uc]), , drop = FALSE]
+  # Par blocs de `chunk` points (mission 043) : sur la GRECO C (plus de 20 000 placettes), les
+  # matrices jours x points (1 Go chacune) et la matrice dense des poids depassaient la memoire.
+  # Chaque point est traite independamment : memes valeurs qu'en un seul bloc.
+  large <- NULL
+  tous <- seq_len(nrow(xy))
+  for (b in split(tous, ceiling(tous / chunk))) {
+    W <- .safran_poids(xy[b, 1], xy[b, 2], mailles)
+    ok <- !apply(is.na(W), 1, any) & is.finite(ru[b]) & ru[b] > 0
+    if (!any(ok)) next
+    Wk <- W[ok, , drop = FALSE]
+    rm(W)
+    cle_w <- apply(signif(Wk, 12), 1, paste, collapse = ",")
+    uk <- unique(cle_w)
+    Wu <- Wk[match(uk, cle_w), , drop = FALSE]
+    if (is.null(large)) large <- .safran_large(safran, c("PRELIQ_Q", "PRENEI_Q", "ETP_Q"), mailles)
+    RAIN <- .safran_interp(large$v$PRELIQ_Q, Wu) + .safran_interp(large$v$PRENEI_Q, Wu)
+    PET <- .safran_interp(large$v$ETP_Q, Wu)
+    met <- biljouR::safran_to_meteo(
+      data.frame(DATE = large$DATE, PRELIQ_Q = RAIN[, 1], PRENEI_Q = 0, ETP_Q = PET[, 1]),
+      cols = list(date = "DATE", rain_liq = "PRELIQ_Q", rain_sol = "PRENEI_Q", pet = "ETP_Q"))
+    serie <- match(cle_w, uk)
+    rub <- ru[b][ok]
+    couple <- paste(serie, rub)
+    uc <- !duplicated(couple)
+    r <- .biljou_cols(met, PET, serie[uc], rub[uc], param, RAIN = RAIN, rain_idx = serie[uc])
+    res[b[ok], ] <- r[match(couple, couple[uc]), , drop = FALSE]
+    rm(RAIN, PET, Wk, Wu, r)
+  }
   res
 }
 

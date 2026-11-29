@@ -122,6 +122,22 @@ test_that("hydric_stress bilineaire : centre = maille ; entre deux mailles, entr
   expect_identical(h$maille_safran, hp$maille_safran)
 })
 
+test_that("mission 043 : BILJOU bilineaire par blocs de points = en un seul bloc", {
+  skip_if_not_installed("biljouR")
+  s <- safran12c()
+  a <- centre_l93(9640, 23610)
+  b <- centre_l93(9720, 23610)
+  xy <- rbind(a, b, (a + b) / 2, (a * 3 + b) / 4, (a + b * 3) / 4)
+  ru <- c(80, 80, 40, 120, 80)
+  names(s)[names(s) %in% c("PRELIQ", "PRENEI", "ETP")] <- paste0(c("PRELIQ", "PRENEI", "ETP"), "_Q")
+  mailles <- sylvostation:::.mailles_safran(s)
+  p <- list(lai_max = 6, forest_type = "broadleaved", budburst = 110, leaf_fall = 300)
+  un <- sylvostation:::.biljou_points_bilineaire(s, mailles, xy, ru, p, chunk = 100L)
+  deux <- sylvostation:::.biljou_points_bilineaire(s, mailles, xy, ru, p, chunk = 2L)
+  expect_equal(deux, un, tolerance = 1e-12)
+  expect_false(anyNA(un))
+})
+
 test_that("regle des 700 m : climat interpole aux placettes IFN, variables larges seulement", {
   skip_if_not_installed("biljouR")
   s <- safran12c()
