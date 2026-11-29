@@ -3,14 +3,17 @@
 #' Lit un fichier `config.yml` (paquet `yaml`) et vérifie les types, le système de
 #' coordonnées (EPSG:2154 uniquement) et la cohérence de l'emprise.
 #'
-#' @param path Chemin du fichier YAML. Par défaut `"config.yml"`.
+#' @param path Chemin du fichier YAML. Par défaut `"config.yml"`. Une clé `base` (chemin
+#'   relatif au fichier) reprend un autre fichier complet et ne surcharge que les clés écrites.
 #' @return Une liste nommée : `ser_code`, `emprise_test` (xmin, ymin, xmax, ymax,
 #'   crs), `buffer_m`, `resolution_m`, `crs`, `data_dir`, `laz_dir`, `out_dir`,
 #'   `ifn_precision_m`, `demo` (booléen, `FALSE` si la clé est absente : en mode démo,
 #'   le pipeline tourne sans réseau sur les jeux d'essai synthétiques de `inst/extdata`),
 #'   et les clés du mode réel (mission 016, valeurs par défaut si absentes) : `offline`
 #'   (`FALSE` ; `TRUE` = mode réel sans réseau sur les extraits réels de `inst/extdata`),
-#'   `max_tiles` (`NULL` = toutes les dalles), `emprise` (`"test"` ou `"ser"`),
+#'   `max_tiles` (`NULL` = toutes les dalles), `emprise` (`"test"`, `"ser"` ou `"commune"`),
+#'   `commune` (`insee`, `buffer_m` ; mission 043, requis avec `emprise: commune`, la SER est alors
+#'   déduite du contour et `ser_code` n'est pas lu),
 #'   `mrvbf_res_m` (maille en m du MNT sur lequel le MRVBF est calculé, multiple de 5 ;
 #'   défaut `resolution_m` ; provisoire, à vérifier, mission 027), `lidar_block_size` (3), `lidar_buffer_m` (20), `lidar_ncores` (3),
 #'   `taxref_version` (`"18"`, figée), `indicator_source` (`"tichy"`), `ru_source`
@@ -53,6 +56,22 @@ read_config <- function(path = "config.yml") {
   cfg <- yaml::read_yaml(path)
   if (!is.list(cfg)) {
     stop("Configuration illisible : une liste YAML est attendue.", call. = FALSE)
+  }
+  # Mission 043 : `base: config.yml` (chemin relatif au fichier) reprend un autre fichier et
+  # ne surcharge que les cles ecrites ici (un lien plutot qu'une copie). Un seul niveau.
+  if (!is.null(cfg$base)) {
+    b <- file.path(dirname(path), cfg$base)
+    if (!is.character(cfg$base) || length(cfg$base) != 1L || !file.exists(b)) {
+      stop("`base` doit d\u00e9signer un fichier de configuration existant : ",
+           paste(cfg$base, collapse = ", "), call. = FALSE)
+    }
+    socle <- yaml::read_yaml(b)
+    if (!is.list(socle) || !is.null(socle$base)) {
+      stop("Le fichier `base` doit \u00eatre une configuration compl\u00e8te, sans `base` lui-m\u00eame.",
+           call. = FALSE)
+    }
+    cfg$base <- NULL
+    cfg <- utils::modifyList(socle, cfg)
   }
 
   requis <- c("ser_code", "emprise_test", "buffer_m", "resolution_m", "crs",
@@ -288,8 +307,24 @@ read_config <- function(path = "config.yml") {
       stop("`", k, "` doit \u00eatre un chemin ou absent.", call. = FALSE)
     }
   }
-  if (!cfg$emprise %in% c("test", "ser")) {
-    stop("`emprise` doit valoir test ou ser.", call. = FALSE)
+  if (!cfg$emprise %in% c("test", "ser", "commune")) {
+    stop("`emprise` doit valoir test, ser ou commune.", call. = FALSE)
+  }
+  # Emprise par commune (mission 043) : code INSEE a cinq caracteres, tampon en metres.
+  # Le tampon vaut 1000 m par defaut (valeur provisoire, sans source, a verifier).
+  if (!is.null(cfg$commune)) {
+    if (!is.list(cfg$commune) || !.est_insee(cfg$commune$insee)) {
+      stop("`commune$insee` doit \u00eatre un code INSEE \u00e0 cinq caract\u00e8res (texte entre guillemets).",
+           call. = FALSE)
+    }
+    if (is.null(cfg$commune$buffer_m)) cfg$commune$buffer_m <- 1000
+    b <- cfg$commune$buffer_m
+    if (!is.numeric(b) || length(b) != 1L || !is.finite(b) || b < 0) {
+      stop("`commune$buffer_m` doit \u00eatre un nombre positif ou nul (m\u00e8tres).", call. = FALSE)
+    }
+  }
+  if (identical(cfg$emprise, "commune") && is.null(cfg$commune)) {
+    stop("`emprise: commune` exige la cl\u00e9 `commune` (insee, buffer_m).", call. = FALSE)
   }
   cfg$taxref_version <- as.character(cfg$taxref_version)
   if (length(cfg$taxref_version) != 1L || !grepl("^[0-9]+(\\.[0-9]+)?$", cfg$taxref_version)) {

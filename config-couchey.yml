@@ -1,0 +1,20 @@
+# Calcul en mode reel sur la commune de Couchey (Cote-d'Or), mission 043.
+# Reprend config.yml (lien, pas copie) et ne surcharge que ce qui change. Lancement :
+#   SYLVOSTATION_CONFIG=config-couchey.yml Rscript -e 'devtools::load_all(); targets::tar_make(store = "data/couchey/_targets", callr_function = NULL)'
+# La SER n'est PAS saisie : elle est deduite du contour (ser_code de config.yml n'est pas lu).
+base: config.yml
+demo: false
+offline: false
+emprise: commune
+commune:
+  insee: "21200"     # Couchey, verifie dans Admin Express (docs/referentiels.md, 42)
+  buffer_m: 1000     # tampon autour du contour : provisoire, sans source, a verifier
+# Essai court d'abord (prouver la chaine) ; null = toutes les dalles de l'emprise.
+max_tiles: 4
+# Classeur Zenodo de Tichy et al. (2023), telecharge le 2026-11-29 (MD5 verifie, referentiels 14).
+tichy_path: data/cache/Indicator.values-tables-2022-11-07-Zenodo.v2.xlsx
+# Departements BD Charm-50 sous les placettes IFN de la GRECO C : les 16 qui en portent au moins
+# 800 (decompte du 2026-11-29 ; les autres departements ne sont pas lus, leurs placettes sont
+# retirees de l'apprentissage et comptees : litho_min_cover).
+bdcharm_departements: ["021", "052", "055", "070", "054", "008", "057", "038", "089", "071", "088", "001", "039", "025", "067", "068"]
+# La GRECO C n'a pas ete calibree (mission 035 : GRECO D) : rien n'est valide.

@@ -16,7 +16,9 @@
 
 library(targets)
 
-cfg <- sylvostation::read_config("config.yml")
+# Fichier de configuration : config.yml, ou celui de SYLVOSTATION_CONFIG (mission 043, par
+# exemple config-couchey.yml pour l'emprise d'une commune ; config.yml reste le defaut).
+cfg <- sylvostation::read_config(Sys.getenv("SYLVOSTATION_CONFIG", "config.yml"))
 
 # Les SpatRaster ne se serialisent pas tels quels (pointeur externe) : tout objet cible
 # est enregistre avec ses rasters « emballes » (terra::wrap), y compris dans les listes.
@@ -274,6 +276,23 @@ pipeline <- list(
 # =====================================================================================
 if (!isTRUE(cfg$demo)) {
   src <- sylvostation::real_sources(cfg)
+  # Emprise par commune (mission 043) : la SER est DEDUITE du contour, jamais saisie ; elle
+  # remplace cfg$ser_code partout (sorties sous out_dir/<ser>/, GRECO du modele regional).
+  # Le contour et la couche des SER sont mis en cache sous data/cache : appel peu couteux.
+  commune_ctx <- NULL
+  if (identical(cfg$emprise, "commune")) {
+    if (is.null(src$commune)) {
+      stop("emprise: commune n'est pas disponible hors ligne (contour par WFS).", call. = FALSE)
+    }
+    commune_ctx <- sylvostation::commune_context(
+      cfg, commune_source = src$commune$source, ser_source = src$ser$source,
+      ser_path = src$ser$path, data_dir = cfg$cache_dir)
+    message("Commune ", commune_ctx$nom, " (", commune_ctx$insee, ") : SER deduite ",
+            commune_ctx$ser_code, " (", commune_ctx$ser_nom, ")",
+            if (commune_ctx$multiple) " ; contour sur plusieurs SER, voir l'avertissement" else "")
+    cfg$ser_code <- commune_ctx$ser_code
+  }
+  p_commune_insee <- if (is.null(commune_ctx)) NULL else commune_ctx$insee
   options(sylvostation.download_retries = cfg$download_retries)  # reprise reseau (026)
   hors_ligne <- isTRUE(src$offline)
   cache <- cfg$cache_dir
@@ -294,8 +313,9 @@ if (!isTRUE(cfg$demo)) {
   p_lidar_ncores <- cfg$lidar_ncores       # ne change pas le resultat (voir run_tile_block)
   p_lidar_res_m <- 1                         # maille LiDAR (m) = defaut de run_tile_block
   p_lidar_engine <- "auto"                   # moteur = defaut de run_tile_block
-  cfg_emprise <- cfg[intersect(c("emprise", "emprise_test", "ser_code"), names(cfg))]
+  cfg_emprise <- cfg[intersect(c("emprise", "emprise_test", "ser_code", "commune"), names(cfg))]
   src_ser <- src$ser
+  src_commune <- if (is.null(src$commune)) list(source = "wfs") else src$commune
   src_laz <- src$laz
   gbif_ok <- function() all(nzchar(Sys.getenv(c("GBIF_USER", "GBIF_PWD", "GBIF_EMAIL"))))
 
@@ -304,7 +324,10 @@ if (!isTRUE(cfg$demo)) {
     tar_target(ser, sylvostation::get_ser(p_ser_code, buffer_m = p_ser_buffer_m,
                                           source = src_ser$source, path = src_ser$path,
                                           data_dir = cache)),
-    tar_target(emprise, sylvostation::real_extent(ser, cfg_emprise)),
+    tar_target(commune, if (is.null(p_commune_insee)) NULL else
+      sylvostation::get_commune(p_commune_insee, source = src_commune$source,
+                                data_dir = cache)),
+    tar_target(emprise, sylvostation::real_extent(ser, cfg_emprise, commune = commune)),
     tar_target(tiles, {
       t <- if (hors_ligne) sylvostation::local_tiles(src_laz) else sylvostation::list_tiles(emprise)
       sylvostation::select_tiles(t, p_max_tiles)

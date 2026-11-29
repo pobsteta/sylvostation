@@ -83,6 +83,10 @@ fetch_cached <- function(url, dir, offline = FALSE, downloader = utils::download
 
 # Tente `downloader(url, tmp)` jusqu'a `retries` fois ; supprime `tmp` avant chaque reprise.
 .retry_download <- function(url, tmp, downloader, retries, wait, sleeper) {
+  # Mission 043 : le delai par defaut de download.file() est de 60 s ; l'archive IFN (71 Mo) et
+  # les annees SAFRAN (138 Mo) le depassent, et chaque reprise recommencait au meme point.
+  old <- options(timeout = max(3600, getOption("timeout")))
+  on.exit(options(old), add = TRUE)
   cause <- ""
   for (k in seq_len(retries)) {
     unlink(tmp)
@@ -147,6 +151,7 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
   if (off) {
     s <- list(
       ser = list(source = "file", path = x("ser_extrait.gpkg")),
+      commune = NULL,
       laz = x("LHD_FXX_1015_6794_extrait.laz"),
       hydro = list(source = "file", path = x("topage_troncons_extrait.gpkg")),
       geol = list(paths = x("bdcharm50_emprise_test.gpkg")),
@@ -169,6 +174,7 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
     }
     s <- list(
       ser = list(source = "download", path = NULL),
+      commune = list(source = "wfs", path = NULL),
       laz = NULL,
       hydro = list(source = "wfs", path = NULL),
       geol = list(urls = sprintf(.URL_BDCHARM, cfg$bdcharm_departements)),
@@ -257,10 +263,13 @@ assert_not_synthetic <- function(paths, entree = "entr\u00e9e") {
 #' Emprise de travail du mode réel
 #'
 #' `cfg$emprise = "test"` (défaut, phase 0) : le carré `emprise_test` recoupé avec la
-#' SER tamponnée ; `"ser"` : la SER tamponnée entière.
+#' SER tamponnée ; `"ser"` : la SER tamponnée entière ; `"commune"` (mission 043) : le
+#' contour de la commune avec le tampon `cfg$commune$buffer_m`, **sans recoupement avec la
+#' SER** (une commune peut déborder de sa SER déduite, et le tampon aussi).
 #'
 #' @param ser `sf` de [get_ser()] (déjà tamponné).
 #' @param cfg Configuration de [read_config()].
+#' @param commune `sf` de [get_commune()], requis avec `emprise: commune`.
 #' @return Un `sfc` (polygone) en EPSG:2154.
 #' @examples
 #' ser <- get_ser("D11", source = "file",
@@ -269,11 +278,16 @@ assert_not_synthetic <- function(paths, entree = "entr\u00e9e") {
 #'             xmax = 1022000, ymax = 6805000))
 #' sf::st_bbox(real_extent(ser, cfg))
 #' @export
-real_extent <- function(ser, cfg) {
+real_extent <- function(ser, cfg, commune = NULL) {
   assert_crs_2154(ser)
   g <- sf::st_union(sf::st_geometry(ser))
   mode <- if (is.null(cfg[["emprise"]])) "test" else cfg[["emprise"]]
   if (identical(mode, "ser")) return(g)
+  if (identical(mode, "commune")) {
+    if (is.null(commune)) stop("`emprise: commune` exige le contour de la commune.", call. = FALSE)
+    b <- if (is.null(cfg$commune$buffer_m)) 1000 else cfg$commune$buffer_m
+    return(commune_extent(commune, b))
+  }
   e <- cfg$emprise_test
   box <- sf::st_as_sfc(sf::st_bbox(c(xmin = e$xmin, ymin = e$ymin, xmax = e$xmax,
                                      ymax = e$ymax), crs = sf::st_crs(2154)))
