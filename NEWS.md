@@ -23,6 +23,12 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
   (`--tmp-location` au lieu de `--tmp-project`, `.grass_tmp_flag()`) ; `.predict_df()` charge `ranger`
   (un modèle relu par `readRDS` ne trouvait pas `predict.ranger`).
 
+- **Amendement 2 (décisions de Pascal du 2026-11-30) :** `hydric_stress_grid(interp_noeuds = "bilineaire")`
+  (défaut ; `"aucune"` garde l'ancien comportement) interpole entre les centres des nœuds de `node_res`
+  l'Istress du plat (k = 1) du nœud ; l'effet de k propre à la cellule s'y ajoute. `real_dem_margin()` et
+  `real_solar_factor()` : `r.sun` sur un MNT élargi (200 m, provisoire) puis découpé, pour que les
+  cellules du bord aient un k. Tests : `test-interpolation-noeuds-043.R`.
+
 ## Mission 039 : bioclimat et RU plus fins
 
 - **Changement d'interface :** `lateral_balance()` exige désormais `coef` (sans valeur par

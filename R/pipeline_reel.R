@@ -1478,7 +1478,7 @@ evidence_table_real <- function(f) {
     if (identical(f$interp_noeuds, "bilineaire")) paste0(
       "Istress du plat interpol\u00e9 de fa\u00e7on bilin\u00e9aire entre les centres des n\u0153uds de ",
       chiffre(f$node_res), " m (d\u00e9cision de Pascal, 2026-11-30), l'effet de k propre \u00e0 la cellule s'y ajoute ; ",
-      if (!is.null(f$interp_bord)) paste0(chiffre(f$interp_bord), " coin(s) de cellule sans n\u0153ud voisin (bord) ont la valeur du n\u0153ud le plus proche. ") else "") else
+      if (!is.null(f$interp_bord)) paste0(chiffre(f$interp_bord), " cellule(s) ont au moins un n\u0153ud voisin manquant (bord de l'emprise ou n\u0153ud sans cellule valide) : ce coin prend la valeur du n\u0153ud de la cellule. ") else "") else
       if (identical(f$interp_noeuds, "aucune")) "Istress constant par n\u0153ud, sans interpolation. " else "",
     if (!is.null(f$dem_marge_m)) paste0("k de r.sun calcul\u00e9 sur un MNT \u00e9largi de ", chiffre(f$dem_marge_m),
       " m (provisoire) autour de l'emprise, puis d\u00e9coup\u00e9 : un trou interne du MNT laisse des cellules sans k, non combl\u00e9es. ") else "",
