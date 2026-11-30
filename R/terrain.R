@@ -176,7 +176,7 @@ derive_terrain <- function(dtm, tpi_radii = c(100, 300, 1000), streams = NULL,
 # TRUE si l'extension GRASS `ext` est installee (`g.extension -a`), sans chemin en dur.
 .grass_has_extension <- function(ext = "r.valley.bottom", grass = Sys.which("grass")) {
   if (!nzchar(grass)) return(FALSE)
-  res <- suppressWarnings(system2(grass, c("--tmp-project", "EPSG:2154", "--exec",
+  res <- suppressWarnings(system2(grass, c(.grass_tmp_flag(grass), "EPSG:2154", "--exec",
                                            "g.extension", "-a"), stdout = TRUE, stderr = TRUE))
   ext %in% trimws(res)
 }
@@ -244,7 +244,7 @@ derive_terrain <- function(dtm, tpi_radii = c(100, 300, 1000), streams = NULL,
                .mrvbf_command(t_slope),
                paste0("r.out.gdal input=mrvbf output='", outp,
                       "' format=GTiff --overwrite --quiet -c -m")), sh)
-  res <- suppressWarnings(system2(grass, c("--tmp-project", shQuote(inp), "--exec", "sh",
+  res <- suppressWarnings(system2(grass, c(.grass_tmp_flag(grass), shQuote(inp), "--exec", "sh",
                                            shQuote(sh)), stdout = TRUE, stderr = TRUE))
   if (!file.exists(outp)) {
     return(na_out(paste0("\u00e9chec de GRASS ou de l'extension `r.valley.bottom` (",
@@ -639,7 +639,7 @@ solar_factor <- function(dtm, days = .JOURS_TYPES, linke = 3, albedo = 0.2, step
                     "' format=GTiff type=Float64 --overwrite --quiet -c -m"))
   }
   writeLines(cmd, f("run.sh"))
-  res <- suppressWarnings(system2(grass, c("--tmp-project", shQuote(f("dem.tif")), "--exec",
+  res <- suppressWarnings(system2(grass, c(.grass_tmp_flag(grass), shQuote(f("dem.tif")), "--exec",
                                            "sh", shQuote(f("run.sh"))),
                                   stdout = TRUE, stderr = TRUE))
   sorties <- f(c(sprintf("g%02d.tif", 1:12), sprintf("p%02d.tif", 1:12)))
@@ -846,4 +846,16 @@ lateral_balance <- function(dtm, coef, offsets = c(-30, 0, 60)) {
                                         c("depart", "equilibre", "apports"))
   attr(out, "statut") <- "carte de contr\u00f4le, coefficients \u00e0 v\u00e9rifier (mission 039)"
   out
+}
+
+# Option de projet temporaire de GRASS : `--tmp-project` depuis GRASS 8.4, `--tmp-location` avant
+# (8.3.2 installe par apt dans le conteneur, mission 043). `aide` : texte de `grass --help`
+# (remplacable en test) ; sans lui, la commande est interrogee.
+.grass_tmp_flag <- function(grass, aide = NULL) {
+  if (is.null(aide)) {
+    aide <- suppressWarnings(tryCatch(
+      system2(grass, "--help", stdout = TRUE, stderr = TRUE), error = function(e) character(0)))
+  }
+  if (any(grepl("--tmp-project", aide, fixed = TRUE))) "--tmp-project" else
+    if (any(grepl("--tmp-location", aide, fixed = TRUE))) "--tmp-location" else "--tmp-project"
 }
