@@ -23,7 +23,7 @@
     stop("Commune ", insee, " absente de la couche des communes.", call. = FALSE)
   }
   if (nrow(x) > 1L) {
-    stop("Commune ", insee, " présente ", nrow(x), " fois dans la couche.", call. = FALSE)
+    stop("Commune ", insee, " pr\u00e9sente ", nrow(x), " fois dans la couche.", call. = FALSE)
   }
   if (is.na(sf::st_crs(x))) {
     # GeoJSON de la Geoplateforme : metres (EPSG:2154 demande) ou degres
@@ -66,7 +66,7 @@
 get_commune <- function(insee, source = c("wfs", "file"), path = NULL, data_dir = "data") {
   source <- match.arg(source)
   if (!.est_insee(insee)) {
-    stop("`insee` doit être un code INSEE à cinq caractères (texte), par exemple \"21200\".",
+    stop("`insee` doit \u00eatre un code INSEE \u00e0 cinq caract\u00e8res (texte), par exemple \"21200\".",
          call. = FALSE)
   }
   if (source == "file") {
@@ -120,12 +120,12 @@ deduce_ser <- function(commune, source = c("download", "file"), path = NULL,
                        data_dir = "data", min_part = 0.01) {
   source <- match.arg(source)
   if (!inherits(commune, "sf") || !nrow(commune)) {
-    stop("`commune` doit être un `sf` de get_commune().", call. = FALSE)
+    stop("`commune` doit \u00eatre un `sf` de get_commune().", call. = FALSE)
   }
   assert_crs_2154(commune)
   if (!is.numeric(min_part) || length(min_part) != 1L || is.na(min_part) ||
       min_part < 0 || min_part >= 1) {
-    stop("`min_part` doit être un nombre dans [0 ; 1[.", call. = FALSE)
+    stop("`min_part` doit \u00eatre un nombre dans [0 ; 1[.", call. = FALSE)
   }
   if (source == "file") {
     if (is.null(path)) stop("`path` est obligatoire avec source = \"file\".", call. = FALSE)
@@ -190,7 +190,7 @@ commune_context <- function(cfg, commune_source = c("wfs", "file"), commune_path
   commune_source <- match.arg(commune_source)
   ser_source <- match.arg(ser_source)
   if (is.null(cfg$commune) || !.est_insee(cfg$commune$insee)) {
-    stop("`commune$insee` (code INSEE à cinq caractères) est requis dans la configuration.",
+    stop("`commune$insee` (code INSEE \u00e0 cinq caract\u00e8res) est requis dans la configuration.",
          call. = FALSE)
   }
   com <- get_commune(cfg$commune$insee, source = commune_source, path = commune_path,
@@ -212,7 +212,7 @@ commune_context <- function(cfg, commune_source = c("wfs", "file"), commune_path
 #' @export
 commune_extent <- function(commune, buffer_m = 0) {
   if (!is.numeric(buffer_m) || length(buffer_m) != 1L || is.na(buffer_m) || buffer_m < 0) {
-    stop("`buffer_m` doit être un nombre positif ou nul (mètres).", call. = FALSE)
+    stop("`buffer_m` doit \u00eatre un nombre positif ou nul (m\u00e8tres).", call. = FALSE)
   }
   assert_crs_2154(commune)
   g <- sf::st_union(sf::st_geometry(commune))
