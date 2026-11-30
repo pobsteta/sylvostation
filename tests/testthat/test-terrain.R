@@ -389,3 +389,9 @@ test_that("solar_factor : k est une variable fine, refusee aux placettes IFN", {
   expect_error(assert_no_fine_extract_on_ifn(ifn, sprintf("k_%02d", 1:12)), "IFN")
   expect_error(assert_no_fine_extract_on_ifn(ifn, "k_sv"), "IFN")
 })
+
+test_that("mission 043 : option de projet temporaire de GRASS selon la version", {
+  expect_identical(.grass_tmp_flag("grass", aide = c("Usage:", "  --tmp-project  temporary project")), "--tmp-project")
+  expect_identical(.grass_tmp_flag("grass", aide = c("Usage:", "  --tmp-location  temporary location")), "--tmp-location")
+  expect_identical(.grass_tmp_flag("grass", aide = "rien"), "--tmp-project")   # defaut : version recente
+})

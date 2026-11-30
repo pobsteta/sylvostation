@@ -23,7 +23,8 @@ hydric_stress_grid(
   interpolation = c("bilineaire", "proche"),
   node_res = 1000,
   t_lapse = NULL,
-  alt_mailles = NULL
+  alt_mailles = NULL,
+  interp_noeuds = c("bilineaire", "aucune")
 )
 }
 \arguments{
@@ -55,9 +56,7 @@ ou \code{SpatRaster} (mm) sur la grille de \code{k}.}
 
 \item{interpolation}{\code{"bilineaire"} (défaut, mission 033) ou \code{"proche"}.}
 
-\item{node_res}{Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).
-L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
-provisoires : à vérifier.}
+\item{node_res}{Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).}
 
 \item{t_lapse}{\code{NULL} (aucune correction, comportement d'avant 039) ou gradient
 altitudinal de la température (°C/m, ou liste de \code{\link[=safran_lapse_rate]{safran_lapse_rate()}}). Mission 039 :
@@ -69,6 +68,16 @@ l'altitude de Penman est \code{z_nœud}. Gradient constant chaque jour : inversi
 ignorées (à vérifier). Exige \code{interpolation = "bilineaire"} et \code{altitude}.}
 
 \item{alt_mailles}{\code{data.frame} de \code{\link[=safran_cell_altitude]{safran_cell_altitude()}} (si \code{t_lapse}).}
+
+\item{interp_noeuds}{\code{"bilineaire"} (défaut, mission 043, décision de Pascal du 2026-11-30) : l'Istress
+du plat de chaque nœud (base climatique, avant l'effet de \code{k}) est interpolé entre les centres
+des nœuds voisins, l'effet de \code{k} propre à la cellule s'y ajoute ; le poids d'un coin sans nœud voisin
+est réparti sur les coins présents, poids renormalisés (nombre de cellules concernées :
+\code{parametres$interp_bord}). \code{"aucune"} : un
+Istress constant par nœud (comportement d'avant). Sans effet si \code{interpolation = "proche"} ou
+pour des \code{points}.
+L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
+provisoires : à vérifier.}
 }
 \value{
 Grille : \code{SpatRaster} \code{is_topo}, \code{nj_topo}, \code{is_plat}, \code{k_sv}, \code{ru_maille},

@@ -321,7 +321,10 @@ ru_from_texture <- function(pl, ru_source = c("euptf2", "bruand2004"),
 # Mailles SAFRAN (SIM2) : centres en Lambert II etendu (LAMBX, LAMBY en hm, EPSG:27572),
 # rendus en Lambert-93 (x = est, y = nord).
 .mailles_safran <- function(safran) {
-  m <- unique(safran[, c("LAMBX", "LAMBY")])
+  # unique() sur le data.frame passait par Map() : plus de 10 Go pour 23 millions de lignes
+  # (mission 043). Meme resultat : premiere occurrence de chaque couple, dans l'ordre.
+  cle <- suppressWarnings(as.numeric(safran$LAMBX)) * 1e5 + suppressWarnings(as.numeric(safran$LAMBY))
+  m <- safran[!duplicated(cle), c("LAMBX", "LAMBY"), drop = FALSE]
   m <- m[stats::complete.cases(m), , drop = FALSE]
   p <- sf::st_as_sf(data.frame(m, x = m$LAMBX * 100, y = m$LAMBY * 100),
                     coords = c("x", "y"), crs = 27572)
@@ -628,26 +631,36 @@ hydric_stress <- function(x, safran = NULL, ru_col = "ru_mm", annees = NULL,
 # BILJOU aux points sur les series SAFRAN interpolees bilineairement (mission 033) :
 # PRELIQ, PRENEI, ETP (suffixe _Q) ponderes entre les centres des mailles ; une colonne par
 # couple (serie, RU) distinct. Rend une matrice (points x is, nj, n).
-.biljou_points_bilineaire <- function(safran, mailles, xy, ru, param) {
+.biljou_points_bilineaire <- function(safran, mailles, xy, ru, param, chunk = 3000L) {
   res <- matrix(NA_real_, nrow(xy), 3, dimnames = list(NULL, c("is", "nj", "n")))
-  W <- .safran_poids(xy[, 1], xy[, 2], mailles)
-  ok <- !apply(is.na(W), 1, any) & is.finite(ru) & ru > 0
-  if (!any(ok)) return(res)
-  Wk <- W[ok, , drop = FALSE]
-  cle_w <- apply(signif(Wk, 12), 1, paste, collapse = ",")
-  uk <- unique(cle_w)
-  Wu <- Wk[match(uk, cle_w), , drop = FALSE]
-  large <- .safran_large(safran, c("PRELIQ_Q", "PRENEI_Q", "ETP_Q"), mailles)
-  RAIN <- .safran_interp(large$v$PRELIQ_Q, Wu) + .safran_interp(large$v$PRENEI_Q, Wu)
-  PET <- .safran_interp(large$v$ETP_Q, Wu)
-  met <- biljouR::safran_to_meteo(
-    data.frame(DATE = large$DATE, PRELIQ_Q = RAIN[, 1], PRENEI_Q = 0, ETP_Q = PET[, 1]),
-    cols = list(date = "DATE", rain_liq = "PRELIQ_Q", rain_sol = "PRENEI_Q", pet = "ETP_Q"))
-  serie <- match(cle_w, uk)
-  couple <- paste(serie, ru[ok])
-  uc <- !duplicated(couple)
-  r <- .biljou_cols(met, PET, serie[uc], ru[ok][uc], param, RAIN = RAIN, rain_idx = serie[uc])
-  res[which(ok), ] <- r[match(couple, couple[uc]), , drop = FALSE]
+  # Par blocs de `chunk` points (mission 043) : sur la GRECO C (plus de 20 000 placettes), les
+  # matrices jours x points (1 Go chacune) et la matrice dense des poids depassaient la memoire.
+  # Chaque point est traite independamment : memes valeurs qu'en un seul bloc.
+  large <- NULL
+  tous <- seq_len(nrow(xy))
+  for (b in split(tous, ceiling(tous / chunk))) {
+    W <- .safran_poids(xy[b, 1], xy[b, 2], mailles)
+    ok <- !apply(is.na(W), 1, any) & is.finite(ru[b]) & ru[b] > 0
+    if (!any(ok)) next
+    Wk <- W[ok, , drop = FALSE]
+    rm(W)
+    cle_w <- apply(signif(Wk, 12), 1, paste, collapse = ",")
+    uk <- unique(cle_w)
+    Wu <- Wk[match(uk, cle_w), , drop = FALSE]
+    if (is.null(large)) large <- .safran_large(safran, c("PRELIQ_Q", "PRENEI_Q", "ETP_Q"), mailles)
+    RAIN <- .safran_interp(large$v$PRELIQ_Q, Wu) + .safran_interp(large$v$PRENEI_Q, Wu)
+    PET <- .safran_interp(large$v$ETP_Q, Wu)
+    met <- biljouR::safran_to_meteo(
+      data.frame(DATE = large$DATE, PRELIQ_Q = RAIN[, 1], PRENEI_Q = 0, ETP_Q = PET[, 1]),
+      cols = list(date = "DATE", rain_liq = "PRELIQ_Q", rain_sol = "PRENEI_Q", pet = "ETP_Q"))
+    serie <- match(cle_w, uk)
+    rub <- ru[b][ok]
+    couple <- paste(serie, rub)
+    uc <- !duplicated(couple)
+    r <- .biljou_cols(met, PET, serie[uc], rub[uc], param, RAIN = RAIN, rain_idx = serie[uc])
+    res[b[ok], ] <- r[match(couple, couple[uc]), , drop = FALSE]
+    rm(RAIN, PET, Wk, Wu, r)
+  }
   res
 }
 
@@ -691,6 +704,17 @@ hydric_stress <- function(x, safran = NULL, ru_col = "ru_mm", annees = NULL,
     s[[v]] <- suppressWarnings(as.numeric(s[[v]]))
   }
   s
+}
+
+# Position d'un point le long d'un axe de noeuds de `nr` m (mission 043) : indice `c0` du noeud a
+# gauche et poids `t` (0 a 1) vers le noeud suivant, d'apres les CENTRES REELS des noeuds (un noeud
+# de bord, rogne a l'emprise, a son centre decale). `lo`, `hi` : bornes de l'axe.
+.axe_noeud <- function(x, lo, hi, nr) {
+  cc <- function(c) (pmax(lo + c * nr, lo) + pmin(lo + (c + 1) * nr, hi)) / 2
+  c0 <- floor((x - lo) / nr - 0.5)
+  c0 <- ifelse(x < cc(c0), c0 - 1, ifelse(x >= cc(c0 + 1), c0 + 1, c0))
+  a <- cc(c0); b <- cc(c0 + 1)
+  list(c0 = c0, t = pmin(pmax(ifelse(b > a, (x - a) / (b - a), 0), 0), 1))
 }
 
 # Maille SAFRAN la plus proche, vectorisee pour une grille (x = est, y = nord).
@@ -921,6 +945,13 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #'   ignorées (à vérifier). Exige `interpolation = "bilineaire"` et `altitude`.
 #' @param alt_mailles `data.frame` de [safran_cell_altitude()] (si `t_lapse`).
 #' @param node_res Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).
+#' @param interp_noeuds `"bilineaire"` (défaut, mission 043, décision de Pascal du 2026-11-30) : l'Istress
+#'   du plat de chaque nœud (base climatique, avant l'effet de `k`) est interpolé entre les centres
+#'   des nœuds voisins, l'effet de `k` propre à la cellule s'y ajoute ; le poids d'un coin sans nœud voisin
+#'   est réparti sur les coins présents, poids renormalisés (nombre de cellules concernées :
+#'   `parametres$interp_bord`). `"aucune"` : un
+#'   Istress constant par nœud (comportement d'avant). Sans effet si `interpolation = "proche"` ou
+#'   pour des `points`.
 #'   L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
 #'   provisoires : à vérifier.
 #' @return Grille : `SpatRaster` `is_topo`, `nj_topo`, `is_plat`, `k_sv`, `ru_maille`,
@@ -945,8 +976,10 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
                                budburst = 110, leaf_fall = 300, pas_k = 0.02, pas_ru = 10,
                                n_controle = 30, seed = 1, k_methode = attr(k, "methode"),
                                interpolation = c("bilineaire", "proche"), node_res = 1000,
-                               t_lapse = NULL, alt_mailles = NULL) {
+                               t_lapse = NULL, alt_mailles = NULL,
+                               interp_noeuds = c("bilineaire", "aucune")) {
   interpolation <- match.arg(interpolation)
+  interp_noeuds <- match.arg(interp_noeuds)
   corr_t <- !is.null(t_lapse)
   if (corr_t) {
     if (is.list(t_lapse)) t_lapse <- t_lapse$gradient
@@ -996,7 +1029,7 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
                 leaf_fall = leaf_fall, pas_k = pas_k, pas_ru = pas_ru, n_controle = n_controle,
                 rg = "SSI x 0,01 x k (SSI en J/cm2, v\u00e9rifi\u00e9 2026-11-18)",
                 etp = "Penman biljouR (penman_pet, vent ramen\u00e9 \u00e0 2 m depuis 10 m)",
-                interpolation = interpolation, node_res = node_res,
+                interpolation = interpolation, node_res = node_res, interp_noeuds = interp_noeuds,
                 t_lapse = if (corr_t) t_lapse else NA_real_,
                 statut = "provisoire (r\u00e9f\u00e9rentiels \u00a7 25.5, mission 021)")
 
@@ -1196,6 +1229,7 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
         }
       }
       list(i = i, sm = sm, lat = pondere(w, lat_m), alt = alt, dT = dT,
+           col = if (pts) NA_real_ else cu[u], lig = if (pts) NA_real_ else lu[u],
            ctl = if (pts) i else intersect(i, ctl_tous),
            maille = .maille_proche_vec(gx[u], gy[u], mailles))
     })
@@ -1249,6 +1283,10 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     r <- .biljou_cols(met0, PET, pidx, ew, bio)
     plat <- r[seq_along(U), , drop = FALSE]
     o$is_plat <- .interp1(U, plat[, "is"], ru_c[i])
+    o$nj_plat <- .interp1(U, plat[, "nj"], ru_c[i])
+    # courbes du plat (k = 1) du noeud selon la RU : base climatique propre au noeud (mission 043)
+    o$U <- U; o$plat_is <- plat[, "is"]; o$plat_nj <- plat[, "nj"]
+    o$col <- un$col; o$lig <- un$lig
     dir <- r[length(U) * (1L + ng) + seq_along(ctl), , drop = FALSE]
     o$n_noeuds_ru <- length(U)
     if (pts) {
@@ -1277,6 +1315,65 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
     o
   }
   sorties <- lapply(unites, calcul_unite)
+  # Interpolation bilineaire entre les centres des noeuds de `node_res` m (mission 043, decision de
+  # Pascal du 2026-11-30). Seule la base climatique du noeud, l'Istress du PLAT (k = 1) a la RU de la
+  # cellule, est constante par noeud avec sa serie meteo : c'est elle qui est interpolee (et le nombre
+  # de jours de stress du plat). L'effet de k propre a la cellule (Istress topo - Istress plat, dans
+  # son noeud) est garde et s'ajoute. Coin sans noeud voisin (bord de l'emprise, noeud sans cellule
+  # valide) : son poids est reparti sur les coins presents (poids renormalises, rampe continue) ;
+  # nombre de cellules concernees dans attr(, "parametres")$interp_bord.
+  if (!pts && interpolation == "bilineaire" && interp_noeuds == "bilineaire" && length(sorties)) {
+    e_k <- terra::ext(k)
+    cle_n <- vapply(sorties, function(o) paste(o$col, o$lig), "")
+    nouveau <- lapply(sorties, function(o) {
+      xi <- xy[o$i, 1]; yi <- xy[o$i, 2]
+      ax <- .axe_noeud(xi, e_k$xmin, e_k$xmax, node_res)
+      ay <- .axe_noeud(e_k$ymax - yi, 0, e_k$ymax - e_k$ymin, node_res)   # lignes comptees depuis le haut
+      c0 <- ax$c0; l0 <- ay$c0; tx <- ax$t; ty <- ay$t
+      ru_i <- ru_c[o$i]
+      bord <- rep(FALSE, length(xi))
+      interp <- function(propre, champ) {
+        # Poids renormalises (decision de Pascal, 2026-11-30) : le poids d'un coin sans noeud voisin
+        # (bord de l'emprise, noeud sans cellule valide) est reparti sur les coins presents. Les poids ne
+        # dependent que de la position de la cellule dans son carre de noeuds, jamais de son noeud :
+        # la rampe est donc continue d'un noeud au suivant, y compris au bord.
+        acc <- numeric(length(xi)); wsom <- numeric(length(xi))
+        for (dc in 0:1) for (dl in 0:1) {
+          w <- (if (dc) tx else 1 - tx) * (if (dl) ty else 1 - ty)
+          j <- match(paste(c0 + dc, l0 + dl), cle_n)
+          val <- rep(NA_real_, length(xi))
+          for (jj in unique(stats::na.omit(j))) {
+            r <- which(j == jj)
+            nb <- sorties[[jj]]
+            val[r] <- .interp1(nb$U, nb[[champ]], ru_i[r])
+          }
+          present <- is.finite(val)
+          bord <<- bord | !present
+          acc <- acc + ifelse(present, w * val, 0)
+          wsom <- wsom + ifelse(present, w, 0)
+        }
+        ifelse(wsom > 0, acc / wsom, propre)
+      }
+      is_new <- interp(o$is_plat, "plat_is")
+      nj_new <- interp(o$nj_plat, "plat_nj")
+      list(is_plat = is_new, nj_plat = nj_new, bord = bord)
+    })
+    n_bord <- 0L
+    cel_bord <- integer(0)
+    for (q in seq_along(sorties)) {
+      o <- sorties[[q]]; nv <- nouveau[[q]]
+      ok <- is.finite(nv$is_plat) & is.finite(o$is_plat)
+      o$is_topo[ok] <- pmax(0, o$is_topo[ok] + (nv$is_plat[ok] - o$is_plat[ok]))   # Istress >= 0 comme nj_topo
+      okj <- is.finite(nv$nj_plat) & is.finite(o$nj_plat)
+      o$nj_topo[okj] <- pmax(0, o$nj_topo[okj] + (nv$nj_plat[okj] - o$nj_plat[okj]))
+      o$is_plat[ok] <- nv$is_plat[ok]
+      n_bord <- n_bord + sum(nv$bord)
+      cel_bord <- c(cel_bord, o$i[nv$bord])
+      sorties[[q]] <- o
+    }
+    param$interp_bord <- n_bord
+    param$interp_bord_cellules <- cel_bord   # indices de cellule de la grille (comptes exacts dans le polygone)
+  }
   ctl_ids <- integer(0)
   ctl_dir <- ctl_tab <- numeric(0)
   infos_u <- list()
@@ -1462,4 +1559,31 @@ ru_fill_by_cell <- function(ru, ru_mailles, safran) {
   names(out) <- "ru_carte"
   attr(out, "part_completee") <- length(manque) / max(1, length(v))
   out
+}
+
+#' Nombre de cellules renseignées par maille SAFRAN, dans le polygone
+#'
+#' Pour chaque maille SAFRAN (la plus proche du centre de la cellule, comme `hydric_stress_grid()`),
+#' compte les cellules de `r` qui ont une valeur et sont dans `masque` ([polygon_mask()]).
+#'
+#' @param r `SpatRaster` (une couche), EPSG:2154.
+#' @param masque `SpatRaster` de [polygon_mask()] ou `NULL`.
+#' @param mailles Noms de mailles `"LAMBX_LAMBY"` (une par ligne du résultat).
+#' @return Un vecteur entier, dans l'ordre de `mailles`.
+#' @examples
+#' r <- terra::rast(xmin = 1015000, xmax = 1015100, ymin = 6793000, ymax = 6793100,
+#'                  resolution = 20, crs = "EPSG:2154", vals = 1)
+#' mesh_cell_counts(r, NULL, "9640_23690")
+#' @export
+mesh_cell_counts <- function(r, masque, mailles) {
+  assert_crs_2154(r)
+  xy <- do.call(rbind, strsplit(as.character(mailles), "_", fixed = TRUE))
+  m <- .mailles_safran(data.frame(LAMBX = as.numeric(xy[, 1]), LAMBY = as.numeric(xy[, 2])))
+  v <- terra::values(r[[1]], mat = FALSE)
+  ok <- !is.na(v)
+  if (!is.null(masque)) ok <- ok & !is.na(terra::values(masque, mat = FALSE))
+  cel <- which(ok)
+  p <- terra::xyFromCell(r, cel)
+  ma <- .maille_proche_vec(p[, 1], p[, 2], m)
+  as.integer(table(factor(ma, as.character(mailles))))
 }

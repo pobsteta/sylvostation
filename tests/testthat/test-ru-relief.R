@@ -56,6 +56,30 @@ test_that("fetch_soilgrids_texture : 24 couches, URL par propriete, pourcentages
   expect_error(fetch_soilgrids_ph(bb, d, layer = "bdod_0-5cm_mean"), "layer")
 })
 
+test_that("fetch_soilgrids_texture : une lecture reseau en echec est reprise (mission 043)", {
+  d <- tempfile("sgt2")
+  appels <- 0L
+  lecteur <- function(url) {
+    appels <<- appels + 1L
+    if (appels == 1L) stop("TIFFReadEncodedStrip() failed")
+    c3035 <- sf::st_coordinates(sf::st_transform(
+      sf::st_sfc(sf::st_point(c(1001000, 6801000)), crs = 2154), 3035))
+    r <- terra::rast(xmin = c3035[1] - 50000, xmax = c3035[1] + 50000, ymin = c3035[2] - 50000,
+                     ymax = c3035[2] + 50000, resolution = 1000, crs = "EPSG:3035", vals = 250)
+    terra::metags(r) <- c(synthetic = "TRUE")
+    r
+  }
+  withr::local_options(sylvostation.sleeper = function(s) NULL)
+  bb <- c(1000000, 6800000, 1002000, 6802000)
+  expect_message(f <- fetch_soilgrids_texture(bb, d, reader = lecteur), "Nouvelle tentative")
+  expect_length(f, 24)
+  # sans reprise possible (hors ligne) : l'erreur est rendue telle quelle
+  expect_error(fetch_soilgrids_texture(bb, tempfile("vide"), offline = TRUE), "")
+  # trois echecs de suite : arret
+  tjrs <- function(url) stop("coupe")
+  expect_error(suppressMessages(fetch_soilgrids_texture(bb, tempfile("sgt3"), reader = tjrs)), "coupe")
+})
+
 test_that("soilgrids_cu : euptf2 par horizon, cailloux retranches", {
   skip_if_not_installed("euptf2")
   mk <- function(cf) {

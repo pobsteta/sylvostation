@@ -73,6 +73,11 @@ synth <- identical(pre, "synth_")
 hors_ligne <- isTRUE(params$hors_ligne)
 lignes <- function(x) if (is.null(x)) 0L else nrow(x)
 ep <- lire("etat_de_preuve")
+com <- lire("commune")   # mission 043 : emprise par commune (NULL sinon)
+greco <- substr(params$ser_code, 1, 1)
+# La seule GRECO calibree et evaluee a ce jour est la D (mission 035). Provisoire.
+greco_calibree <- identical(greco, "D")
+fmt_pc <- function(x) formatC(100 * x, format = "f", digits = 1, decimal.mark = ",")
 
 # --- cartes : légende, échelle, flèche du nord, système de coordonnées --------------------
 # Les rasters sont en Lambert-93 (EPSG:2154), x = est, y = nord, en mètres.
@@ -105,6 +110,63 @@ legende_crs <- paste0("Lambert-93 (EPSG:2154), mètres ; x = est, y = nord ; cel
 ```
 
 ```{r}
+#| include: false
+# Part des lignes ou le type change en franchissant une limite verticale de noeud (1 km, origine = coin
+# de la grille) contre ailleurs ; NULL si types.tif absent. Hypothese : noeuds alignes sur la grille.
+coutures <- function() {
+  if (!raster_ok("types.tif")) return(NULL)
+  t <- lire_raster("types.tif"); m <- terra::as.matrix(t, wide = TRUE)
+  res <- terra::res(t)[1]
+  # part (moyenne, des deux cotes) des lignes ou colonnes de cellules dont le type change en franchissant
+  # une limite de noeud, contre les autres limites ; `d` : matrice des changements entre cellules voisines
+  part <- function(d) {
+    cx <- colMeans(d, na.rm = TRUE); n <- colSums(!is.na(d))
+    lim <- (seq_along(cx) * res) %% 1000 == 0
+    ok <- n >= 50
+    if (!any(ok & lim) || !any(ok & !lim)) return(NULL)
+    list(noeud = mean(cx[ok & lim]), ailleurs = mean(cx[ok & !lim]))
+  }
+  list(vertical = part(m[, -1, drop = FALSE] != m[, -ncol(m), drop = FALSE]),
+       horizontal = part(t(m[-1, , drop = FALSE] != m[-nrow(m), , drop = FALSE])))
+}
+noeuds <- function() {
+  # Phrase sur les marches de la carte hydrique (mission 043) : exacte selon k (GRASS ou repli) et
+  # selon l'interpolation entre noeuds (decision de Pascal, 2026-11-30)
+  det6 <- if (is.null(ep)) "" else paste(ep$detail[grepl("^6 bis", ep$etape)], collapse = " ")
+  repli_k <- !is.null(ep) && !grepl("k : r.sun", det6, fixed = TRUE)
+  interpole <- grepl("interpolé de façon bilinéaire", det6, fixed = TRUE)
+  cc <- coutures()
+  mesure <- if (is.null(cc) || is.null(cc$vertical) || is.null(cc$horizontal)) "" else paste0(
+    " Sur ce run, la part des lignes de cellules dont le type change en franchissant une limite de nœud ",
+    "est de ", fmt_pc(cc$vertical$noeud), " % (limites verticales) et ", fmt_pc(cc$horizontal$noeud),
+    " % (horizontales), contre ", fmt_pc(cc$vertical$ailleurs), " % et ", fmt_pc(cc$horizontal$ailleurs),
+    " % aux autres limites de cellules (moyennes des deux côtés).")
+  paste0(
+    if (repli_k) paste0(
+      "La carte hydrique varie par **marches rectilignes de 1 km** : ce sont les nœuds de 1 km du ",
+      "réseau interpolé de `hydric_stress_grid()` (`node_res`), avec k = 1 faute de GRASS (pas de ",
+      "modulation par la pente et l'exposition à l'intérieur d'un nœud).") else if (interpole) paste0(
+      "La carte hydrique est calculée sur un réseau de nœuds de 1 km (`node_res`) ; **l'Istress du plat ",
+      "de chaque nœud est interpolé de façon bilinéaire entre les centres des nœuds voisins** (décision de ",
+      "Pascal, 2026-11-30 ; poids renormalisés là où un nœud voisin manque) et l'effet de k (`r.sun`, pente ",
+      "et exposition) propre à la cellule s'y ajoute.", mesure,
+      " Une marche reste à l'ancienne limite de nœud la plus marquée (x = 846 660 sur Couchey) : les marches de ",
+      "l'Istress du plat, de la RU apprise par cellule et du prédicteur `coarse_formation_enc` (formation ",
+      "géologique dans 700 m) y coïncident (48 lignes sur 49, mesure de la relecture) et le trophique y marche ",
+      "aussi (63 % des lignes). Le lien de cause, et le rôle des blocs de 100 m de `R/geologie.R`, ne sont pas ",
+      "démontrés ; rien n'est corrigé.") else paste0(
+      "La carte hydrique est modulée par la pente et l'exposition (k de `r.sun`, GRASS) à l'intérieur de ",
+      "chaque nœud, mais reste calculée sur un réseau de nœuds de 1 km (`node_res`) sans interpolation : ",
+      "**les marches de 1 km restent visibles aux limites de nœud**.", mesure),
+    " Ces marches ne viennent pas des mailles SAFRAN de 8 km : ",
+    { hm <- lire("hydrique_mailles")
+      if (is.null(hm)) "voir hydrique_mailles.csv." else paste0(
+        nrow(hm), " maille(s) SAFRAN recoupent la boîte de calcul (hydrique_mailles.csv), donc très peu de limites de maille, ",
+        "bien moins que de limites de nœud de 1 km.") })
+}
+```
+
+```{r}
 #| results: asis
 if (synth) cat(paste0(
   "::: {.callout-warning}\n## DONNÉES SYNTHÉTIQUES\n",
@@ -114,7 +176,20 @@ if (synth) cat(paste0(
   "sur données réelles ; aucun ne doit être cité ni utilisé pour décider sur le terrain.\n:::\n"))
 if (!synth) cat(paste0(
   "::: {.callout-note}\n## MODE RÉEL", if (hors_ligne) " HORS LIGNE" else "", "\n",
-  "Ce rapport a été produit par le **mode réel** à partir du code SER. ",
+  if (is.null(com)) "Ce rapport a été produit par le **mode réel** à partir du code SER. " else paste0(
+    "Ce rapport a été produit par le **mode réel** pour la commune de **", com$commune[1],
+    "** (code INSEE **", com$insee[1], "**, tampon de ", com$tampon_m[1], " m, provisoire). ",
+    "La SER n'est pas saisie : elle est **déduite** du contour de la commune. Partage du contour : ",
+    paste0(com$ser, " (", com$nom_ser, ") ", fmt_pc(com$part_du_contour), " %", collapse = " ; "),
+    ". SER retenue : **", com$ser[com$ser_retenue][1], "** (la plus couverte). ",
+    if (isTRUE(com$contour_sur_plusieurs_ser[1])) paste0(
+      "Le contour est sur plusieurs SER : la pointe de la commune située hors de la SER retenue, ",
+      "et le tampon, **reçoivent les seuils et les types propres à ", com$ser[com$ser_retenue][1],
+      "** ; aucune carte n'est calculée pour l'autre SER. ") else ""),
+  if (!greco_calibree) paste0(
+    "**GRECO ", greco, " non calibrée** : la calibration régionale (mission 035) et ses validations ",
+    "portent sur la GRECO D ; rien de ce rapport n'est validé pour la GRECO ", greco, ". ") else "",
+  "Les **critères du § 7 du brief technique sont non atteints** (voir « Limites »). ",
   if (hors_ligne) paste0("Exécution **hors ligne** sur les extraits réels de `inst/extdata` ",
                          "(une dalle LiDAR réduite, 100 placettes IFN, 12 mailles SAFRAN sur 2 ans) : ",
                          "les résultats sont réels mais **réduits**, ils prouvent que la chaîne ",
@@ -151,7 +226,7 @@ l'ont pas été).
 #  - versions, dates, URL, DOI, licences des fiches : inst/extdata/SOURCES.md, complété par
 #    docs/referentiels.md (§ 11 licences, § 23 SAFRAN, § 15 TAXREF) ;
 #  - valeurs provisoires du tableau des calculs (bloc 3 x 3, tampon 20 m, seuil 5 m,
-#    Linke 3,0, albédo 0,2, pas 0,5 h, pas de k 0,02, 30 cellules, 1996-2025) : config.yml ;
+#    Linke 3,0, albédo 0,2, pas 0,5 h, pas de k 0,02, 30 cellules) : config.yml ;
 #  - arbres 200 (démo) / 500 (réel), 99 permutations, 5 plis : _targets.R.
 # Cherche la ligne de l'état de preuve dont l'étape correspond au motif.
 ligne_ep <- function(motif) {
@@ -171,6 +246,10 @@ nombre <- function(motif, texte, defaut = "n/d") {
 mailles <- lire("hydrique_mailles")
 non_app <- lire("taxons_non_apparies")
 n_ifn_txt <- nombre("([0-9]+) placettes", det("Placettes IFN"))
+# valeurs lues dans l'etat de preuve (donc dans config.yml), jamais ecrites en dur
+annees_txt <- nombre("ann\u00e9es ([0-9-]+)", det("^6\\."))
+dep_txt <- nombre("lus : ([0-9, ]+) \\(", det("^4\\."))
+marge_txt <- nombre("MNT \u00e9largi de ([0-9]+) m", det("^6 bis"))
 S <- function(source, etat, volume) data.frame(Source = source, `État` = etat, Volume = volume,
                                                check.names = FALSE)
 if (synth) {
@@ -189,7 +268,7 @@ if (synth) {
     S("Sols (GlobalSoilMap)", "absent", "non utilisé en démo"))
 } else {
   off <- hors_ligne
-  mail <- if (lignes(mailles)) paste0(nrow(mailles), " maille(s) couverte(s) par la carte") else "n/d"
+  mail <- if (!lignes(mailles)) "n/d" else if ("n_cellules_polygone" %in% names(mailles)) paste0(sum(mailles$n_cellules_polygone > 0, na.rm = TRUE), " maille(s) avec au moins une cellule dans le polygone (", nrow(mailles), " dans la boîte de calcul)") else paste0(nrow(mailles), " maille(s) couverte(s) par la carte")
   src <- rbind(
     S("Contour SER (IGN)", if (off) "réel réduit" else "réel",
       if (off) "contour simplifié (extrait), SER D11 et D12" else "contour de la SER, tampon de 5 km"),
@@ -200,7 +279,7 @@ if (synth) {
       paste0(n_ifn_txt, " placettes (localisées à 700 m)")),
     S("BD Charm-50 (BRGM)", etat_ep("^4\\."),
       if (off) "extrait de l'emprise test (661 polygones, 94 formations)" else
-        "départements 67, 68 et 88 (config.yml)"),
+        paste0("départements ", dep_txt, " (config.yml)")),
     S("Climat SAFRAN (Météo-France)", etat_ep("^6\\."),
       paste0(mail, if (off) " ; extrait de 12 mailles sur l'emprise test" else "",
              " ; années ", nombre("années ([0-9-]+)", det("^6\\.")))),
@@ -227,11 +306,11 @@ fiches_src <- c(
 "- **SER** : IGN, sylvoécorégions, `ser_l93.zip`, mise à jour 03/2011, échelle 1/200 000 ; <https://inventaire-forestier.ign.fr/IMG/zip/ser_l93.zip> ; réutilisation libre « sans licence et sans versement de redevance » (IGN).",
 "- **LiDAR HD** : IGN, nuages de points classés (`IGN_AUTO_V5`), dalles publiées par la Géoplateforme ; la dalle de l'extrait est la `1015-6794` (mission `22LHDVosgesRF`, vol du 2022-01-13, édition du 2024-12-20) ; <https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_RF_2024-12-20/LHD_FXX_1015_6794_PTS_LAMB93_IGN69.copc.laz> ; Licence Ouverte 2.0 (Etalab).",
 "- **Placettes IFN** : IGN, Inventaire forestier national, données brutes des campagnes annuelles 2005 et suivantes (archive mise à jour le 07/10/2026, consultée le 16/11/2026) ; <https://inventaire-forestier.ign.fr/dataifn/data/export_dataifn_2005_2025.zip> ; Licence Ouverte Etalab 2.0, citation imposée ; ces données ne doivent pas servir à produire des statistiques d'inventaire. Coordonnées à 700 m près (`loc_precision_m = 700`).",
-"- **BD Charm-50** : BRGM, cartes géologiques à 1/50 000 harmonisées, départements 67, 68 et 88 (archives du 2019-11-22) ; <https://infoterre.brgm.fr/telechargements/BDCharm50/GEO050K_HARM_088.zip> (et `_067`, `_068`) ; aucune licence nommée : métadonnées du BRGM « Aucune condition ne s'applique », « Données ouvertes ».",
+paste0("- **BD Charm-50** : BRGM, cartes géologiques à 1/50 000 harmonisées, départements ", dep_txt, " (archives du 2019-11-22) ; <https://infoterre.brgm.fr/telechargements/BDCharm50/GEO050K_HARM_NNN.zip> (NNN = département) ; aucune licence nommée : métadonnées du BRGM « Aucune condition ne s'applique », « Données ouvertes »."),
 "- **BD TOPAGE** : Sandre/OFB, tronçons hydrographiques, millésime 2025, service WFS <https://services.sandre.eaufrance.fr/geo/topage2025> ; Licence Ouverte Etalab (fiches 2022 à 2024 lues) ; **la licence du millésime 2025 est à vérifier** avant toute republication.",
 "- **TAXREF** : MNHN/PatriNat, version 18 (2025), <https://assets.patrinat.fr/files/referentiel/TAXREF_v18_2025.zip> ; licence Ouverte 2.0 ou `fr-lo` selon la fiche data.gouv.fr, aucune licence sur la page PatriNat (écart signalé). Jointures sur `CD_NOM` puis `CD_REF`.",
 "- **Valeurs indicatrices** : Tichý L., Axmanová I., Dengler J. et al. (2023), *Journal of Vegetation Science* 34, e13168 ; jeu Zenodo version 2.0 (2022-11-07), DOI `10.5281/zenodo.7427088` ; CC BY 4.0 ; réserve : les valeurs de Julve (2015) pour la France seraient en CC BY-SA 2.0 (point non tranché).",
-"- **Climat SAFRAN (SIM2 quotidien)** : Météo-France, fichiers annuels `QUOT_SIM2_AAAA.csv.gz`, <https://meteofrance.s3.sbg.io.cloud.ovh.net/data/REF_CC/SIM/> ; Licence Ouverte 2.0, mention « Source : Météo-France » ; maille de 8 km ; période de calcul 1996-2025 (provisoire).",
+paste0("- **Climat SAFRAN (SIM2 quotidien)** : Météo-France, fichiers annuels `QUOT_SIM2_AAAA.csv.gz`, <https://meteofrance.s3.sbg.io.cloud.ovh.net/data/REF_CC/SIM/> ; Licence Ouverte 2.0, mention « Source : Météo-France » ; maille de 8 km ; période de calcul ", annees_txt, " (provisoire ; `safran_annees` de config.yml)."),
 "- **GBIF** (en ligne seulement) : occurrences de plantes vasculaires ; licence propre à chaque jeu (CC BY 4.0, ou CC BY-NC 4.0 pour quatre jeux de l'emprise test, non redistribuables) ; un téléchargement `occ_download` porte un DOI, une recherche `occ_search` n'en a pas.",
 "- **Carte de référence** (Gégout J.-C., Piedallu C., Cornu J.-F., Cluzeau C., 2008) : non fournie ; les données d'AgroParisTech ne sont pas sous licence ouverte et n'entrent pas dans le dépôt.",
 "- **Relevés GNSS** : aucun fichier fourni (`gnss_path`).")
@@ -346,10 +425,14 @@ chaque carte. Les cellules hors forêt (masque forestier) sont vides.
 #| results: asis
 if (raster_ok("types.tif")) {
   r <- lire_raster("types.tif")
-  cat("Emprise cartographiée : ", terra::ncol(r), " x ", terra::nrow(r), " cellules (",
+  nz <- sum(!is.na(terra::values(r, mat = FALSE)))
+  cat("**Boîte de calcul** : ", terra::ncol(r), " x ", terra::nrow(r), " cellules (",
       round((terra::xmax(r) - terra::xmin(r)) / 1000, 2), " km x ",
       round((terra::ymax(r) - terra::ymin(r)) / 1000, 2), " km) ; x de ", terra::xmin(r), " à ",
-      terra::xmax(r), ", y de ", terra::ymin(r), " à ", terra::ymax(r), " (EPSG:2154).\n", sep = "")
+      terra::xmax(r), ", y de ", terra::ymin(r), " à ", terra::ymax(r), " (EPSG:2154). ",
+      if (!is.null(com)) paste0("Les cartes sont **limitées au polygone de l'emprise** (commune et tampon) : ",
+        nz, " cellules renseignées (", formatC(nz * prod(terra::res(r)) / 1e4, format = "f", digits = 0), " ha de forêt). ") else "",
+      "\n", sep = "")
   if (!synth && (terra::ncell(r) < 2500)) cat(
     "\n::: {.callout-important}\n**Carte réduite** : cette emprise est celle de l'extrait hors ligne",
     " (une dalle LiDAR de 80 m x 80 m) ; elle prouve que la chaîne produit une carte, elle ne",
@@ -378,7 +461,7 @@ echelle_nord(tp)
 ```
 
 **Limites de cette carte.** Les types viennent de seuils provisoires et de modèles
-régionaux : à l'intérieur d'une maille SAFRAN de 8 km, la carte varie peu. Aucune station
+régionaux (climat SAFRAN de 8 km). Aucune station
 azonale (alluviale, tourbeuse, éboulis) n'est traitée. La carte oriente le diagnostic et ne
 remplace pas le sondage à la tarière.
 
@@ -413,10 +496,11 @@ if (raster_ok("hydrique.tif")) {
 
 **Limites de cette carte** (mission 021, adaptation non validée de Dyer 2009) : le facteur
 `k` est calculé en ciel clair et appliqué au rayonnement nuageux, ce qui surestime le
-contraste d'exposition ; les ombres du relief hors de l'emprise ne sont pas vues au bord ;
-la réserve utile est uniforme par maille SAFRAN (provisoire) ; les apports latéraux et
-l'engorgement ne sont pas captés ; aucune validation française à cette résolution n'existe. Le pourtour
-de la grille est vide (pente inconnue).
+contraste d'exposition ; les ombres du relief hors de la marge de MNT ne sont pas vues au bord ;
+la réserve utile est la RU apprise par cellule (provisoire) quand elle existe, sinon uniforme par maille
+SAFRAN ; les apports latéraux et l'engorgement ne sont pas captés ; aucune validation française à cette
+résolution n'existe. `k` est inconnu au-delà de la marge de MNT (`r marge_txt` m) et près d'un trou interne du
+MNT, non comblé.
 
 ```{r}
 #| results: asis
@@ -489,7 +573,8 @@ graphics::par(op)
 ## État de preuve
 
 Pour chaque étape : ce qui a tourné sur données **réelles**, **réel réduit** (extrait réel
-de petite taille) ou **synthétique** (jeu fabriqué).
+de petite taille) ou **synthétique** (jeu fabriqué). **« réel » veut dire « exécuté sur
+données réelles », jamais « validé »** : aucune étape de ce tableau n'est validée.
 
 ```{r}
 ep_aff <- ep
@@ -576,6 +661,14 @@ if (!is.null(vs) && "alerte" %in% names(vs)) {
   al <- vs[!is.na(vs$alerte) & nzchar(vs$alerte), , drop = FALSE]
   for (i in seq_len(nrow(al))) cat("**Attention, ", al$gradient[i], " : ", al$alerte[i], ".**\n\n", sep = "")
 }
+# Lignes « sensibilité » marquées atteint = TRUE : mise en garde (mission 043)
+if (!is.null(vs) && all(c("gradient", "atteint") %in% names(vs))) {
+  sa <- vs[grepl("sensibilit", vs$gradient) & vs$atteint %in% c(TRUE, "TRUE"), , drop = FALSE]
+  for (i in seq_len(nrow(sa))) cat("**Mise en garde, ligne « ", sa$gradient[i], " » marquée `atteint = TRUE`** : ",
+    "c'est une **sensibilité** (blocs de taille fixe, ", sa$block_size[i], " m, portée estimée sur une autre ",
+    "emprise), pas le R² publié ; des blocs plus petits que la portée de l'autocorrélation gonflent le R². ",
+    "Cela ne vaut **ni validation ni critère du § 7 atteint** : le R² publié est la ligne sans « sensibilité ».\n\n", sep = "")
+}
 ```
 
 ```{r}
@@ -614,7 +707,7 @@ if (is.null(tg)) {
       " °C/100 m** (R² ", formatC(tg$r2[1], format = "f", digits = 2, decimal.mark = ","),
       ", ", tg$n_mailles[1], " mailles ; repère publié −0,55 °C/100 m, Rolland 2003, à vérifier). ",
       "Ce choix remplace meteoland, nommé par la fiche de mission : à justesse égale ",
-      "(validation de la mission 039 sur la GRECO D : 0,12 °C pour meteoland), il n'ajoute ",
+      "(validation de la mission 039 **sur la GRECO D** seulement, pas sur la GRECO de ce run : 0,12 °C pour meteoland), il n'ajoute ",
       "ni dépendance ni coefficient extérieur. Validation croisée de ce run, une maille ",
       "laissée de côté (erreur sur sa T moyenne, °C ; « relief » : maille à plus de 100 m de ",
       "l'altitude moyenne de ses voisines) :\n\n", sep = "")
@@ -803,7 +896,12 @@ if (!synth) {
   ep <- lire("etat_de_preuve")
   cat("::: {.callout-important}\n",
       "Le statut de chaque étape est dans le tableau « État de preuve » ci-dessus. ",
+      "**Critères du § 7 non atteints** : aucune validation par relevés GNSS indépendants, et ",
+      { cr <- lire("cle_resume")
+        if (!is.null(cr) && "atteint" %in% names(cr) && !isTRUE(as.logical(cr$atteint[1]))) "l'accord de la clé reste sous le seuil de 70 % " else "l'état de la clé est donné dans sa section " },
+      "(voir « Clé de détermination »). ",
       if (hors_ligne) "Exécution **hors ligne** sur extraits réduits : les critères du § 7 restent non atteints tant que la SER entière n'a pas tourné. " else "",
+      if (!greco_calibree) paste0("**GRECO ", greco, " non calibrée** : la calibration régionale (mission 035) porte sur la GRECO D. ") else "",
       "\n:::\n\n", sep = "")
   manq <- if (lignes(ep)) ep[grepl("entrée absente|non exécuté", ep$etat), c("etape", "etat"), drop = FALSE] else NULL
   if (lignes(manq)) {
@@ -816,7 +914,7 @@ if (!synth) {
     " : les gradients cartographiés viennent de modèles calibrés sur les placettes IFN avec des ",
     "prédicteurs à maille large (climat SAFRAN de 8 km) ; la composante locale à prédicteurs fins ",
     "(LiDAR) exige des points d'ancrage précis (GBIF, GNSS)", if (hors_ligne) ", absents hors ligne" else "",
-    ". À l'intérieur d'une maille SAFRAN, la carte varie peu.\n",
+    ". ", noeuds(), "\n",
     "- **Masque forestier** : cellules de ", maille, " dont au moins la moitié des pixels du MHC LiDAR ",
     "dépassent 5 m (seuil provisoire) ; BD Forêt non branchée.\n",
     "- **Saison de végétation** : avril à septembre (provisoire) ; bioclimat = premier axe de ",

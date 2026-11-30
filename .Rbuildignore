@@ -2,6 +2,7 @@
 ^\.Rproj\.user$
 ^LICENSE\.md$
 ^config\.yml$
+^config-couchey\.yml$
 ^_targets\.R$
 ^_targets$
 ^data$

@@ -164,20 +164,46 @@ safran_weights <- function(x, y, safran) {
 
 # Agregats climatiques par maille (saison de vegetation `months`) : p_sv, etp_sv, t_moy.
 .climat_mailles <- function(safran, months) {
-  d <- as.data.frame(safran)
-  d$an <- as.integer(substr(as.character(d$DATE), 1, 4))
-  d$mois <- as.integer(substr(as.character(d$DATE), 5, 6))
-  d$cle <- paste(d$LAMBX, d$LAMBY, sep = "_")
-  sv <- d[d$mois %in% months, , drop = FALSE]
-  p <- stats::aggregate(cbind(p = PRELIQ + PRENEI, etp = ETP) ~ cle + an, data = sv, FUN = sum)
-  p <- stats::aggregate(cbind(p, etp) ~ cle, data = p, FUN = mean)
-  if ("T" %in% names(d) && any(!is.na(d$T))) {
-    t <- stats::aggregate(T ~ cle + an, data = d, FUN = mean)
-    t <- stats::aggregate(T ~ cle, data = t, FUN = mean)
+  # Reecrit en mission 043 : la version par aggregate() sur un data.frame de 24 millions de lignes
+  # (20 ans x 3 400 mailles de la GRECO C) depassait 11 Go. Memes valeurs, memes colonnes, par
+  # rowsum() sur des cles entieres ; une ligne avec une valeur manquante est ecartee comme avant
+  # (na.omit de la formule).
+  lamx <- safran$LAMBX
+  lamy <- safran$LAMBY
+  dt <- suppressWarnings(as.integer(as.character(safran$DATE)))
+  an <- dt %/% 10000L
+  mois <- (dt %/% 100L) %% 100L
+  cle_num <- lamx * 1e5 + lamy
+  u <- unique(cle_num)
+  idx <- match(cle_num, u)
+  pos <- match(u, cle_num)
+  m <- data.frame(cle = paste(lamx[pos], lamy[pos], sep = "_"), LAMBX = lamx[pos],
+                  LAMBY = lamy[pos], stringsAsFactors = FALSE)
+  nm <- length(u)
+  a0 <- min(an, na.rm = TRUE)
+  # somme (ou moyenne) par (maille, annee), puis moyenne des annees par maille
+  agreger <- function(rows, val, somme) {
+    g <- idx[rows] + nm * (an[rows] - a0)
+    s <- rowsum(val, g, reorder = FALSE)
+    n <- as.vector(rowsum(rep(1, length(g)), g, reorder = FALSE))
+    if (!somme) s <- s / n
+    mi <- (as.integer(rownames(s)) - 1L) %% nm + 1L
+    mm <- rowsum(s, mi)
+    nn <- as.vector(rowsum(rep(1, length(mi)), mi))
+    list(maille = as.integer(rownames(mm)), val = mm / nn)
+  }
+  sv <- which(mois %in% months & !is.na(safran$PRELIQ) & !is.na(safran$PRENEI) &
+                !is.na(safran$ETP) & !is.na(an))
+  r <- agreger(sv, cbind(p = safran$PRELIQ[sv] + safran$PRENEI[sv], etp = safran$ETP[sv]), TRUE)
+  p <- data.frame(cle = m$cle[r$maille], p = r$val[, "p"], etp = r$val[, "etp"],
+                  stringsAsFactors = FALSE)
+  if ("T" %in% names(safran) && any(!is.na(safran$T))) {
+    ok <- which(!is.na(safran$T) & !is.na(an))
+    rt <- agreger(ok, cbind(T = safran$T[ok]), FALSE)
+    t <- data.frame(cle = m$cle[rt$maille], T = rt$val[, "T"], stringsAsFactors = FALSE)
   } else {
     t <- data.frame(cle = p$cle, T = NA_real_)
   }
-  m <- unique(d[, c("cle", "LAMBX", "LAMBY")])
   merge(merge(m, p, by = "cle"), t, by = "cle", all.x = TRUE)
 }
 
@@ -186,9 +212,25 @@ safran_weights <- function(x, y, safran) {
 .climat_bilineaire <- function(r, m) {
   mailles <- .mailles_safran(m[, c("LAMBX", "LAMBY")])
   xy <- terra::xyFromCell(r, seq_len(terra::ncell(r)))   # x = est, y = nord
-  W <- .safran_poids(xy[, 1], xy[, 2], mailles)
+  # Poids creux (mission 043) : la matrice dense points x mailles (240 000 x 3 186 sur la GRECO C)
+  # depassait la memoire. Memes valeurs que .safran_interp() : NA si le point est hors des mailles
+  # ou si un coin de poids non nul est manquant ; arrondi a 1e-9.
+  P <- .safran_poids4(xy[, 1], xy[, 2], mailles)
   val <- m[match(mailles$maille, m$cle), c("p", "etp", "T")]
-  v <- vapply(val, function(z) as.numeric(.safran_interp(rbind(z), W)), numeric(nrow(xy)))
+  v <- vapply(val, function(z) {
+    acc <- numeric(nrow(xy))
+    mq <- P$hors
+    for (cc in 1:4) {
+      jj <- P$j[, cc]
+      use <- !is.na(jj) & P$w[, cc] > 0
+      vv <- z[jj]
+      acc <- acc + ifelse(use & !is.na(vv), P$w[, cc] * vv, 0)
+      mq <- mq | (use & is.na(vv))
+    }
+    acc <- round(acc, 9)
+    acc[mq] <- NA_real_
+    acc
+  }, numeric(nrow(xy)))
   v <- matrix(v, ncol = 3)
   if (all(is.na(val$T))) v[, 3] <- NA_real_
   terra::values(r) <- v
@@ -203,19 +245,36 @@ safran_weights <- function(x, y, safran) {
 
 # T moyenne de chaque maille (moyenne des moyennes annuelles des jours de `months`).
 .t_mailles <- function(safran, months = 1:12) {
-  d <- .safran_norm(safran)
-  if (!"T" %in% names(d) || all(is.na(d$T))) {
+  # Reecrit en mission 043 (rowsum, cles entieres) : la version par data.frame copie et
+  # tapply() sur 23 millions de lignes depassait la memoire de la GRECO C. Memes valeurs.
+  Tv <- if ("T" %in% names(safran)) safran[["T"]] else if ("T_Q" %in% names(safran)) safran[["T_Q"]]
+  if (is.null(Tv) || all(is.na(Tv))) {
     stop("`safran` n'a pas de temp\u00e9rature (colonne T ou T_Q).", call. = FALSE)
   }
-  d <- d[!is.na(d$T), , drop = FALSE]
-  d$an <- as.integer(substr(as.character(d$DATE), 1, 4))
-  d$mois <- as.integer(substr(as.character(d$DATE), 5, 6))
-  d <- d[d$mois %in% months, , drop = FALSE]
-  if (!nrow(d)) stop("Aucune journ\u00e9e SAFRAN pour les mois demand\u00e9s.", call. = FALSE)
-  d$maille <- paste(d$LAMBX, d$LAMBY, sep = "_")
-  # moyenne annuelle par maille, puis moyenne des annees (tapply : rapide sur 30 ans)
-  ma <- tapply(d$T, list(d$maille, d$an), mean)
-  data.frame(maille = rownames(ma), T = rowMeans(ma, na.rm = TRUE), stringsAsFactors = FALSE)
+  Tv <- suppressWarnings(as.numeric(Tv))
+  dt <- suppressWarnings(as.integer(as.character(safran$DATE)))
+  an <- dt %/% 10000L
+  mois <- (dt %/% 100L) %% 100L
+  keep <- which(!is.na(Tv) & mois %in% months)
+  if (!length(keep)) stop("Aucune journ\u00e9e SAFRAN pour les mois demand\u00e9s.", call. = FALSE)
+  lamx <- suppressWarnings(as.numeric(safran$LAMBX))[keep]
+  lamy <- suppressWarnings(as.numeric(safran$LAMBY))[keep]
+  key <- lamx * 1e5 + lamy
+  u <- unique(key)
+  nm <- length(u)
+  g <- match(key, u) + nm * (an[keep] - min(an[keep]))
+  sa <- rowsum(Tv[keep], g)
+  na <- rowsum(rep(1, length(g)), g)
+  mi <- (as.integer(rownames(sa)) - 1L) %% nm + 1L
+  tm <- rowsum(as.vector(sa / na), mi)
+  nn <- rowsum(rep(1, length(mi)), mi)
+  pos <- match(u, key)
+  k <- as.integer(rownames(tm))
+  out <- data.frame(maille = paste(lamx[pos], lamy[pos], sep = "_")[k], T = as.vector(tm / nn),
+                    stringsAsFactors = FALSE)
+  out <- out[order(out$maille), , drop = FALSE]
+  rownames(out) <- out$maille
+  out
 }
 
 .check_alt_mailles <- function(alt_mailles) {

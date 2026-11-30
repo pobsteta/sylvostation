@@ -293,9 +293,23 @@ fetch_soilgrids_texture <- function(bbox, cache_dir, margin_m = 2000, offline = 
                                     reader = NULL) {
   props <- c("clay", "sand", "silt", "cfvo")
   noms <- as.vector(outer(props, .SG_PROF, paste, sep = "_"))
+  # Mission 043 : une lecture de /vsicurl interrompue par le reseau (GDAL, « TIFFReadEncodedStrip »)
+  # a arrete le pipeline apres 16 couches sur 24 ; chaque couche est reprise (3 essais, attentes
+  # 5, 20 s ; options sylvostation.download_retries et sylvostation.sleeper).
+  essais <- as.integer(getOption("sylvostation.download_retries", 3L))
+  dormir <- getOption("sylvostation.sleeper", Sys.sleep)
   out <- vapply(noms, function(n) {
-    fetch_soilgrids_ph(bbox, cache_dir, layer = paste0(n, "_mean"), margin_m = margin_m,
-                       offline = offline, reader = reader)
+    for (k in seq_len(essais)) {
+      r <- tryCatch(
+        fetch_soilgrids_ph(bbox, cache_dir, layer = paste0(n, "_mean"), margin_m = margin_m,
+                           offline = offline, reader = reader),
+        error = function(e) e)
+      if (!inherits(r, "error")) return(r)
+      if (isTRUE(offline) || k == essais) stop(r)
+      message("SoilGrids ", n, " : lecture en \u00e9chec (tentative ", k, "/", essais, ") : ",
+              conditionMessage(r), ". Nouvelle tentative.")
+      dormir(c(5, 20)[min(k, 2L)])
+    }
   }, character(1))
   names(out) <- noms
   out
@@ -318,6 +332,8 @@ fetch_soilgrids_texture <- function(bbox, cache_dir, margin_m = 2000, offline = 
 #'   `clay_0-5cm_mean`, ...), en %, EPSG:2154 ; ou un seul GeoTIFF à 24 couches nommées
 #'   (`soilgrids_texture_path`, mode hors ligne), divisé par 10 s'il porte la balise
 #'   `echelle = 10` (unités natives de SoilGrids).
+#' @param .bloc Nombre de cellules prédites à la fois (interne, 200 000 ; mission 043) : ne change
+#'   pas le résultat, seulement la mémoire ; réduit dans les tests pour exercer plusieurs blocs.
 #' @return `SpatRaster` à six couches `cu_0_5`, `cu_5_15`, ..., `cu_100_200` (mm/cm).
 #' @examples
 #' \donttest{
@@ -334,7 +350,7 @@ fetch_soilgrids_texture <- function(bbox, cache_dir, margin_m = 2000, offline = 
 #' }
 #' }
 #' @export
-soilgrids_cu <- function(files) {
+soilgrids_cu <- function(files, .bloc = 200000L) {
   if (inherits(files, "SpatRaster")) {
     r <- files
   } else if (length(files) == 1L && is.null(names(files))) {
@@ -388,11 +404,18 @@ soilgrids_cu <- function(files) {
     tot <- cl + sa + si
     ok <- is.finite(tot) & tot > 0 & is.finite(cf)
     if (!any(ok)) next
-    df <- data.frame(USSAND = 100 * sa[ok] / tot[ok], USSILT = 100 * si[ok] / tot[ok],
-                     USCLAY = 100 * cl[ok] / tot[ok],
-                     DEPTH_M = (.SG_HAUT[k] + .SG_BAS[k]) / 200)
-    awc <- .euptf_pred("FC_2", "PTF01", df) - .euptf_pred("WP", "PTF01", df)
-    V[ok, k] <- awc * 10 * (1 - pmin(pmax(cf[ok], 0), 100) / 100)   # mm d'eau par cm de sol
+    # Par blocs de 200 000 cellules (mission 043) : la GRECO C (3,5 millions de cellules a 250 m)
+    # depassait la memoire du conteneur (code 137) quand ranger predisait tout d'un coup.
+    idx <- which(ok)
+    for (b in split(idx, ceiling(seq_along(idx) / .bloc))) {
+      df <- data.frame(USSAND = 100 * sa[b] / tot[b], USSILT = 100 * si[b] / tot[b],
+                       USCLAY = 100 * cl[b] / tot[b],
+                       DEPTH_M = (.SG_HAUT[k] + .SG_BAS[k]) / 200)
+      awc <- .euptf_pred("FC_2", "PTF01", df) - .euptf_pred("WP", "PTF01", df)
+      V[b, k] <- awc * 10 * (1 - pmin(pmax(cf[b], 0), 100) / 100)   # mm d'eau par cm de sol
+      rm(df, awc)
+    }
+    rm(cl, sa, si, cf, tot)
   }
   terra::values(out) <- V
   names(out) <- sprintf("cu_%d_%d", .SG_HAUT, .SG_BAS)

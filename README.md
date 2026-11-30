@@ -32,7 +32,12 @@ dépôt, avec le paquet chargé (`devtools::load_all()`) :
 Les sorties vont sous `data/sorties/<ser_code>/` (ignoré par git) : GeoTIFF (COG), GeoPackage
 des types, CSV et `rapport.html` (Quarto, tableau « état de preuve » et section « Limites »).
 Tout y est **synthétique** et les critères d'acceptation du § 7 du brief restent « non
-atteints ». Le mode réel (`demo: false`) n'est pas branché. Détails : `docs/pipeline.md`.
+atteints ». Le mode réel (`demo: false`) existe (mission 016) : il tourne sans réseau sur les
+extraits réels de `inst/extdata` (`offline: true`), ou en ligne sur l'emprise test, la SER entière
+(`emprise: ser`) ou une commune (`emprise: commune`, code INSEE, SER déduite du contour ; mission
+043, `config-couchey.yml` pour Couchey, `SYLVOSTATION_CONFIG=config-couchey.yml`). Rien n'y est
+validé : l'état de preuve du rapport dit ce qui reste synthétique ou non atteint. Détails :
+`docs/pipeline.md`.
 
 ## Dépendance système facultative : GRASS (MRVBF)
 

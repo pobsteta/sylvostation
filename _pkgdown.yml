@@ -47,9 +47,20 @@ reference:
   - title: "1. Emprise, grille et dalles LiDAR"
     contents:
       - get_ser
+      - get_commune
+      - deduce_ser
+      - commune_context
+      - commune_extent
+      - write_commune_summary
+      - polygon_mask
+      - clip_raster
+      - clip_type_table
       - build_grid
       - real_extent
       - real_grid
+      - dem_margin_value
+      - real_dem_margin
+      - real_solar_factor
       - list_tiles
       - local_tiles
       - fetch_mnt_large
@@ -124,6 +135,7 @@ reference:
       - ru_by_safran_cell
       - hydric_stress
       - hydric_stress_grid
+      - mesh_cell_counts
       - write_hydric_grid
       - bioclim_axis
       - apply_bioclim

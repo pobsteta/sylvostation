@@ -16,7 +16,9 @@
 
 library(targets)
 
-cfg <- sylvostation::read_config("config.yml")
+# Fichier de configuration : config.yml, ou celui de SYLVOSTATION_CONFIG (mission 043, par
+# exemple config-couchey.yml pour l'emprise d'une commune ; config.yml reste le defaut).
+cfg <- sylvostation::read_config(Sys.getenv("SYLVOSTATION_CONFIG", "config.yml"))
 
 # Les SpatRaster ne se serialisent pas tels quels (pointeur externe) : tout objet cible
 # est enregistre avec ses rasters « emballes » (terra::wrap), y compris dans les listes.
@@ -274,6 +276,24 @@ pipeline <- list(
 # =====================================================================================
 if (!isTRUE(cfg$demo)) {
   src <- sylvostation::real_sources(cfg)
+  # Emprise par commune (mission 043) : la SER est DEDUITE du contour, jamais saisie ; elle
+  # remplace cfg$ser_code partout (sorties sous out_dir/<ser>/, GRECO du modele regional).
+  # Le contour et la couche des SER sont mis en cache sous data/cache : appel peu couteux.
+  commune_ctx <- NULL
+  if (identical(cfg$emprise, "commune")) {
+    if (is.null(src$commune)) {
+      stop("emprise: commune n'est pas disponible hors ligne (contour par WFS).", call. = FALSE)
+    }
+    commune_ctx <- sylvostation::commune_context(
+      cfg, commune_source = src$commune$source, ser_source = src$ser$source,
+      ser_path = src$ser$path, data_dir = cfg$cache_dir)
+    message("Commune ", commune_ctx$nom, " (", commune_ctx$insee, ") : SER deduite ",
+            commune_ctx$ser_code, " (", commune_ctx$ser_nom, ")",
+            if (commune_ctx$multiple) " ; contour sur plusieurs SER, voir l'avertissement" else "")
+    cfg$ser_code <- commune_ctx$ser_code
+  }
+  p_commune_insee <- if (is.null(commune_ctx)) NULL else commune_ctx$insee
+  out_dir_ser <- file.path(cfg$out_dir, cfg$ser_code)
   options(sylvostation.download_retries = cfg$download_retries)  # reprise reseau (026)
   hors_ligne <- isTRUE(src$offline)
   cache <- cfg$cache_dir
@@ -289,13 +309,19 @@ if (!isTRUE(cfg$demo)) {
   p_ser_code <- cfg$ser_code
   p_ser_buffer_m <- cfg$buffer_m
   p_max_tiles <- cfg$max_tiles
+  # marge de MNT autour de l'emprise pour le relief (m) : PROVISOIRE, sans source (mission 043)
+  # lue dans config.yml (dem_marge_m), valeur par defaut unique dans le paquet ; la cle est ensuite RETIREE de
+  # `cfg` : un cfg modifie invaliderait presque toutes les cibles deja calculees (mission 032)
+  p_dem_marge <- as.numeric(sylvostation::dem_margin_value(cfg$dem_marge_m))   # double comme avant (le digest compte)
+  cfg$dem_marge_m <- NULL
   p_block_size <- cfg$lidar_block_size
   p_lidar_buffer_m <- cfg$lidar_buffer_m   # change le calcul des dalles
   p_lidar_ncores <- cfg$lidar_ncores       # ne change pas le resultat (voir run_tile_block)
   p_lidar_res_m <- 1                         # maille LiDAR (m) = defaut de run_tile_block
   p_lidar_engine <- "auto"                   # moteur = defaut de run_tile_block
-  cfg_emprise <- cfg[intersect(c("emprise", "emprise_test", "ser_code"), names(cfg))]
+  cfg_emprise <- cfg[intersect(c("emprise", "emprise_test", "ser_code", "commune"), names(cfg))]
   src_ser <- src$ser
+  src_commune <- if (is.null(src$commune)) list(source = "wfs") else src$commune
   src_laz <- src$laz
   gbif_ok <- function() all(nzchar(Sys.getenv(c("GBIF_USER", "GBIF_PWD", "GBIF_EMAIL"))))
 
@@ -304,9 +330,17 @@ if (!isTRUE(cfg$demo)) {
     tar_target(ser, sylvostation::get_ser(p_ser_code, buffer_m = p_ser_buffer_m,
                                           source = src_ser$source, path = src_ser$path,
                                           data_dir = cache)),
-    tar_target(emprise, sylvostation::real_extent(ser, cfg_emprise)),
+    tar_target(commune, if (is.null(p_commune_insee)) NULL else
+      sylvostation::get_commune(p_commune_insee, source = src_commune$source,
+                                data_dir = cache)),
+    tar_target(emprise, sylvostation::real_extent(ser, cfg_emprise, commune = commune)),
+    # resume de la commune (SER deduite, parts du contour) ecrit a cote des sorties (mission 043)
+    tar_target(commune_resume, if (is.null(commune_ctx)) NULL else
+      sylvostation::write_commune_summary(commune_ctx, file.path(out_dir_ser)), format = "file"),
+    # dalles de l'emprise ELARGIE de la marge de MNT (relief au bord, mission 043)
     tar_target(tiles, {
-      t <- if (hors_ligne) sylvostation::local_tiles(src_laz) else sylvostation::list_tiles(emprise)
+      t <- if (hors_ligne) sylvostation::local_tiles(src_laz) else
+        sylvostation::list_tiles(sf::st_buffer(emprise, p_dem_marge))
       sylvostation::select_tiles(t, p_max_tiles)
     }),
     tar_target(tile_blocks, sylvostation::tile_blocks(tiles, p_block_size),
@@ -400,8 +434,9 @@ if (!isTRUE(cfg$demo)) {
 
     # --- carte hydrique (mission 021) : k r.sun, RU par maille, BILJOU --------
     # k = rayonnement r.sun (ciel clair) de la pente / plat ; variable fine, grille seule
+    tar_target(dem_large, sylvostation::real_dem_margin(dtm, grid, p_dem_marge)),
     tar_target(solar_k, {
-      k <- sylvostation::solar_factor(terrain[["altitude"]], linke = cfg$solar_linke,
+      k <- sylvostation::real_solar_factor(dem_large, grid, linke = cfg$solar_linke,
                                       albedo = cfg$solar_albedo, step = cfg$solar_step_h,
                                       nprocs = cfg$lidar_ncores)
       list(k = k, methode = attr(k, "methode"), repli = attr(k, "repli"))
@@ -423,6 +458,7 @@ if (!isTRUE(cfg$demo)) {
         interpolation = cfg$safran_interpolation, node_res = cfg$hydric_node_res_m,
         t_lapse = if (corr) t_lapse, alt_mailles = if (corr) alt_mailles)
       list(r = h, methode = attr(h, "methode"), ecart = attr(h, "ecart"),
+           param = attr(h, "parametres"),
            mailles = attr(h, "mailles"), repli = attr(h, "repli"))
     }),
 
@@ -774,6 +810,18 @@ if (!isTRUE(cfg$demo)) {
       out$n_placettes <- as.integer(table(factor(plot_types_final$type, out$type)))
       out[order(out$id), ]
     }),
+    # --- livrables decoupes sur le polygone de l'emprise (mission 043, decision de Pascal 2026-11-30) ---
+    # Les cellules hors du polygone servent au calcul (voisinage, interpolation, relief) mais sortent des
+    # livrables. Mode SER (sans commune) : emprise_masque = NULL, rien n'est decoupe.
+    tar_target(emprise_masque, if (is.null(p_commune_insee)) NULL else
+      sylvostation::polygon_mask(grid, emprise)),
+    tar_target(type_raster_sortie, sylvostation::clip_raster(type_map$raster, emprise_masque)),
+    tar_target(gradient_sortie, sylvostation::clip_raster(gradient_map, emprise_masque)),
+    tar_target(uncertainty_sortie, sylvostation::clip_raster(uncertainty, emprise_masque)),
+    tar_target(forest_sortie, sylvostation::clip_raster(forest, emprise_masque)),
+    tar_target(type_table_sortie, sylvostation::clip_type_table(type_table, type_map$raster, cells,
+                                                               merged$type, grad, emprise_masque)),
+    tar_target(type_legend_sortie, type_legend[type_legend$id %in% type_table_sortie$id, , drop = FALSE]),
     tar_target(typed_plots, plot_types_final[!is.na(plot_types_final$type), ]),
     tar_target(indicator, if (length(unique(typed_plots$type)) < 2) {
       data.frame(species = character(), type = character(), A = numeric(), B = numeric(),
@@ -822,16 +870,29 @@ if (!isTRUE(cfg$demo)) {
     # --- sorties ------------------------------------------------------------------------
     tar_target(evidence, sylvostation::evidence_table_real(list(
       offline = hors_ligne, ser_code = cfg$ser_code, resolution_m = cfg$resolution_m, n_tiles = nrow(tiles),
-      n_ifn = nrow(ifn$placettes), greco = greco,
+      n_ifn = nrow(ifn$placettes), greco = greco, n_dep = length(cfg$bdcharm_departements),
       mrvbf = !"mrvbf" %in% sylvostation::empty_layers(terrain), hydro_n = nrow(hydro),
       empty_layers = sylvostation::empty_layers(terrain),
       methode_hydrique = attr(ifn_gradients, "methode_hydrique"),
       n_gbif = if (is.null(anchors)) NA else nrow(anchors), soils = !is.null(soils),
-      forest_mask = !is.null(forest), n_cells = nrow(cells), n_types = nrow(type_legend),
+      forest_mask = !is.null(forest),
+      n_cells = if (is.null(emprise_masque)) nrow(cells) else
+        sum(!is.na(terra::values(emprise_masque, mat = FALSE)[cells$cell])),
+      n_foret = if (is.null(forest)) NA else sum(terra::values(forest_sortie[["foret"]], mat = FALSE) > 0, na.rm = TRUE),
+      n_foret_boite = if (is.null(forest)) NA else sum(terra::values(forest[["foret"]], mat = FALSE) > 0, na.rm = TRUE),
+      n_cells_boite = nrow(cells), decoupe_polygone = !is.null(emprise_masque),
+      n_types = nrow(type_legend_sortie),
       key = !is.null(key), gnss = !is.null(gnss_validation), reference = !is.null(src$reference),
       taxref_version = cfg$taxref_version,
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
       methode_hydrique_carte = hydric_grid$methode, k_methode = solar_k$methode,
+      interp_noeuds = hydric_grid$param$interp_noeuds,
+      interp_bord = if (is.null(emprise_masque)) hydric_grid$param$interp_bord else
+        sum(!is.na(terra::values(emprise_masque, mat = FALSE)[hydric_grid$param$interp_bord_cellules])),
+      interp_bord_foret = if (is.null(forest)) NULL else
+        sum(!is.na(terra::values(forest_sortie[["foret"]], mat = FALSE)[hydric_grid$param$interp_bord_cellules]), na.rm = TRUE),
+      departements = cfg$bdcharm_departements, dem_marge_m = p_dem_marge,
+      node_res = hydric_grid$param$node_res,
       ru_origine = paste(sprintf("%s : %s mm, %s", ru_mailles$maille, round(ru_mailles$ru_mm),
                                  ru_mailles$origine), collapse = " ; "),
       n_controle = if (NROW(hydric_grid$ecart)) sum(hydric_grid$ecart$n_controle) else NA,
@@ -840,12 +901,12 @@ if (!isTRUE(cfg$demo)) {
       } else NA,
       ecart_max_abs = if (NROW(hydric_grid$ecart)) max(hydric_grid$ecart$ecart_max_abs) else NA))),
     tar_target(outputs, {
-      tabs <- list(types = type_table, especes_indicatrices = indicator, fertilite = fertility,
+      tabs <- list(types = type_table_sortie, especes_indicatrices = indicator, fertilite = fertility,
                    cle_terrain = key_lines, cle_resume = key_summary,
                    validation_stats = val_stats,
                    fusions_types = attr(merged, "merges"),
                    taxons_non_apparies = attr(indicateurs, "non_apparies"),
-                   geologie_dominante = terra::freq(geol_dom),
+                   geologie_dominante = terra::freq(sylvostation::clip_raster(geol_dom, emprise_masque)),
                    effectifs_calibration = calibration_effectifs,
                    encodage_lithologie = trophic_enc$encoding,
                    encodage_formations = trophic_enc$encoding_formation,
@@ -869,6 +930,12 @@ if (!isTRUE(cfg$demo)) {
       if (NROW(hydric_grid$ecart)) tabs$hydrique_ecart_table <- hydric_grid$ecart
       tabs$hydrique_mailles <- if (is.null(hydric_grid$mailles)) ru_mailles else
         merge(ru_mailles, hydric_grid$mailles, by = "maille", all.x = TRUE)
+      # B1 (mission 043) : n_cellules compte la BOITE DE CALCUL ; n_cellules_polygone compte le polygone
+      if ("n_cellules" %in% names(tabs$hydrique_mailles)) {
+        names(tabs$hydrique_mailles)[names(tabs$hydrique_mailles) == "n_cellules"] <- "n_cellules_boite_calcul"
+        tabs$hydrique_mailles$n_cellules_polygone <- if (is.null(emprise_masque)) NA_integer_ else
+          sylvostation::mesh_cell_counts(hydric_grid$r[["is_topo"]], emprise_masque, tabs$hydrique_mailles$maille)
+      }
       # mission 039 : variables des modeles regionaux (climat du trophique : trophique_climat),
       # temperature corrigee, RU apprise, RU SoilGrids (diagnostic), bilan lateral
       tabs$variables_modeles <- data.frame(
@@ -893,17 +960,18 @@ if (!isTRUE(cfg$demo)) {
         statut = "carte de contr\u00f4le, coefficients \u00e0 v\u00e9rifier")
       w <- sylvostation::write_outputs(
         out_dir = cfg$out_dir, ser_code = cfg$ser_code,
-        types = type_map$raster, type_legend = type_legend,
-        gradients = gradient_map, uncertainty = uncertainty,
+        types = type_raster_sortie, type_legend = type_legend_sortie,
+        gradients = gradient_sortie, uncertainty = uncertainty_sortie,
         tables = tabs, evidence = evidence, synthetic = FALSE)
       # table attributaire jointe aux polygones (EPSG:2154), sans couche sans geometrie
-      sylvostation::write_types_gpkg_real(w$fichier[basename(w$fichier) == "types.gpkg"], type_table)
+      sylvostation::write_types_gpkg_real(w$fichier[basename(w$fichier) == "types.gpkg"], type_table_sortie)
       # couches de la carte hydrique (Istress de la pente et du plat, k_sv, RU de la maille)
       wh <- sylvostation::write_hydric_grid(hydric_grid$r, cfg$out_dir, cfg$ser_code,
-                                            forest = forest, synthetic = FALSE)
+                                            forest = forest_sortie, synthetic = FALSE)
       wl <- sylvostation::write_layers(list(
-        temperature_corrigee = t_corr_grid, ru_apprise = ru_map,
-        bilan_lateral = if (!is.null(lateral)) lateral$r),
+        temperature_corrigee = sylvostation::clip_raster(t_corr_grid, emprise_masque),
+        ru_apprise = sylvostation::clip_raster(ru_map, emprise_masque),
+        bilan_lateral = if (!is.null(lateral)) sylvostation::clip_raster(lateral$r, emprise_masque)),
         cfg$out_dir, cfg$ser_code, synthetic = FALSE)
       c(w$fichier, wh$fichier, wl$fichier)
     }, format = "file"),

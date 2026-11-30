@@ -5,6 +5,37 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 043 : emprise par commune, mode réel sur la GRECO C
+
+- **Nouveau :** `emprise: commune` dans `config.yml` (`commune: {insee, buffer_m}`) : contour Admin
+  Express par `get_commune()`, SER **déduite** du contour par `deduce_ser()` (un contour sur
+  plusieurs SER est signalé), `commune_extent()`, `commune_context()`, `write_commune_summary()`
+  (`commune.csv` à côté des sorties). `config-couchey.yml` ; clé `base:` de `read_config()` ;
+  variable `SYLVOSTATION_CONFIG` pour `_targets.R`.
+- **Corrections de mémoire et de réseau** (le mode réel n'avait jamais tourné sur une GRECO
+  entière autre que la D) : délai de téléchargement relevé à 3 600 s, reprise des lectures
+  SoilGrids, `read_safran()` en numérique, `.climat_mailles()`, `.t_mailles()`,
+  `.mailles_safran()`, interpolation bilinéaire du climat par poids creux, BILJOU aux placettes
+  par blocs, `soilgrids_cu()` par blocs (paramètre interne `.bloc`) ; mêmes valeurs, verrouillées
+  par `tests/testthat/test-equivalence-043.R` (anciennes versions gardées dans
+  `helper-ancien-043.R`) ; rapport : commune, SER déduite, GRECO non calibrée. Repli de `terra::toMemory()`
+  (terra < 1.8) ; tolérance de 1e-6 m sur la maille minimale du climat ; compatibilité GRASS 8.3
+  (`--tmp-location` au lieu de `--tmp-project`, `.grass_tmp_flag()`) ; `.predict_df()` charge `ranger`
+  (un modèle relu par `readRDS` ne trouvait pas `predict.ranger`).
+
+- **Amendement 2 (décisions de Pascal du 2026-11-30) :** `hydric_stress_grid(interp_noeuds = "bilineaire")`
+  (défaut ; `"aucune"` garde l'ancien comportement) interpole entre les centres des nœuds de `node_res`
+  l'Istress du plat (k = 1) du nœud ; l'effet de k propre à la cellule s'y ajoute. `real_dem_margin()` et
+  `real_solar_factor()` : `r.sun` sur un MNT élargi (200 m, provisoire) puis découpé, pour que les
+  cellules du bord aient un k. Poids renormalisés quand un nœud voisin manque. Ces deux changements
+  (interpolation entre nœuds par défaut, MNT élargi) s'appliquent aussi en mode SER, pas seulement
+  en mode commune. Tests : `test-interpolation-noeuds-043.R`.
+
+- **Livrables découpés sur le polygone de l'emprise** (décision de Pascal, 2026-11-30) : `polygon_mask()`,
+  `clip_raster()`, `clip_type_table()` ; les cellules hors du polygone servent au calcul (voisinage,
+  interpolation entre nœuds, relief) mais sortent des rasters, des surfaces et des tables. Mode SER :
+  rien n'est découpé (masque `NULL`). Tests : `test-decoupe-polygone-043.R`.
+
 ## Mission 039 : bioclimat et RU plus fins
 
 - **Changement d'interface :** `lateral_balance()` exige désormais `coef` (sans valeur par

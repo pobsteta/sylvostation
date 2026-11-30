@@ -325,3 +325,26 @@ test_that("encode oof = FALSE : apprentissage encode avec toutes ses lignes, tes
   o <- encode_by_blocks(d, "g", "lev", "enc", k = 2, block_size = 8000, oof = TRUE)
   expect_false(isTRUE(all.equal(o$data$enc, e$data$enc)))
 })
+
+test_that("mission 043 : un modele ranger relu par readRDS predit dans une session neuve", {
+  skip_if_not_installed("ranger")
+  skip_if_not_installed("callr")
+  m <- fit_gradient(pts, "gradient", "coarse_climat", num_trees = 20, seed = 1)
+  f <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(m, f)
+  racine <- normalizePath(testthat::test_path("..", ".."), mustWork = FALSE)
+  nd <- data.frame(coarse_climat = c(0.2, 0.5))
+  res <- callr::r(function(f, racine, nd) {
+    if (file.exists(file.path(racine, "DESCRIPTION"))) pkgload::load_all(racine, quiet = TRUE) else
+      library(sylvostation)
+    avant <- "ranger" %in% loadedNamespaces()
+    mod <- readRDS(f)
+    p <- sylvostation:::.predict_df(mod, nd)
+    list(avant = avant, p = p, apres = "ranger" %in% loadedNamespaces())
+  }, args = list(f, racine, nd), libpath = .libPaths())
+  expect_false(res$avant)                       # session neuve : ranger pas charge
+  expect_true(res$apres)                        # .predict_df() l'a charge
+  expect_equal(nrow(res$p), 2L)
+  expect_false(anyNA(res$p$pred))
+  expect_equal(res$p, sylvostation:::.predict_df(m, nd), tolerance = 1e-8)
+})

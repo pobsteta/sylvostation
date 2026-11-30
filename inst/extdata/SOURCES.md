@@ -300,3 +300,28 @@ respecter : aucune donnee reelle. Ne dit rien sur la vraie carte.
   lue par `soilgrids_cu()`, qui divise par 10. 151 Ko. Sert au mode réel hors ligne
   (`soilgrids_texture_path`) : RU apprise de la carte.
 - **Licence :** CC BY 4.0 (ISRIC) ; attribution ci-dessus obligatoire.
+
+## `commune_couchey_extrait.gpkg` (mission 043, RÉEL)
+
+- **Source :** IGN, Admin Express (COG), couche `ADMINEXPRESS-COG.LATEST:commune` du WFS de la
+  Géoplateforme (`https://data.geopf.fr/wfs/ows`), requête `code_insee='21200'`, lue le
+  2026-11-29 (sortie EPSG:2154). Une entité : `nom_officiel` Couchey, `code_insee` 21200,
+  département 21, 1 103 habitants (champ `population`), `superficie_cadastrale` 1 270 ha
+  (contour : environ 1 267 ha). Aucun traitement géométrique.
+- **Licence :** **à vérifier**. Tentée le 2026-11-30 : `geoservices.ign.fr/adminexpress` redirige vers
+  `cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_ADMIN-EXPRESS`, page rendue par JavaScript dont le
+  HTML statique ne porte aucun texte de licence ; le GetCapabilities du WFS n'en donne pas non plus ;
+  data.gouv.fr est refusé par le proxy du conteneur (aucune connexion). Admin Express est réputé sous
+  Licence Ouverte (Etalab), **non confirmé** par une source lue. Mention « Source : IGN, Admin Express ».
+
+## `ser_couchey_extrait.gpkg` (mission 043, RÉEL)
+
+- **Source :** IGN – Inventaire forestier national, `ser_l93.zip` (SER, § 1 de
+  `docs/referentiels.md`), SER `C20` « Plateaux calcaires du Nord-Est » et `C51` « Saône,
+  Bresse et Dombes », lues en WINDOWS-1252.
+- **Traitement :** découpe à la boîte de Couchey tamponnée de 12 km (x 831 662 à 865 302,
+  y 6 672 139 à 6 700 420, EPSG:2154), `st_make_valid`, `st_simplify(dTolerance = 20)`. Deux
+  entités ; champs `codeser`, `NomSER`. Sert à tester la déduction de la SER (une commune sur
+  deux SER) sans réseau ; les parts de Couchey y sont proches de celles de la couche entière
+  (89 % et 11 %) sans les égaler.
+- **Licence :** celle de `ser_l93.zip` (§ 1 : réutilisation libre, y compris commerciale).

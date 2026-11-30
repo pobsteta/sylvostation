@@ -33,6 +33,18 @@ calcule et écrit le catalogue **sans préfixe `synth_`** dans `out_dir/<ser_cod
 fonctions sont dans `R/pipeline_reel.R` ; les clés de configuration dans `config.yml`
 (rubrique « Mode réel », valeurs par défaut dans `read_config()`).
 
+### Emprise : test, SER entière ou commune (mission 043)
+
+`emprise: test` (défaut) : le carré `emprise_test` recoupé avec la SER ; `emprise: ser` : la SER
+tamponnée ; `emprise: commune` : le contour de la commune de code INSEE `commune.insee` (Admin
+Express, WFS de la Géoplateforme, `docs/referentiels.md` § 42) avec le tampon `commune.buffer_m`.
+En mode commune, la SER est **déduite** du contour (`deduce_ser()` : la SER la plus couverte ; un
+contour sur plusieurs SER est signalé par un avertissement) et remplace `ser_code` partout : dossier
+de sortie `out_dir/<SER>/`, GRECO du modèle régional (IFN, SAFRAN, BD Charm-50). `bdcharm_departements`
+doit couvrir les placettes de cette GRECO. `SYLVOSTATION_CONFIG=config-couchey.yml` choisit un autre
+fichier ; `base: config.yml` y reprend le socle sans le recopier. Rien n'est calibré hors GRECO D
+(mission 035) : une commune hors GRECO D donne un catalogue **non validé**.
+
 ### `offline: true` : mode réel sans réseau
 
 Sources = les **extraits réels** de `inst/extdata`, jamais un jeu `synth_` :
