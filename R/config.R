@@ -311,13 +311,13 @@ read_config <- function(path = "config.yml") {
     stop("`emprise` doit valoir test, ser ou commune.", call. = FALSE)
   }
   # Emprise par commune (mission 043) : code INSEE a cinq caracteres, tampon en metres.
-  # Le tampon vaut 1000 m par defaut (valeur provisoire, sans source, a verifier).
+  # Tampon par defaut : .COMMUNE_TAMPON_DEFAUT_M (provisoire, sans source, a verifier).
   if (!is.null(cfg$commune)) {
     if (!is.list(cfg$commune) || !.est_insee(cfg$commune$insee)) {
       stop("`commune$insee` doit \u00eatre un code INSEE \u00e0 cinq caract\u00e8res (texte entre guillemets).",
            call. = FALSE)
     }
-    if (is.null(cfg$commune$buffer_m)) cfg$commune$buffer_m <- 1000
+    if (is.null(cfg$commune$buffer_m)) cfg$commune$buffer_m <- .COMMUNE_TAMPON_DEFAUT_M
     b <- cfg$commune$buffer_m
     if (!is.numeric(b) || length(b) != 1L || !is.finite(b) || b < 0) {
       stop("`commune$buffer_m` doit \u00eatre un nombre positif ou nul (m\u00e8tres).", call. = FALSE)

@@ -7,7 +7,8 @@
 read_config(path = "config.yml")
 }
 \arguments{
-\item{path}{Chemin du fichier YAML. Par défaut \code{"config.yml"}.}
+\item{path}{Chemin du fichier YAML. Par défaut \code{"config.yml"}. Une clé \code{base} (chemin
+relatif au fichier) reprend un autre fichier complet et ne surcharge que les clés écrites.}
 }
 \value{
 Une liste nommée : \code{ser_code}, \code{emprise_test} (xmin, ymin, xmax, ymax,
@@ -16,7 +17,9 @@ crs), \code{buffer_m}, \code{resolution_m}, \code{crs}, \code{data_dir}, \code{l
 le pipeline tourne sans réseau sur les jeux d'essai synthétiques de \code{inst/extdata}),
 et les clés du mode réel (mission 016, valeurs par défaut si absentes) : \code{offline}
 (\code{FALSE} ; \code{TRUE} = mode réel sans réseau sur les extraits réels de \code{inst/extdata}),
-\code{max_tiles} (\code{NULL} = toutes les dalles), \code{emprise} (\code{"test"} ou \code{"ser"}),
+\code{max_tiles} (\code{NULL} = toutes les dalles), \code{emprise} (\code{"test"}, \code{"ser"} ou \code{"commune"}),
+\code{commune} (\code{insee}, \code{buffer_m} ; mission 043, requis avec \code{emprise: commune}, la SER est alors
+déduite du contour et \code{ser_code} n'est pas lu),
 \code{mrvbf_res_m} (maille en m du MNT sur lequel le MRVBF est calculé, multiple de 5 ;
 défaut \code{resolution_m} ; provisoire, à vérifier, mission 027), \code{lidar_block_size} (3), \code{lidar_buffer_m} (20), \code{lidar_ncores} (3),
 \code{taxref_version} (\code{"18"}, figée), \code{indicator_source} (\code{"tichy"}), \code{ru_source}

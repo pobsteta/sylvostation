@@ -264,7 +264,8 @@ assert_not_synthetic <- function(paths, entree = "entr\u00e9e") {
 #'
 #' `cfg$emprise = "test"` (défaut, phase 0) : le carré `emprise_test` recoupé avec la
 #' SER tamponnée ; `"ser"` : la SER tamponnée entière ; `"commune"` (mission 043) : le
-#' contour de la commune avec le tampon `cfg$commune$buffer_m`, **sans recoupement avec la
+#' contour de la commune avec le tampon `cfg$commune$buffer_m` (**provisoire**, sans source, à
+#' vérifier ; valeur par défaut dans `R/commune.R`), **sans recoupement avec la
 #' SER** (une commune peut déborder de sa SER déduite, et le tampon aussi).
 #'
 #' @param ser `sf` de [get_ser()] (déjà tamponné).
@@ -285,7 +286,7 @@ real_extent <- function(ser, cfg, commune = NULL) {
   if (identical(mode, "ser")) return(g)
   if (identical(mode, "commune")) {
     if (is.null(commune)) stop("`emprise: commune` exige le contour de la commune.", call. = FALSE)
-    b <- if (is.null(cfg$commune$buffer_m)) 1000 else cfg$commune$buffer_m
+    b <- if (is.null(cfg$commune$buffer_m)) .COMMUNE_TAMPON_DEFAUT_M else cfg$commune$buffer_m  # provisoire
     return(commune_extent(commune, b))
   }
   e <- cfg$emprise_test
@@ -524,8 +525,9 @@ mosaic_tiles <- function(files, kind = c("mnt", "mhc"), fact = 5, tile_ids = NUL
 
 # Raster charge en memoire. terra::toMemory() n'existe pas avant terra 1.8 (mission 043 : 1.7-65
 # installee dans le conteneur) : repli par les valeurs, memes cellules, memes noms.
-.en_memoire <- function(r) {
-  if (exists("toMemory", envir = asNamespace("terra"), inherits = FALSE)) {
+.en_memoire <- function(r, natif = exists("toMemory", envir = asNamespace("terra"), inherits = FALSE)) {
+  # `natif = FALSE` force le repli (test)
+  if (natif) {
     return(get("toMemory", envir = asNamespace("terra"))(r))
   }
   out <- terra::rast(r)

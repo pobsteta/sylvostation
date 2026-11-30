@@ -47,6 +47,11 @@ reference:
   - title: "1. Emprise, grille et dalles LiDAR"
     contents:
       - get_ser
+      - get_commune
+      - deduce_ser
+      - commune_context
+      - commune_extent
+      - write_commune_summary
       - build_grid
       - real_extent
       - real_grid

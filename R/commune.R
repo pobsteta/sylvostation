@@ -5,6 +5,9 @@
 
 .COMMUNE_WFS_URL <- "https://data.geopf.fr/wfs/ows"
 .COMMUNE_WFS_LAYER <- "ADMINEXPRESS-COG.LATEST:commune"
+# Tampon par defaut autour du contour de la commune (m) : PROVISOIRE, sans source, a verifier
+# (choix du dev, mission 043). Seule definition : config.R et real_extent() la lisent ici.
+.COMMUNE_TAMPON_DEFAUT_M <- 1000
 
 # Code INSEE : 5 caracteres, chiffres ou 2A / 2B pour la Corse.
 .est_insee <- function(x) {

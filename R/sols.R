@@ -332,6 +332,8 @@ fetch_soilgrids_texture <- function(bbox, cache_dir, margin_m = 2000, offline = 
 #'   `clay_0-5cm_mean`, ...), en %, EPSG:2154 ; ou un seul GeoTIFF à 24 couches nommées
 #'   (`soilgrids_texture_path`, mode hors ligne), divisé par 10 s'il porte la balise
 #'   `echelle = 10` (unités natives de SoilGrids).
+#' @param .bloc Nombre de cellules prédites à la fois (interne, 200 000 ; mission 043) : ne change
+#'   pas le résultat, seulement la mémoire ; réduit dans les tests pour exercer plusieurs blocs.
 #' @return `SpatRaster` à six couches `cu_0_5`, `cu_5_15`, ..., `cu_100_200` (mm/cm).
 #' @examples
 #' \donttest{
@@ -348,7 +350,7 @@ fetch_soilgrids_texture <- function(bbox, cache_dir, margin_m = 2000, offline = 
 #' }
 #' }
 #' @export
-soilgrids_cu <- function(files) {
+soilgrids_cu <- function(files, .bloc = 200000L) {
   if (inherits(files, "SpatRaster")) {
     r <- files
   } else if (length(files) == 1L && is.null(names(files))) {
@@ -405,7 +407,7 @@ soilgrids_cu <- function(files) {
     # Par blocs de 200 000 cellules (mission 043) : la GRECO C (3,5 millions de cellules a 250 m)
     # depassait la memoire du conteneur (code 137) quand ranger predisait tout d'un coup.
     idx <- which(ok)
-    for (b in split(idx, ceiling(seq_along(idx) / 200000L))) {
+    for (b in split(idx, ceiling(seq_along(idx) / .bloc))) {
       df <- data.frame(USSAND = 100 * sa[b] / tot[b], USSILT = 100 * si[b] / tot[b],
                        USCLAY = 100 * cl[b] / tot[b],
                        DEPTH_M = (.SG_HAUT[k] + .SG_BAS[k]) / 200)

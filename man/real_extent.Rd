@@ -4,19 +4,23 @@
 \alias{real_extent}
 \title{Emprise de travail du mode réel}
 \usage{
-real_extent(ser, cfg)
+real_extent(ser, cfg, commune = NULL)
 }
 \arguments{
 \item{ser}{\code{sf} de \code{\link[=get_ser]{get_ser()}} (déjà tamponné).}
 
 \item{cfg}{Configuration de \code{\link[=read_config]{read_config()}}.}
+
+\item{commune}{\code{sf} de \code{\link[=get_commune]{get_commune()}}, requis avec \code{emprise: commune}.}
 }
 \value{
 Un \code{sfc} (polygone) en EPSG:2154.
 }
 \description{
 \code{cfg$emprise = "test"} (défaut, phase 0) : le carré \code{emprise_test} recoupé avec la
-SER tamponnée ; \code{"ser"} : la SER tamponnée entière.
+SER tamponnée ; \code{"ser"} : la SER tamponnée entière ; \code{"commune"} (mission 043) : le
+contour de la commune avec le tampon \code{cfg$commune$buffer_m}, \strong{sans recoupement avec la
+SER} (une commune peut déborder de sa SER déduite, et le tampon aussi).
 }
 \examples{
 ser <- get_ser("D11", source = "file",
