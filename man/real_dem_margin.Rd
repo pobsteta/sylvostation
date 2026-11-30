@@ -26,8 +26,8 @@ mêmes valeurs que la couche \code{altitude} de \code{\link[=real_terrain]{real_
 \code{\link[=solar_factor]{solar_factor()}} puis on découpe sur \code{grid} (\code{\link[=real_solar_factor]{real_solar_factor()}}).
 }
 \examples{
-d <- terra::rast(xmin = 0, xmax = 600, ymin = 0, ymax = 600, resolution = 5, crs = "EPSG:2154",
-                 vals = 1)
-g <- build_grid(c(xmin = 200, ymin = 200, xmax = 400, ymax = 400), 20)
+d <- terra::rast(xmin = 850000, xmax = 850600, ymin = 6686000, ymax = 6686600, resolution = 5,
+                 crs = "EPSG:2154", vals = 1)
+g <- build_grid(c(xmin = 850200, ymin = 6686200, xmax = 850400, ymax = 6686400), 20)
 terra::ext(real_dem_margin(d, g, 100))
 }

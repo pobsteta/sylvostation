@@ -569,9 +569,9 @@ dem_margin_value <- function(marge = NULL) {
 #'   sinon la valeur par défaut de [dem_margin_value()] (provisoire).
 #' @return Un `SpatRaster` à une couche `altitude`, aligné sur `grid`, couvrant `grid` et sa marge.
 #' @examples
-#' d <- terra::rast(xmin = 0, xmax = 600, ymin = 0, ymax = 600, resolution = 5, crs = "EPSG:2154",
-#'                  vals = 1)
-#' g <- build_grid(c(xmin = 200, ymin = 200, xmax = 400, ymax = 400), 20)
+#' d <- terra::rast(xmin = 850000, xmax = 850600, ymin = 6686000, ymax = 6686600, resolution = 5,
+#'                  crs = "EPSG:2154", vals = 1)
+#' g <- build_grid(c(xmin = 850200, ymin = 6686200, xmax = 850400, ymax = 6686400), 20)
 #' terra::ext(real_dem_margin(d, g, 100))
 #' @export
 real_dem_margin <- function(dtm, grid, marge = NULL) {

@@ -43,6 +43,7 @@ Suggests:
     mgcv,
     permute,
     pkgdown,
+    pkgload,
     quarto,
     ranger,
     rgbif,
