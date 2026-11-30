@@ -27,7 +27,9 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
   (défaut ; `"aucune"` garde l'ancien comportement) interpole entre les centres des nœuds de `node_res`
   l'Istress du plat (k = 1) du nœud ; l'effet de k propre à la cellule s'y ajoute. `real_dem_margin()` et
   `real_solar_factor()` : `r.sun` sur un MNT élargi (200 m, provisoire) puis découpé, pour que les
-  cellules du bord aient un k. Tests : `test-interpolation-noeuds-043.R`.
+  cellules du bord aient un k. Poids renormalisés quand un nœud voisin manque. Ces deux changements
+  (interpolation entre nœuds par défaut, MNT élargi) s'appliquent aussi en mode SER, pas seulement
+  en mode commune. Tests : `test-interpolation-noeuds-043.R`.
 
 - **Livrables découpés sur le polygone de l'emprise** (décision de Pascal, 2026-11-30) : `polygon_mask()`,
   `clip_raster()`, `clip_type_table()` ; les cellules hors du polygone servent au calcul (voisinage,

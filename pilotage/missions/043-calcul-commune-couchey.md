@@ -64,3 +64,7 @@ Décision de Pascal du 2026-11-30 : **interpolation bilinéaire de la sortie BIL
 ### Amendement n° 3 du 2026-11-30 : livrables découpés sur le polygone
 
 Décision de Pascal : les livrables sont découpés sur le polygone de l'emprise (commune et tampon provisoire de 1 km) ; les cellules hors du polygone servent encore au calcul. Résultat : 22 types, 1 906 ha, 47 658 cellules, toutes avec gradient ; accord de la clé 0,360 inchangé (calibration, non recalculé sur le polygone) ; coutures dans le polygone 29,8 % contre 19,8 % (verticales) et 24,9 % contre 19,6 % (horizontales). Origine des marches de l'ouest dans le journal.
+
+### Amendement n° 4 du 2026-11-30 : poids renormalisés
+
+Décision de Pascal (relecture 3) : **renormaliser les poids** de l'interpolation entre nœuds : le poids d'un nœud voisin manquant est réparti sur les nœuds présents, au lieu de prendre la valeur du nœud de la cellule ; la rampe est continue partout (test 2D avec un nœud vide et une colonne de bord). Le masque forestier a un peu changé dans le polygone (+12 cellules par le MNT élargi, 47 646 à 47 658). Recalcul des seules cibles hydriques et suivantes (27 cibles, journal). Résultat : 22 types, 1 906,32 ha, accord de la clé 0,360 ; coutures dans le polygone 29,5 % contre 19,8 % (verticales), 25,1 % contre 19,6 % (horizontales) ; origine de la marge à x = 846 660 corrigée au journal (RU apprise par cellule, `coarse_formation_enc`).
