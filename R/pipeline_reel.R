@@ -1349,7 +1349,7 @@ real_type_legend <- function(legend) {
 #' @param f Liste de faits du run : `offline`, `ser_code`, `n_tiles`, `n_ifn`,
 #'   `greco`, `mrvbf` (couche calculée ?), `empty_layers`, `hydro_n`, `methode_hydrique`, `n_gbif`
 #'   (`NA` hors ligne), `soils` (logique), `forest_mask` (logique), `n_cells`,
-#'   `n_foret` (cellules du masque forestier), `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
+#'   `n_foret` (cellules du masque forestier, dans le polygone), `n_foret_boite`, `decoupe_polygone`, `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, `n_dep` (départements BD Charm-50 lus), et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_origine` (texte), `ecart_moyen_abs`,
 #'   `ecart_max_abs`, `n_controle`, `interp_noeuds`, `interp_bord`, `node_res`, `dem_marge_m`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
@@ -1413,7 +1413,11 @@ evidence_table_real <- function(f) {
              if (!is.na(g("n_foret"))) paste0(g("n_foret"), " cellule(s) dans le masque, ", g("n_cells"),
                " cart", "ographi\u00e9e(s)", if (g("n_foret") > g("n_cells")) paste0(" (", g("n_foret") - g("n_cells"),
                " sans valeur de gradient : k de r.sun absent sur les bords du MNT ou pr\u00e8s d'un trou, hors de la carte et des surfaces)") else "", ".")
-             else paste0(g("n_cells"), " cellule(s) foresti\u00e8re(s).")),
+             else paste0(g("n_cells"), " cellule(s) foresti\u00e8re(s)."),
+             if (isTRUE(g("decoupe_polygone"))) paste0(
+               " Livrables d\u00e9coup\u00e9s sur le polygone de l'emprise (commune et tampon) : les cellules hors du ",
+               "polygone (", g("n_foret_boite"), " cellule(s) du masque dans la bo\u00eete englobante) servent au calcul ",
+               "(voisinage, interpolation entre n\u0153uds, relief) mais sortent des cartes, des surfaces et des tables.") else ""),
       dans = if (isTRUE(g("forest_mask"))) "oui" else "non"),
     e("10. Mod\u00e8les, validation crois\u00e9e spatiale, zone d'applicabilit\u00e9", reel,
       paste0("Composante r\u00e9gionale seulement : placettes IFN et pr\u00e9dicteurs \u00e0 maille large (climat SAFRAN). ",

@@ -256,3 +256,77 @@ write_commune_summary <- function(ctx, dir) {
   utils::write.table(d, out, sep = ";", row.names = FALSE, qmethod = "double", fileEncoding = "UTF-8")
   out
 }
+
+#' Masque du polygone de l'emprise sur la grille
+#'
+#' Raster de 1 et de `NA` sur `grid` : 1 pour les cellules dont le **centre** est dans `poly`.
+#' Sert à découper les **livrables** sur le polygone de l'emprise (commune et tampon), alors que les
+#' cellules hors du polygone ont servi au calcul (voisinage, interpolation entre nœuds, relief).
+#'
+#' @param grid `SpatRaster` (EPSG:2154).
+#' @param poly `sf`/`sfc` du polygone de l'emprise (EPSG:2154).
+#' @return `SpatRaster` à une couche `dans_emprise` (1 ou `NA`).
+#' @examples
+#' g <- build_grid(c(xmin = 1000000, ymin = 6800000, xmax = 1000100, ymax = 6800100), 20)
+#' p <- sf::st_sfc(sf::st_polygon(list(rbind(c(1000000, 6800000), c(1000050, 6800000),
+#'                 c(1000050, 6800100), c(1000000, 6800100), c(1000000, 6800000)))), crs = 2154)
+#' terra::values(polygon_mask(g, p), mat = FALSE)
+#' @export
+polygon_mask <- function(grid, poly) {
+  assert_crs_2154(grid)
+  assert_crs_2154(poly)
+  v <- terra::vect(sf::st_sf(geometry = sf::st_union(sf::st_geometry(poly))))
+  out <- terra::rasterize(v, terra::rast(grid, nlyrs = 1), field = 1, background = NA, touches = FALSE)
+  names(out) <- "dans_emprise"
+  out
+}
+
+#' Découper un raster sur le masque du polygone de l'emprise
+#'
+#' @param r `SpatRaster` ou `NULL`.
+#' @param masque `SpatRaster` de [polygon_mask()] ou `NULL` (mode SER : rien n'est découpé).
+#' @return `r` avec `NA` hors du masque ; `r` inchangé si `masque` ou `r` est `NULL`. Les cellules du
+#'   masque sont inchangées.
+#' @examples
+#' r <- terra::rast(nrows = 2, ncols = 2, vals = 1:4)
+#' clip_raster(r, NULL)
+#' @export
+clip_raster <- function(r, masque) {
+  if (is.null(r) || is.null(masque)) return(r)
+  terra::mask(r, masque)
+}
+
+#' Table des types recalculée sur le polygone de l'emprise
+#'
+#' Surfaces (`area_ha`, `part_surface`) comptées sur les seules cellules du masque ; un type qui n'a
+#' aucune cellule dans le polygone est retiré ; les moyennes des gradients sont celles des cellules
+#' du polygone ; `n_placettes` (placettes IFN, calibration) est inchangé.
+#'
+#' @param type_table Table des types du pipeline (`type`, `id`, `area_ha`, `part_surface`, gradients,
+#'   `n_placettes`).
+#' @param type_raster `SpatRaster` des identifiants de type (grille complète).
+#' @param cells `data.frame` des cellules (`cell` et colonnes de `grad`).
+#' @param cell_types Type de chaque ligne de `cells`.
+#' @param grad Noms des colonnes de gradient.
+#' @param masque `SpatRaster` de [polygon_mask()] ou `NULL`.
+#' @return La table des types (inchangée si `masque` est `NULL`).
+#' @examples
+#' tt <- data.frame(type = c("A", "B"), id = 1:2, area_ha = c(1, 1), part_surface = c(.5, .5))
+#' clip_type_table(tt, terra::rast(nrows = 1, ncols = 2, vals = 1:2), NULL, NULL, character(), NULL)
+#' @export
+clip_type_table <- function(type_table, type_raster, cells, cell_types, grad, masque) {
+  if (is.null(masque)) return(type_table)
+  id <- clip_raster(type_raster, masque)
+  f <- terra::freq(id)
+  out <- type_table
+  out$area_ha <- as.numeric(f[, "count"])[match(out$id, f[, "value"])] * prod(terra::res(id)) / 1e4
+  out <- out[!is.na(out$area_ha) & out$area_ha > 0, , drop = FALSE]
+  out$part_surface <- out$area_ha / sum(out$area_ha)
+  dans <- !is.na(terra::values(masque, mat = FALSE)[cells$cell])
+  if (length(grad) && any(dans)) {
+    moy <- stats::aggregate(cells[dans, grad, drop = FALSE], list(type = cell_types[dans]), mean)
+    for (g in grad) out[[g]] <- moy[[g]][match(out$type, moy$type)]
+  }
+  rownames(out) <- NULL
+  out
+}

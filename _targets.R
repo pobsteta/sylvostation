@@ -807,6 +807,18 @@ if (!isTRUE(cfg$demo)) {
       out$n_placettes <- as.integer(table(factor(plot_types_final$type, out$type)))
       out[order(out$id), ]
     }),
+    # --- livrables decoupes sur le polygone de l'emprise (mission 043, decision de Pascal 2026-11-30) ---
+    # Les cellules hors du polygone servent au calcul (voisinage, interpolation, relief) mais sortent des
+    # livrables. Mode SER (sans commune) : emprise_masque = NULL, rien n'est decoupe.
+    tar_target(emprise_masque, if (is.null(p_commune_insee)) NULL else
+      sylvostation::polygon_mask(grid, emprise)),
+    tar_target(type_raster_sortie, sylvostation::clip_raster(type_map$raster, emprise_masque)),
+    tar_target(gradient_sortie, sylvostation::clip_raster(gradient_map, emprise_masque)),
+    tar_target(uncertainty_sortie, sylvostation::clip_raster(uncertainty, emprise_masque)),
+    tar_target(forest_sortie, sylvostation::clip_raster(forest, emprise_masque)),
+    tar_target(type_table_sortie, sylvostation::clip_type_table(type_table, type_map$raster, cells,
+                                                               merged$type, grad, emprise_masque)),
+    tar_target(type_legend_sortie, type_legend[type_legend$id %in% type_table_sortie$id, , drop = FALSE]),
     tar_target(typed_plots, plot_types_final[!is.na(plot_types_final$type), ]),
     tar_target(indicator, if (length(unique(typed_plots$type)) < 2) {
       data.frame(species = character(), type = character(), A = numeric(), B = numeric(),
@@ -860,9 +872,13 @@ if (!isTRUE(cfg$demo)) {
       empty_layers = sylvostation::empty_layers(terrain),
       methode_hydrique = attr(ifn_gradients, "methode_hydrique"),
       n_gbif = if (is.null(anchors)) NA else nrow(anchors), soils = !is.null(soils),
-      forest_mask = !is.null(forest), n_cells = nrow(cells),
-      n_foret = if (is.null(forest)) NA else sum(terra::values(forest[["foret"]], mat = FALSE) > 0, na.rm = TRUE),
-      n_types = nrow(type_legend),
+      forest_mask = !is.null(forest),
+      n_cells = if (is.null(emprise_masque)) nrow(cells) else
+        sum(!is.na(terra::values(emprise_masque, mat = FALSE)[cells$cell])),
+      n_foret = if (is.null(forest)) NA else sum(terra::values(forest_sortie[["foret"]], mat = FALSE) > 0, na.rm = TRUE),
+      n_foret_boite = if (is.null(forest)) NA else sum(terra::values(forest[["foret"]], mat = FALSE) > 0, na.rm = TRUE),
+      n_cells_boite = nrow(cells), decoupe_polygone = !is.null(emprise_masque),
+      n_types = nrow(type_legend_sortie),
       key = !is.null(key), gnss = !is.null(gnss_validation), reference = !is.null(src$reference),
       taxref_version = cfg$taxref_version,
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
@@ -878,12 +894,12 @@ if (!isTRUE(cfg$demo)) {
       } else NA,
       ecart_max_abs = if (NROW(hydric_grid$ecart)) max(hydric_grid$ecart$ecart_max_abs) else NA))),
     tar_target(outputs, {
-      tabs <- list(types = type_table, especes_indicatrices = indicator, fertilite = fertility,
+      tabs <- list(types = type_table_sortie, especes_indicatrices = indicator, fertilite = fertility,
                    cle_terrain = key_lines, cle_resume = key_summary,
                    validation_stats = val_stats,
                    fusions_types = attr(merged, "merges"),
                    taxons_non_apparies = attr(indicateurs, "non_apparies"),
-                   geologie_dominante = terra::freq(geol_dom),
+                   geologie_dominante = terra::freq(sylvostation::clip_raster(geol_dom, emprise_masque)),
                    effectifs_calibration = calibration_effectifs,
                    encodage_lithologie = trophic_enc$encoding,
                    encodage_formations = trophic_enc$encoding_formation,
@@ -931,17 +947,18 @@ if (!isTRUE(cfg$demo)) {
         statut = "carte de contr\u00f4le, coefficients \u00e0 v\u00e9rifier")
       w <- sylvostation::write_outputs(
         out_dir = cfg$out_dir, ser_code = cfg$ser_code,
-        types = type_map$raster, type_legend = type_legend,
-        gradients = gradient_map, uncertainty = uncertainty,
+        types = type_raster_sortie, type_legend = type_legend_sortie,
+        gradients = gradient_sortie, uncertainty = uncertainty_sortie,
         tables = tabs, evidence = evidence, synthetic = FALSE)
       # table attributaire jointe aux polygones (EPSG:2154), sans couche sans geometrie
-      sylvostation::write_types_gpkg_real(w$fichier[basename(w$fichier) == "types.gpkg"], type_table)
+      sylvostation::write_types_gpkg_real(w$fichier[basename(w$fichier) == "types.gpkg"], type_table_sortie)
       # couches de la carte hydrique (Istress de la pente et du plat, k_sv, RU de la maille)
       wh <- sylvostation::write_hydric_grid(hydric_grid$r, cfg$out_dir, cfg$ser_code,
-                                            forest = forest, synthetic = FALSE)
+                                            forest = forest_sortie, synthetic = FALSE)
       wl <- sylvostation::write_layers(list(
-        temperature_corrigee = t_corr_grid, ru_apprise = ru_map,
-        bilan_lateral = if (!is.null(lateral)) lateral$r),
+        temperature_corrigee = sylvostation::clip_raster(t_corr_grid, emprise_masque),
+        ru_apprise = sylvostation::clip_raster(ru_map, emprise_masque),
+        bilan_lateral = if (!is.null(lateral)) sylvostation::clip_raster(lateral$r, emprise_masque)),
         cfg$out_dir, cfg$ser_code, synthetic = FALSE)
       c(w$fichier, wh$fichier, wl$fichier)
     }, format = "file"),

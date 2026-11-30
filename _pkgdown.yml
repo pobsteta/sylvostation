@@ -52,6 +52,9 @@ reference:
       - commune_context
       - commune_extent
       - write_commune_summary
+      - polygon_mask
+      - clip_raster
+      - clip_type_table
       - build_grid
       - real_extent
       - real_grid
