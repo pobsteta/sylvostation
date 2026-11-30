@@ -186,7 +186,8 @@ test_that("write_commune_summary : une ligne par SER, la SER retenue et le signa
   ctx <- suppressWarnings(commune_context(cfg, "file", f_com(), "file", f_ser(), data_dir = tempdir()))
   d <- withr::local_tempdir()
   f <- write_commune_summary(ctx, file.path(d, "sortie"))
-  x <- utils::read.table(f, sep = ";", header = TRUE, dec = ".", stringsAsFactors = FALSE)
+  x <- utils::read.table(f, sep = ";", header = TRUE, dec = ".", stringsAsFactors = FALSE,
+                       colClasses = c(insee = "character"))
   expect_equal(nrow(x), 2L)
   expect_equal(x$ser[x$ser_retenue], "C20")
   expect_true(all(x$contour_sur_plusieurs_ser))
