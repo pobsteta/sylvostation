@@ -292,6 +292,8 @@ if (!isTRUE(cfg$demo)) {
             if (commune_ctx$multiple) " ; contour sur plusieurs SER, voir l'avertissement" else "")
     cfg$ser_code <- commune_ctx$ser_code
   }
+  # ranger charge : predict() des modeles relus du depot (reprise d'un run) en depend (mission 043)
+  if (requireNamespace("ranger", quietly = TRUE)) loadNamespace("ranger")
   p_commune_insee <- if (is.null(commune_ctx)) NULL else commune_ctx$insee
   out_dir_ser <- file.path(cfg$out_dir, cfg$ser_code)
   options(sylvostation.download_retries = cfg$download_retries)  # reprise reseau (026)
