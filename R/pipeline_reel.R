@@ -541,6 +541,19 @@ mosaic_tiles <- function(files, kind = c("mnt", "mhc"), fact = 5, tile_ids = NUL
 # ombres de r.sun demanderaient davantage). Seule definition de la valeur par defaut.
 .DEM_MARGE_DEFAUT_M <- 200
 
+#' Marge de MNT (m) : valeur donnée ou valeur par défaut
+#'
+#' @param marge Marge en mètres ou `NULL`.
+#' @return `marge` si elle est donnée, sinon la valeur par défaut (provisoire, sans source, à vérifier ;
+#'   seule définition, `.DEM_MARGE_DEFAUT_M`).
+#' @examples
+#' dem_margin_value(NULL)
+#' dem_margin_value(300)
+#' @export
+dem_margin_value <- function(marge = NULL) {
+  if (is.null(marge)) .DEM_MARGE_DEFAUT_M else marge
+}
+
 #' MNT élargi pour le calcul du relief
 #'
 #' Le facteur `k` de `r.sun` (pente, exposition) est `NA` sur le pourtour d'un MNT (fenêtre de
@@ -552,7 +565,8 @@ mosaic_tiles <- function(files, kind = c("mnt", "mhc"), fact = 5, tile_ids = NUL
 #'
 #' @param dtm `SpatRaster` du MNT (EPSG:2154), par exemple de [mosaic_tiles()].
 #' @param grid `SpatRaster` de [real_grid()] (la maille de sortie).
-#' @param marge Marge en mètres (provisoire, 200 par défaut).
+#' @param marge Marge en mètres, ou `NULL` : valeur de `dem_marge_m` de `config.yml` si elle est lue,
+#'   sinon la valeur par défaut de [dem_margin_value()] (provisoire).
 #' @return Un `SpatRaster` à une couche `altitude`, aligné sur `grid`, couvrant `grid` et sa marge.
 #' @examples
 #' d <- terra::rast(xmin = 0, xmax = 600, ymin = 0, ymax = 600, resolution = 5, crs = "EPSG:2154",
@@ -560,7 +574,8 @@ mosaic_tiles <- function(files, kind = c("mnt", "mhc"), fact = 5, tile_ids = NUL
 #' g <- build_grid(c(xmin = 200, ymin = 200, xmax = 400, ymax = 400), 20)
 #' terra::ext(real_dem_margin(d, g, 100))
 #' @export
-real_dem_margin <- function(dtm, grid, marge = .DEM_MARGE_DEFAUT_M) {
+real_dem_margin <- function(dtm, grid, marge = NULL) {
+  marge <- dem_margin_value(marge)
   assert_crs_2154(dtm)
   assert_crs_2154(grid)
   if (!is.numeric(marge) || length(marge) != 1L || is.na(marge) || marge < 0) {
@@ -1480,7 +1495,7 @@ evidence_table_real <- function(f) {
   # etat \u00ab repli \u00bb des que la carte n'est pas modulee par le rayonnement r.sun
   etat <- if (identical(m, "biljou_topo")) reel else "repli"
   e(etape, etat, paste0(
-    "Istress ", maille, " = BILJOU(ETP, P et RU de la maille SAFRAN) ; m\u00e9thode ", m, " (", quoi,
+    "Istress ", maille, " = BILJOU(ETP, P et RU apprise par cellule) ; m\u00e9thode ", m, " (", quoi,
     ") ; k : ", if (is.null(f$k_methode)) "NA" else f$k_methode,
     ". Plat de r\u00e9f\u00e9rence par la m\u00eame formule (k = 1). ",
     if (identical(f$interp_noeuds, "bilineaire")) paste0(
@@ -1494,7 +1509,7 @@ evidence_table_real <- function(f) {
           paste0(", dont ", .entier(f$interp_bord_foret), " dans le masque forestier") else "", ")") else "", ". ") else
       if (identical(f$interp_noeuds, "aucune")) "Istress constant par n\u0153ud, sans interpolation. " else "",
     if (!is.null(f$dem_marge_m)) paste0("k de r.sun calcul\u00e9 sur un MNT \u00e9largi de ", chiffre(f$dem_marge_m),
-      " m (provisoire) autour de l'emprise, puis d\u00e9coup\u00e9 : k est inconnu au-del\u00e0 de cette marge de 200 m (fen\u00eatre de pente) et pr\u00e8s d'un trou interne du MNT, non combl\u00e9. ") else "",
+      " m (provisoire) autour de l'emprise, puis d\u00e9coup\u00e9 : k est inconnu au-del\u00e0 de cette marge de ", chiffre(f$dem_marge_m), " m (fen\u00eatre de pente) et pr\u00e8s d'un trou interne du MNT, non combl\u00e9. ") else "",
     "RU de r\u00e9f\u00e9rence par maille SAFRAN (m\u00e9diane euptf2 des placettes IFN de la maille, provisoire ; la carte utilise la RU apprise par cellule quand elle existe) (",
     if (is.null(f$ru_origine)) "NA" else f$ru_origine,
     "), non modul\u00e9e par la topographie. \u00c9cart de la table par classes de k au calcul direct BILJOU, avant l'interpolation entre n\u0153uds et sur des cellules tir\u00e9es dans la bo\u00eete de calcul, hors polygone compris (",

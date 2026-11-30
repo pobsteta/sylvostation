@@ -150,10 +150,11 @@ noeuds <- function() {
       "de chaque nœud est interpolé de façon bilinéaire entre les centres des nœuds voisins** (décision de ",
       "Pascal, 2026-11-30 ; poids renormalisés là où un nœud voisin manque) et l'effet de k (`r.sun`, pente ",
       "et exposition) propre à la cellule s'y ajoute.", mesure,
-      " Il reste une marche à l'ancienne limite de nœud la plus marquée : elle ne vient plus du nœud mais de la ",
-      "RU apprise par cellule, qui hérite du prédicteur `coarse_formation_enc` (formation géologique dans ",
-      "700 m, calculée par blocs de 100 m calés sur l'origine de la grille, `R/geologie.R`) ; origine ",
-      "établie à la relecture, non corrigée.") else paste0(
+      " Une marche reste à l'ancienne limite de nœud la plus marquée (x = 846 660 sur Couchey) : les marches de ",
+      "l'Istress du plat, de la RU apprise par cellule et du prédicteur `coarse_formation_enc` (formation ",
+      "géologique dans 700 m) y coïncident (48 lignes sur 49, mesure de la relecture) et le trophique y marche ",
+      "aussi (63 % des lignes). Le lien de cause, et le rôle des blocs de 100 m de `R/geologie.R`, ne sont pas ",
+      "démontrés ; rien n'est corrigé.") else paste0(
       "La carte hydrique est modulée par la pente et l'exposition (k de `r.sun`, GRASS) à l'intérieur de ",
       "chaque nœud, mais reste calculée sur un réseau de nœuds de 1 km (`node_res`) sans interpolation : ",
       "**les marches de 1 km restent visibles aux limites de nœud**.", mesure),
@@ -267,7 +268,7 @@ if (synth) {
     S("Sols (GlobalSoilMap)", "absent", "non utilisé en démo"))
 } else {
   off <- hors_ligne
-  mail <- if (lignes(mailles)) paste0(nrow(mailles), " maille(s) couverte(s) par la carte") else "n/d"
+  mail <- if (!lignes(mailles)) "n/d" else if ("n_cellules_polygone" %in% names(mailles)) paste0(sum(mailles$n_cellules_polygone > 0, na.rm = TRUE), " maille(s) avec au moins une cellule dans le polygone (", nrow(mailles), " dans la boîte de calcul)") else paste0(nrow(mailles), " maille(s) couverte(s) par la carte")
   src <- rbind(
     S("Contour SER (IGN)", if (off) "réel réduit" else "réel",
       if (off) "contour simplifié (extrait), SER D11 et D12" else "contour de la SER, tampon de 5 km"),

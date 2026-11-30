@@ -4,14 +4,15 @@
 \alias{real_dem_margin}
 \title{MNT élargi pour le calcul du relief}
 \usage{
-real_dem_margin(dtm, grid, marge = .DEM_MARGE_DEFAUT_M)
+real_dem_margin(dtm, grid, marge = NULL)
 }
 \arguments{
 \item{dtm}{\code{SpatRaster} du MNT (EPSG:2154), par exemple de \code{\link[=mosaic_tiles]{mosaic_tiles()}}.}
 
 \item{grid}{\code{SpatRaster} de \code{\link[=real_grid]{real_grid()}} (la maille de sortie).}
 
-\item{marge}{Marge en mètres (provisoire, 200 par défaut).}
+\item{marge}{Marge en mètres, ou \code{NULL} : valeur de \code{dem_marge_m} de \code{config.yml} si elle est lue,
+sinon la valeur par défaut de \code{\link[=dem_margin_value]{dem_margin_value()}} (provisoire).}
 }
 \value{
 Un \code{SpatRaster} à une couche \code{altitude}, aligné sur \code{grid}, couvrant \code{grid} et sa marge.

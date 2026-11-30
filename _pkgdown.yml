@@ -58,6 +58,7 @@ reference:
       - build_grid
       - real_extent
       - real_grid
+      - dem_margin_value
       - real_dem_margin
       - real_solar_factor
       - list_tiles

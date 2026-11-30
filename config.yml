@@ -166,3 +166,6 @@ mnt_large_path: null
 # Textures et cailloux SoilGrids locaux (mode hors ligne, mission 039b) : un GeoTIFF à 24 couches
 # nommées <propriété>_<horizon>_mean ; absent en ligne : SoilGrids lu sur files.isric.org.
 soilgrids_texture_path: null
+# Marge de MNT (m) autour de l'emprise pour le relief de r.sun (mission 043) : PROVISOIRE, sans source, a
+# verifier. Lue par _targets.R puis retiree de `cfg` pour ne pas invalider les cibles deja calculees.
+dem_marge_m: 200

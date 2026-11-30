@@ -310,7 +310,10 @@ if (!isTRUE(cfg$demo)) {
   p_ser_buffer_m <- cfg$buffer_m
   p_max_tiles <- cfg$max_tiles
   # marge de MNT autour de l'emprise pour le relief (m) : PROVISOIRE, sans source (mission 043)
-  p_dem_marge <- if (is.null(cfg$dem_marge_m)) 200 else cfg$dem_marge_m
+  # lue dans config.yml (dem_marge_m), valeur par defaut unique dans le paquet ; la cle est ensuite RETIREE de
+  # `cfg` : un cfg modifie invaliderait presque toutes les cibles deja calculees (mission 032)
+  p_dem_marge <- as.numeric(sylvostation::dem_margin_value(cfg$dem_marge_m))   # double comme avant (le digest compte)
+  cfg$dem_marge_m <- NULL
   p_block_size <- cfg$lidar_block_size
   p_lidar_buffer_m <- cfg$lidar_buffer_m   # change le calcul des dalles
   p_lidar_ncores <- cfg$lidar_ncores       # ne change pas le resultat (voir run_tile_block)
