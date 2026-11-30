@@ -50,3 +50,7 @@
 - **Hôtes contactés :** data.geopf.fr (WFS Admin Express, métadonnées et nuages LiDAR HD, BD ALTI), inventaire-forestier.ign.fr (SER, IFN), meteofrance.s3.sbg.io.cloud.ovh.net (SAFRAN), infoterre.brgm.fr (BD Charm-50), files.isric.org (SoilGrids), assets.patrinat.fr (TAXREF), zenodo.org (Tichý), services.sandre.eaufrance.fr (TOPAGE), api.gbif.org (aperçu GBIF, 2 202 occurrences, 0 maille bioindiquée), github.com par `git clone` (euptf2), cran.r-project.org et r-universe (paquets R).
 - **Hôtes refusés par le proxy :** geo.api.gouv.fr (tunnel fermé, 3 essais) ; www.data.gouv.fr (aucune connexion, licence Admin Express non lue) ; github.com, api.github.com et codeload.github.com en https (403) ; non contournés.
 - **Résumé du catalogue :** 20 types, 2 495 ha de forêt (cellules de 20 m, masque MHC > 5 m, tampon de 1 000 m compris), 8 481 placettes IFN avec trophique, 7 866 avec lithologie. État de preuve : « réel » veut dire exécuté sur données réelles, jamais validé ; étapes 6 bis en repli (GRASS absent), 7 non atteinte, 8 non exécutée, 15 non atteinte, 16 sautée. R² trophique 0,32 (11 blocs, peu interprétable), 0,50 en blocs de 8 358 m ; hydrique 0,18 et 0,31 ; accord de la clé 0,37 contre 0,7. GRECO C non calibrée.
+
+### Amendement du 2026-11-30 : GRASS installé, recalcul
+
+Pascal a décidé d'installer GRASS pour corriger les marches de 1 km de la carte hydrique (k = 1 en repli). GRASS 8.3.2 est installé ; `r.sun` et `r.valley.bottom` fonctionnent. Recalcul de Couchey, sans changer `node_res` ni la méthode ; résultat dans le journal et le compte rendu.
