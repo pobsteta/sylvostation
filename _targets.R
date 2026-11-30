@@ -293,6 +293,7 @@ if (!isTRUE(cfg$demo)) {
     cfg$ser_code <- commune_ctx$ser_code
   }
   p_commune_insee <- if (is.null(commune_ctx)) NULL else commune_ctx$insee
+  out_dir_ser <- file.path(cfg$out_dir, cfg$ser_code)
   options(sylvostation.download_retries = cfg$download_retries)  # reprise reseau (026)
   hors_ligne <- isTRUE(src$offline)
   cache <- cfg$cache_dir
@@ -328,6 +329,9 @@ if (!isTRUE(cfg$demo)) {
       sylvostation::get_commune(p_commune_insee, source = src_commune$source,
                                 data_dir = cache)),
     tar_target(emprise, sylvostation::real_extent(ser, cfg_emprise, commune = commune)),
+    # resume de la commune (SER deduite, parts du contour) ecrit a cote des sorties (mission 043)
+    tar_target(commune_resume, if (is.null(commune_ctx)) NULL else
+      sylvostation::write_commune_summary(commune_ctx, file.path(out_dir_ser)), format = "file"),
     tar_target(tiles, {
       t <- if (hors_ligne) sylvostation::local_tiles(src_laz) else sylvostation::list_tiles(emprise)
       sylvostation::select_tiles(t, p_max_tiles)

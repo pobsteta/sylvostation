@@ -219,3 +219,37 @@ commune_extent <- function(commune, buffer_m = 0) {
   if (buffer_m > 0) g <- sf::st_buffer(g, buffer_m)
   g
 }
+
+#' Écrire le résumé de la commune d'une emprise (SER déduite, parts)
+#'
+#' Écrit `commune.csv` dans `dir` : une ligne par SER qui recoupe le contour de la commune,
+#' avec la commune, le code INSEE, le tampon, la part du contour, et la SER retenue. Sert à
+#' dire, à côté des sorties, qu'un contour est sur plusieurs SER (le rapport n'en parle pas).
+#'
+#' @param ctx Résultat de [commune_context()].
+#' @param dir Dossier de sortie (créé si besoin).
+#' @return Le chemin du fichier écrit.
+#' @examples
+#' cfg <- list(commune = list(insee = "21200", buffer_m = 1000), cache_dir = tempdir())
+#' f <- system.file("extdata", "commune_couchey_extrait.gpkg", package = "sylvostation")
+#' s <- system.file("extdata", "ser_couchey_extrait.gpkg", package = "sylvostation")
+#' if (nzchar(f) && nzchar(s)) {
+#'   ctx <- suppressWarnings(commune_context(cfg, "file", f, "file", s))
+#'   readLines(write_commune_summary(ctx, tempfile("sortie")))[1]
+#' }
+#' @export
+write_commune_summary <- function(ctx, dir) {
+  if (!is.list(ctx) || is.null(ctx$parts) || is.null(ctx$insee)) {
+    stop("`ctx` doit venir de commune_context().", call. = FALSE)
+  }
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  d <- data.frame(insee = ctx$insee, commune = ctx$nom, tampon_m = ctx$buffer_m,
+                  ser = ctx$parts$codeser, nom_ser = ctx$parts$NomSER,
+                  surface_ha = round(ctx$parts$surface_ha, 1),
+                  part_du_contour = round(ctx$parts$part, 4),
+                  ser_retenue = ctx$parts$codeser == ctx$ser_code,
+                  contour_sur_plusieurs_ser = ctx$multiple, stringsAsFactors = FALSE)
+  out <- file.path(dir, "commune.csv")
+  utils::write.table(d, out, sep = ";", row.names = FALSE, qmethod = "double", fileEncoding = "UTF-8")
+  out
+}

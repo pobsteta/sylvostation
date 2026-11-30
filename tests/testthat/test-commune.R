@@ -166,7 +166,7 @@ test_that("read_config : `base` reprend config.yml et ne surcharge que les cles 
   expect_equal(cc$emprise, "commune")
   expect_false(cc$demo)
   expect_equal(cc$commune$insee, "21200")
-  expect_equal(cc$max_tiles, 4)
+  expect_null(cc$max_tiles)                           # toutes les dalles (essai court : 4)
   expect_equal(cc$resolution_m, base$resolution_m)   # repris du socle
   expect_equal(cc$emprise_test, base$emprise_test)
   expect_null(cc$base)
@@ -179,4 +179,18 @@ test_that("read_config : `base` reprend config.yml et ne surcharge que les cles 
   expect_error(read_config(file.path(d, "a.yml")), "base")
   writeLines("base: a.yml", file.path(d, "b.yml"))
   expect_error(read_config(file.path(d, "b.yml")), "base")
+})
+
+test_that("write_commune_summary : une ligne par SER, la SER retenue et le signalement", {
+  cfg <- list(commune = list(insee = "21200", buffer_m = 1000))
+  ctx <- suppressWarnings(commune_context(cfg, "file", f_com(), "file", f_ser(), data_dir = tempdir()))
+  d <- withr::local_tempdir()
+  f <- write_commune_summary(ctx, file.path(d, "sortie"))
+  x <- utils::read.table(f, sep = ";", header = TRUE, dec = ".", stringsAsFactors = FALSE)
+  expect_equal(nrow(x), 2L)
+  expect_equal(x$ser[x$ser_retenue], "C20")
+  expect_true(all(x$contour_sur_plusieurs_ser))
+  expect_equal(sum(x$part_du_contour), 1, tolerance = 0.01)
+  expect_equal(unique(x$insee), "21200")
+  expect_error(write_commune_summary(list(), d), "commune_context")
 })
