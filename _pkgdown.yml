@@ -134,6 +134,7 @@ reference:
       - ru_by_safran_cell
       - hydric_stress
       - hydric_stress_grid
+      - mesh_cell_counts
       - write_hydric_grid
       - bioclim_axis
       - apply_bioclim

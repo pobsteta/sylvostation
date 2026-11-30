@@ -71,8 +71,9 @@ ignorées (à vérifier). Exige \code{interpolation = "bilineaire"} et \code{alt
 
 \item{interp_noeuds}{\code{"bilineaire"} (défaut, mission 043, décision de Pascal du 2026-11-30) : l'Istress
 du plat de chaque nœud (base climatique, avant l'effet de \code{k}) est interpolé entre les centres
-des nœuds voisins, l'effet de \code{k} propre à la cellule s'y ajoute ; un coin sans nœud voisin prend la
-valeur du nœud de la cellule (nombre de cellules : \code{parametres$interp_bord}). \code{"aucune"} : un
+des nœuds voisins, l'effet de \code{k} propre à la cellule s'y ajoute ; le poids d'un coin sans nœud voisin
+est réparti sur les coins présents, poids renormalisés (nombre de cellules concernées :
+\code{parametres$interp_bord}). \code{"aucune"} : un
 Istress constant par nœud (comportement d'avant). Sans effet si \code{interpolation = "proche"} ou
 pour des \code{points}.
 L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont

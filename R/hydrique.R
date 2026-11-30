@@ -947,8 +947,9 @@ ru_by_safran_cell <- function(points, safran, emprise = NULL, ru_col = "ru_mm",
 #' @param node_res Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).
 #' @param interp_noeuds `"bilineaire"` (défaut, mission 043, décision de Pascal du 2026-11-30) : l'Istress
 #'   du plat de chaque nœud (base climatique, avant l'effet de `k`) est interpolé entre les centres
-#'   des nœuds voisins, l'effet de `k` propre à la cellule s'y ajoute ; un coin sans nœud voisin prend la
-#'   valeur du nœud de la cellule (nombre de cellules : `parametres$interp_bord`). `"aucune"` : un
+#'   des nœuds voisins, l'effet de `k` propre à la cellule s'y ajoute ; le poids d'un coin sans nœud voisin
+#'   est réparti sur les coins présents, poids renormalisés (nombre de cellules concernées :
+#'   `parametres$interp_bord`). `"aucune"` : un
 #'   Istress constant par nœud (comportement d'avant). Sans effet si `interpolation = "proche"` ou
 #'   pour des `points`.
 #'   L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
@@ -1319,8 +1320,8 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
   # cellule, est constante par noeud avec sa serie meteo : c'est elle qui est interpolee (et le nombre
   # de jours de stress du plat). L'effet de k propre a la cellule (Istress topo - Istress plat, dans
   # son noeud) est garde et s'ajoute. Coin sans noeud voisin (bord de l'emprise, noeud sans cellule
-  # valide) : valeur du noeud de la cellule, le plus proche ; nombre de cellules concernees dans
-  # attr(, "parametres")$interp_bord.
+  # valide) : son poids est reparti sur les coins presents (poids renormalises, rampe continue) ;
+  # nombre de cellules concernees dans attr(, "parametres")$interp_bord.
   if (!pts && interpolation == "bilineaire" && interp_noeuds == "bilineaire" && length(sorties)) {
     e_k <- terra::ext(k)
     cle_n <- vapply(sorties, function(o) paste(o$col, o$lig), "")
@@ -1332,38 +1333,46 @@ hydric_stress_grid <- function(k, ru, safran = NULL, points = NULL, altitude = N
       ru_i <- ru_c[o$i]
       bord <- rep(FALSE, length(xi))
       interp <- function(propre, champ) {
-        acc <- numeric(length(xi))
+        # Poids renormalises (decision de Pascal, 2026-11-30) : le poids d'un coin sans noeud voisin
+        # (bord de l'emprise, noeud sans cellule valide) est reparti sur les coins presents. Les poids ne
+        # dependent que de la position de la cellule dans son carre de noeuds, jamais de son noeud :
+        # la rampe est donc continue d'un noeud au suivant, y compris au bord.
+        acc <- numeric(length(xi)); wsom <- numeric(length(xi))
         for (dc in 0:1) for (dl in 0:1) {
           w <- (if (dc) tx else 1 - tx) * (if (dl) ty else 1 - ty)
           j <- match(paste(c0 + dc, l0 + dl), cle_n)
-          val <- propre
+          val <- rep(NA_real_, length(xi))
           for (jj in unique(stats::na.omit(j))) {
             r <- which(j == jj)
             nb <- sorties[[jj]]
-            vn <- .interp1(nb$U, nb[[champ]], ru_i[r])
-            val[r] <- ifelse(is.finite(vn), vn, propre[r])
+            val[r] <- .interp1(nb$U, nb[[champ]], ru_i[r])
           }
-          bord <<- bord | is.na(j)
-          acc <- acc + w * val
+          present <- is.finite(val)
+          bord <<- bord | !present
+          acc <- acc + ifelse(present, w * val, 0)
+          wsom <- wsom + ifelse(present, w, 0)
         }
-        acc
+        ifelse(wsom > 0, acc / wsom, propre)
       }
       is_new <- interp(o$is_plat, "plat_is")
       nj_new <- interp(o$nj_plat, "plat_nj")
       list(is_plat = is_new, nj_plat = nj_new, bord = bord)
     })
     n_bord <- 0L
+    cel_bord <- integer(0)
     for (q in seq_along(sorties)) {
       o <- sorties[[q]]; nv <- nouveau[[q]]
       ok <- is.finite(nv$is_plat) & is.finite(o$is_plat)
-      o$is_topo[ok] <- o$is_topo[ok] + (nv$is_plat[ok] - o$is_plat[ok])
+      o$is_topo[ok] <- pmax(0, o$is_topo[ok] + (nv$is_plat[ok] - o$is_plat[ok]))   # Istress >= 0 comme nj_topo
       okj <- is.finite(nv$nj_plat) & is.finite(o$nj_plat)
       o$nj_topo[okj] <- pmax(0, o$nj_topo[okj] + (nv$nj_plat[okj] - o$nj_plat[okj]))
       o$is_plat[ok] <- nv$is_plat[ok]
       n_bord <- n_bord + sum(nv$bord)
+      cel_bord <- c(cel_bord, o$i[nv$bord])
       sorties[[q]] <- o
     }
     param$interp_bord <- n_bord
+    param$interp_bord_cellules <- cel_bord   # indices de cellule de la grille (comptes exacts dans le polygone)
   }
   ctl_ids <- integer(0)
   ctl_dir <- ctl_tab <- numeric(0)
@@ -1550,4 +1559,31 @@ ru_fill_by_cell <- function(ru, ru_mailles, safran) {
   names(out) <- "ru_carte"
   attr(out, "part_completee") <- length(manque) / max(1, length(v))
   out
+}
+
+#' Nombre de cellules renseignées par maille SAFRAN, dans le polygone
+#'
+#' Pour chaque maille SAFRAN (la plus proche du centre de la cellule, comme `hydric_stress_grid()`),
+#' compte les cellules de `r` qui ont une valeur et sont dans `masque` ([polygon_mask()]).
+#'
+#' @param r `SpatRaster` (une couche), EPSG:2154.
+#' @param masque `SpatRaster` de [polygon_mask()] ou `NULL`.
+#' @param mailles Noms de mailles `"LAMBX_LAMBY"` (une par ligne du résultat).
+#' @return Un vecteur entier, dans l'ordre de `mailles`.
+#' @examples
+#' r <- terra::rast(xmin = 1015000, xmax = 1015100, ymin = 6793000, ymax = 6793100,
+#'                  resolution = 20, crs = "EPSG:2154", vals = 1)
+#' mesh_cell_counts(r, NULL, "9640_23690")
+#' @export
+mesh_cell_counts <- function(r, masque, mailles) {
+  assert_crs_2154(r)
+  xy <- do.call(rbind, strsplit(as.character(mailles), "_", fixed = TRUE))
+  m <- .mailles_safran(data.frame(LAMBX = as.numeric(xy[, 1]), LAMBY = as.numeric(xy[, 2])))
+  v <- terra::values(r[[1]], mat = FALSE)
+  ok <- !is.na(v)
+  if (!is.null(masque)) ok <- ok & !is.na(terra::values(masque, mat = FALSE))
+  cel <- which(ok)
+  p <- terra::xyFromCell(r, cel)
+  ma <- .maille_proche_vec(p[, 1], p[, 2], m)
+  as.integer(table(factor(ma, as.character(mailles))))
 }

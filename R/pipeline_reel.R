@@ -1338,6 +1338,9 @@ real_type_legend <- function(legend) {
   legend
 }
 
+# Entier exact en texte (jamais arrondi ni en notation scientifique).
+.entier <- function(x) format(as.numeric(x), scientific = FALSE, big.mark = "", trim = TRUE)
+
 #' Tableau « état de preuve » du mode réel
 #'
 #' Une ligne par étape : `etat` vaut `réel`, `réel réduit` (extrait réel de
@@ -1349,7 +1352,7 @@ real_type_legend <- function(legend) {
 #' @param f Liste de faits du run : `offline`, `ser_code`, `n_tiles`, `n_ifn`,
 #'   `greco`, `mrvbf` (couche calculée ?), `empty_layers`, `hydro_n`, `methode_hydrique`, `n_gbif`
 #'   (`NA` hors ligne), `soils` (logique), `forest_mask` (logique), `n_cells`,
-#'   `n_foret` (cellules du masque forestier, dans le polygone), `n_foret_boite`, `decoupe_polygone`, `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
+#'   `n_foret` (cellules du masque forestier, dans le polygone), `interp_bord_foret`, `departements`, `n_foret_boite`, `decoupe_polygone`, `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, `n_dep` (départements BD Charm-50 lus), et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_origine` (texte), `ecart_moyen_abs`,
 #'   `ecart_max_abs`, `n_controle`, `interp_noeuds`, `interp_bord`, `node_res`, `dem_marge_m`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
@@ -1383,7 +1386,8 @@ evidence_table_real <- function(f) {
              ". Non utilis\u00e9s par les mod\u00e8les r\u00e9gionaux (r\u00e8gle des 700 m).")),
     e("4. G\u00e9ologie (BD Charm-50)", reel,
       paste0("Formations", src, if (!is.na(g("n_dep"))) paste0(" ; ", g("n_dep"),
-             " d\u00e9partement(s) lus (liste `bdcharm_departements` de config.yml, **choix provisoire**)") else "",
+             " d\u00e9partement(s) lus : ", paste(g("departements", character(0)), collapse = ", "),
+             " (liste `bdcharm_departements` de config.yml, **choix provisoire**)") else "",
              " ; recodage lithologique provisoire, non valid\u00e9.")),
     e("5. Placettes IFN (lecture, filtres)", reel,
       paste0(g("n_ifn"), " placettes de la GRECO ", g("greco"), src, ", localis\u00e9es \u00e0 700 m.")),
@@ -1482,13 +1486,18 @@ evidence_table_real <- function(f) {
     if (identical(f$interp_noeuds, "bilineaire")) paste0(
       "Istress du plat interpol\u00e9 de fa\u00e7on bilin\u00e9aire entre les centres des n\u0153uds de ",
       chiffre(f$node_res), " m (d\u00e9cision de Pascal, 2026-11-30), l'effet de k propre \u00e0 la cellule s'y ajoute ; ",
-      if (!is.null(f$interp_bord)) paste0(chiffre(f$interp_bord), " cellule(s) ont au moins un n\u0153ud voisin manquant (bord de l'emprise ou n\u0153ud sans cellule valide) : ce coin prend la valeur du n\u0153ud de la cellule. ") else "") else
+      "poids renormalis\u00e9s : le poids d'un n\u0153ud voisin manquant (bord du r\u00e9seau ou n\u0153ud sans cellule valide) ",
+      "est r\u00e9parti sur les n\u0153uds pr\u00e9sents, la rampe reste continue",
+      if (!is.null(f$interp_bord)) paste0(" (", .entier(f$interp_bord), " cellule(s) ",
+        if (isTRUE(f$decoupe_polygone)) "du polygone " else "",
+        "ont au moins un n\u0153ud voisin manquant", if (!is.null(f$interp_bord_foret))
+          paste0(", dont ", .entier(f$interp_bord_foret), " dans le masque forestier") else "", ")") else "", ". ") else
       if (identical(f$interp_noeuds, "aucune")) "Istress constant par n\u0153ud, sans interpolation. " else "",
     if (!is.null(f$dem_marge_m)) paste0("k de r.sun calcul\u00e9 sur un MNT \u00e9largi de ", chiffre(f$dem_marge_m),
-      " m (provisoire) autour de l'emprise, puis d\u00e9coup\u00e9 : un trou interne du MNT laisse des cellules sans k, non combl\u00e9es. ") else "",
-    "RU uniforme par maille SAFRAN, provisoire : m\u00e9diane euptf2 des placettes IFN de la maille (",
+      " m (provisoire) autour de l'emprise, puis d\u00e9coup\u00e9 : k est inconnu au-del\u00e0 de cette marge de 200 m (fen\u00eatre de pente) et pr\u00e8s d'un trou interne du MNT, non combl\u00e9. ") else "",
+    "RU de r\u00e9f\u00e9rence par maille SAFRAN (m\u00e9diane euptf2 des placettes IFN de la maille, provisoire ; la carte utilise la RU apprise par cellule quand elle existe) (",
     if (is.null(f$ru_origine)) "NA" else f$ru_origine,
-    "), jamais modul\u00e9e par la topographie. \u00c9cart de la table au calcul direct (",
+    "), non modul\u00e9e par la topographie. \u00c9cart de la table par classes de k au calcul direct BILJOU, avant l'interpolation entre n\u0153uds et sur des cellules tir\u00e9es dans la bo\u00eete de calcul, hors polygone compris (",
     chiffre(f$n_controle), " cellule(s) de contr\u00f4le) : moyen ", chiffre(f$ecart_moyen_abs),
     ", maximal ", chiffre(f$ecart_max_abs), " (unit\u00e9s d'Istress) : la carte interpole une table, ce n'est pas le calcul direct. ",
     "La couche hydric de la carte est -Istress ", maille, ". Placettes IFN : Istress sans k, sur la ",
@@ -1501,8 +1510,8 @@ evidence_table_real <- function(f) {
     "hauteur_reseau sont des pr\u00e9dicteurs du seul mod\u00e8le local trophique (ancrages GBIF) ; la ",
     "composante hydrique locale passe par Istress seul. Limites : (a) k en ciel clair appliqu\u00e9 au ",
     "rayonnement nuageux, contraste d'exposition surestim\u00e9 ; (b) ombres du relief hors de ",
-    "l'emprise non vues au bord ; (c) le Penman de biljouR plafonne rg/rso \u00e0 1 : au-del\u00e0, le ",
-    "terme de grandes ondes ne suit plus k ; (d) RU uniforme par maille, provisoire ; (e) aucune ",
+    "la marge de MNT non vues au bord ; (c) le Penman de biljouR plafonne rg/rso \u00e0 1 : au-del\u00e0, le ",
+    "terme de grandes ondes ne suit plus k ; (d) RU apprise par cellule (ou, \u00e0 d\u00e9faut, uniforme par maille), provisoire ; (e) aucune ",
     "validation fran\u00e7aise \u00e0 cette r\u00e9solution (adaptation non valid\u00e9e de Dyer 2009) ; apports lat\u00e9raux et ",
     "engorgement non capt\u00e9s. Valeurs provisoires : r\u00e9f\u00e9rentiels \u00a7 25.5."))
 }

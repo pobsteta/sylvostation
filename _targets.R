@@ -884,7 +884,11 @@ if (!isTRUE(cfg$demo)) {
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
       methode_hydrique_carte = hydric_grid$methode, k_methode = solar_k$methode,
       interp_noeuds = hydric_grid$param$interp_noeuds,
-      interp_bord = hydric_grid$param$interp_bord, dem_marge_m = p_dem_marge,
+      interp_bord = if (is.null(emprise_masque)) hydric_grid$param$interp_bord else
+        sum(!is.na(terra::values(emprise_masque, mat = FALSE)[hydric_grid$param$interp_bord_cellules])),
+      interp_bord_foret = if (is.null(forest)) NULL else
+        sum(!is.na(terra::values(forest_sortie[["foret"]], mat = FALSE)[hydric_grid$param$interp_bord_cellules]), na.rm = TRUE),
+      departements = cfg$bdcharm_departements, dem_marge_m = p_dem_marge,
       node_res = hydric_grid$param$node_res,
       ru_origine = paste(sprintf("%s : %s mm, %s", ru_mailles$maille, round(ru_mailles$ru_mm),
                                  ru_mailles$origine), collapse = " ; "),
@@ -923,6 +927,12 @@ if (!isTRUE(cfg$demo)) {
       if (NROW(hydric_grid$ecart)) tabs$hydrique_ecart_table <- hydric_grid$ecart
       tabs$hydrique_mailles <- if (is.null(hydric_grid$mailles)) ru_mailles else
         merge(ru_mailles, hydric_grid$mailles, by = "maille", all.x = TRUE)
+      # B1 (mission 043) : n_cellules compte la BOITE DE CALCUL ; n_cellules_polygone compte le polygone
+      if ("n_cellules" %in% names(tabs$hydrique_mailles)) {
+        names(tabs$hydrique_mailles)[names(tabs$hydrique_mailles) == "n_cellules"] <- "n_cellules_boite_calcul"
+        tabs$hydrique_mailles$n_cellules_polygone <- if (is.null(emprise_masque)) NA_integer_ else
+          sylvostation::mesh_cell_counts(hydric_grid$r[["is_topo"]], emprise_masque, tabs$hydrique_mailles$maille)
+      }
       # mission 039 : variables des modeles regionaux (climat du trophique : trophique_climat),
       # temperature corrigee, RU apprise, RU SoilGrids (diagnostic), bilan lateral
       tabs$variables_modeles <- data.frame(

@@ -808,10 +808,10 @@ test_that("evidence_table_real : ligne 6 bis de la carte hydrique de 25 m (missi
   e <- evidence_table_real(f)
   l <- e[grepl("6 bis", e$etape), ]
   expect_identical(l$etat, "réel réduit")
-  for (motif in c("RU uniforme par maille SAFRAN, provisoire", "jamais modulée",
+  for (motif in c("RU de référence par maille SAFRAN", "non modulée par la topographie",
                   "0.06", "0.16", "Placettes IFN : Istress sans k", "même échelle",
                   "TWI, MRVBF et hauteur_reseau", "Istress seul", "ciel clair",
-                  "hors de l'emprise", "rg/rso", "aucune validation française")) {
+                  "hors de la marge de MNT", "rg/rso", "aucune validation française")) {
     expect_true(grepl(motif, l$detail, fixed = TRUE), info = motif)
   }
   expect_true(any(grepl("Composante régionale seulement", e$detail)))

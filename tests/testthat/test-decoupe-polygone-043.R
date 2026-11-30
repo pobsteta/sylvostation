@@ -64,3 +64,15 @@ test_that("mode SER : l'emprise de real_extent n'est pas touchee par le decoupag
   r <- terra::rast(nrows = 3, ncols = 3, vals = 1:9)
   expect_identical(clip_raster(r, NULL), r)
 })
+
+test_that("mesh_cell_counts : cellules renseignees par maille SAFRAN, dans le polygone", {
+  s <- read_safran(system.file("extdata", "safran_sim2_12mailles_extrait.csv", package = "sylvostation"))
+  m <- .mailles_safran(s)
+  g <- terra::rast(xmin = m$x[1] - 100, xmax = m$x[1] + 100, ymin = m$y[1] - 100, ymax = m$y[1] + 100,
+                   resolution = 20, crs = "EPSG:2154", vals = 1)
+  n <- mesh_cell_counts(g, NULL, m$maille)
+  expect_equal(n[1], terra::ncell(g))                       # toutes les cellules sont a cette maille
+  expect_equal(sum(n), terra::ncell(g))
+  masque <- g; terra::values(masque) <- rep(c(1, NA), length.out = terra::ncell(g))
+  expect_equal(sum(mesh_cell_counts(g, masque, m$maille)), sum(!is.na(terra::values(masque, mat = FALSE))))
+})

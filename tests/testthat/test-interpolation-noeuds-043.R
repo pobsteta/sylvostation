@@ -53,7 +53,7 @@ test_that("interp_noeuds : au centre d'un noeud la valeur est celle du noeud ; l
   expect_true(all(hb[, "nj_topo"] >= 0, na.rm = TRUE))
 })
 
-test_that("interp_noeuds : au bord, un coin sans noeud voisin prend la valeur du noeud le plus proche (compte rendu)", {
+test_that("interp_noeuds : au bord, le poids d'un coin sans noeud voisin est reparti (poids renormalises), compte rendu", {
   z <- cas_interp_043()
   ha <- terra::values(hydric_stress_grid(z$k, z$ru, z$s, n_controle = 0, node_res = 1500, interp_noeuds = "aucune"))
   h <- hydric_stress_grid(z$k, z$ru, z$s, n_controle = 0, node_res = 1500)
@@ -97,4 +97,41 @@ test_that("MNT elargi : une cellule au bord de l'emprise a un k fini, pas avec l
   # le MNT sans marge suffisante reste borne par la couverture du MNT
   expect_lte(terra::xmax(real_dem_margin(d, g, 1e5)), terra::xmax(d))
   expect_error(real_dem_margin(d, g, -1), "marge")
+})
+
+test_that("interp_noeuds : grille 2D avec un noeud vide et une colonne de bord, pas de saut aux limites de noeud", {
+  z <- cas_interp_043()
+  s <- z$s
+  cen <- function(lx, ly) {
+    p <- sf::st_as_sf(data.frame(x = lx * 100, y = ly * 100), coords = c("x", "y"), crs = 27572)
+    unname(sf::st_coordinates(sf::st_transform(p, 2154))[1, ])
+  }
+  a <- cen(9640, 23610)
+  x0 <- round(a[1]) + 1000; y0 <- round(a[2]) - 1500
+  k <- terra::rast(xmin = x0, xmax = x0 + 6000, ymin = y0, ymax = y0 + 3000, resolution = 250,
+                   crs = "EPSG:2154", nlyrs = 12)
+  terra::values(k) <- 1
+  names(k) <- sprintf("k_%02d", 1:12)
+  xy <- terra::xyFromCell(k, seq_len(terra::ncell(k)))
+  # noeud (colonne 2, ligne du haut) sans cellule valide : un noeud voisin manquant au milieu du reseau
+  vide <- xy[, 1] > x0 + 2000 & xy[, 1] < x0 + 3000 & xy[, 2] > y0 + 2000
+  v <- terra::values(k); v[vide, ] <- NA; terra::values(k) <- v
+  ru <- data.frame(maille = c("9640_23610", "9720_23610", "9640_23530", "9720_23530", "9640_23690", "9720_23690"),
+                   ru_mm = 80)
+  hb <- hydric_stress_grid(k, ru, s, n_controle = 0, node_res = 1000)
+  ha <- hydric_stress_grid(k, ru, s, n_controle = 0, node_res = 1000, interp_noeuds = "aucune")
+  expect_gt(attr(hb, "parametres")$interp_bord, 0)
+  Pb <- terra::as.matrix(hb[["is_plat"]], wide = TRUE); Pa <- terra::as.matrix(ha[["is_plat"]], wide = TRUE)
+  dxb <- abs(Pb[, -1] - Pb[, -ncol(Pb)]); dyb <- abs(Pb[-1, ] - Pb[-nrow(Pb), ])
+  dxa <- abs(Pa[, -1] - Pa[, -ncol(Pa)]); dya <- abs(Pa[-1, ] - Pa[-nrow(Pa), ])
+  # limites de noeud : colonnes 4, 8, 12, 16, 20 (1 000 m = 4 cellules) et lignes 4, 8 (hauteur 3 000 m, 12 cellules)
+  lim_x <- c(4, 8, 12, 16, 20); lim_y <- c(4, 8)
+  # sans interpolation : marches de plusieurs unites ; avec : au plus un tiers de la plus grande marche
+  expect_gt(max(dxa, na.rm = TRUE), 3)
+  expect_lt(max(dxb[, lim_x], na.rm = TRUE), 0.35 * max(dxa, na.rm = TRUE))
+  expect_lt(max(dyb[lim_y, ], na.rm = TRUE), 0.35 * max(dya, na.rm = TRUE))
+  # et pas plus grand que le plus grand pas ordinaire de la meme carte
+  expect_lt(max(dxb[, lim_x], na.rm = TRUE), 1.2 * max(dxb[, -lim_x], na.rm = TRUE))
+  # aucune valeur manquante la ou la carte aucune en a une valeur
+  expect_identical(is.na(Pb), is.na(Pa))
 })

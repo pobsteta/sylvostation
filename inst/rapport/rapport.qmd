@@ -148,16 +148,19 @@ noeuds <- function() {
       "modulation par la pente et l'exposition à l'intérieur d'un nœud).") else if (interpole) paste0(
       "La carte hydrique est calculée sur un réseau de nœuds de 1 km (`node_res`) ; **l'Istress du plat ",
       "de chaque nœud est interpolé de façon bilinéaire entre les centres des nœuds voisins** (décision de ",
-      "Pascal, 2026-11-30) et l'effet de k (`r.sun`, pente et exposition) propre à la cellule s'y ajoute. ",
-      "Les marches de 1 km sont atténuées, pas supprimées : l'effet de k est calculé avec la météo du nœud, ",
-      "et les seuils de type restent des seuils.", mesure) else paste0(
+      "Pascal, 2026-11-30 ; poids renormalisés là où un nœud voisin manque) et l'effet de k (`r.sun`, pente ",
+      "et exposition) propre à la cellule s'y ajoute.", mesure,
+      " Il reste une marche à l'ancienne limite de nœud la plus marquée : elle ne vient plus du nœud mais de la ",
+      "RU apprise par cellule, qui hérite du prédicteur `coarse_formation_enc` (formation géologique dans ",
+      "700 m, calculée par blocs de 100 m calés sur l'origine de la grille, `R/geologie.R`) ; origine ",
+      "établie à la relecture, non corrigée.") else paste0(
       "La carte hydrique est modulée par la pente et l'exposition (k de `r.sun`, GRASS) à l'intérieur de ",
       "chaque nœud, mais reste calculée sur un réseau de nœuds de 1 km (`node_res`) sans interpolation : ",
       "**les marches de 1 km restent visibles aux limites de nœud**.", mesure),
     " Ces marches ne viennent pas des mailles SAFRAN de 8 km : ",
     { hm <- lire("hydrique_mailles")
       if (is.null(hm)) "voir hydrique_mailles.csv." else paste0(
-        nrow(hm), " maille(s) SAFRAN recoupent l'emprise (hydrique_mailles.csv), donc très peu de limites de maille, ",
+        nrow(hm), " maille(s) SAFRAN recoupent la boîte de calcul (hydrique_mailles.csv), donc très peu de limites de maille, ",
         "bien moins que de limites de nœud de 1 km.") })
 }
 ```
@@ -222,7 +225,7 @@ l'ont pas été).
 #  - versions, dates, URL, DOI, licences des fiches : inst/extdata/SOURCES.md, complété par
 #    docs/referentiels.md (§ 11 licences, § 23 SAFRAN, § 15 TAXREF) ;
 #  - valeurs provisoires du tableau des calculs (bloc 3 x 3, tampon 20 m, seuil 5 m,
-#    Linke 3,0, albédo 0,2, pas 0,5 h, pas de k 0,02, 30 cellules, 1996-2025) : config.yml ;
+#    Linke 3,0, albédo 0,2, pas 0,5 h, pas de k 0,02, 30 cellules) : config.yml ;
 #  - arbres 200 (démo) / 500 (réel), 99 permutations, 5 plis : _targets.R.
 # Cherche la ligne de l'état de preuve dont l'étape correspond au motif.
 ligne_ep <- function(motif) {
@@ -242,6 +245,10 @@ nombre <- function(motif, texte, defaut = "n/d") {
 mailles <- lire("hydrique_mailles")
 non_app <- lire("taxons_non_apparies")
 n_ifn_txt <- nombre("([0-9]+) placettes", det("Placettes IFN"))
+# valeurs lues dans l'etat de preuve (donc dans config.yml), jamais ecrites en dur
+annees_txt <- nombre("ann\u00e9es ([0-9-]+)", det("^6\\."))
+dep_txt <- nombre("lus : ([0-9, ]+) \\(", det("^4\\."))
+marge_txt <- nombre("MNT \u00e9largi de ([0-9]+) m", det("^6 bis"))
 S <- function(source, etat, volume) data.frame(Source = source, `État` = etat, Volume = volume,
                                                check.names = FALSE)
 if (synth) {
@@ -271,7 +278,7 @@ if (synth) {
       paste0(n_ifn_txt, " placettes (localisées à 700 m)")),
     S("BD Charm-50 (BRGM)", etat_ep("^4\\."),
       if (off) "extrait de l'emprise test (661 polygones, 94 formations)" else
-        "départements 67, 68 et 88 (config.yml)"),
+        paste0("départements ", dep_txt, " (config.yml)")),
     S("Climat SAFRAN (Météo-France)", etat_ep("^6\\."),
       paste0(mail, if (off) " ; extrait de 12 mailles sur l'emprise test" else "",
              " ; années ", nombre("années ([0-9-]+)", det("^6\\.")))),
@@ -298,11 +305,11 @@ fiches_src <- c(
 "- **SER** : IGN, sylvoécorégions, `ser_l93.zip`, mise à jour 03/2011, échelle 1/200 000 ; <https://inventaire-forestier.ign.fr/IMG/zip/ser_l93.zip> ; réutilisation libre « sans licence et sans versement de redevance » (IGN).",
 "- **LiDAR HD** : IGN, nuages de points classés (`IGN_AUTO_V5`), dalles publiées par la Géoplateforme ; la dalle de l'extrait est la `1015-6794` (mission `22LHDVosgesRF`, vol du 2022-01-13, édition du 2024-12-20) ; <https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_RF_2024-12-20/LHD_FXX_1015_6794_PTS_LAMB93_IGN69.copc.laz> ; Licence Ouverte 2.0 (Etalab).",
 "- **Placettes IFN** : IGN, Inventaire forestier national, données brutes des campagnes annuelles 2005 et suivantes (archive mise à jour le 07/10/2026, consultée le 16/11/2026) ; <https://inventaire-forestier.ign.fr/dataifn/data/export_dataifn_2005_2025.zip> ; Licence Ouverte Etalab 2.0, citation imposée ; ces données ne doivent pas servir à produire des statistiques d'inventaire. Coordonnées à 700 m près (`loc_precision_m = 700`).",
-"- **BD Charm-50** : BRGM, cartes géologiques à 1/50 000 harmonisées, départements 67, 68 et 88 (archives du 2019-11-22) ; <https://infoterre.brgm.fr/telechargements/BDCharm50/GEO050K_HARM_088.zip> (et `_067`, `_068`) ; aucune licence nommée : métadonnées du BRGM « Aucune condition ne s'applique », « Données ouvertes ».",
+paste0("- **BD Charm-50** : BRGM, cartes géologiques à 1/50 000 harmonisées, départements ", dep_txt, " (archives du 2019-11-22) ; <https://infoterre.brgm.fr/telechargements/BDCharm50/GEO050K_HARM_NNN.zip> (NNN = département) ; aucune licence nommée : métadonnées du BRGM « Aucune condition ne s'applique », « Données ouvertes »."),
 "- **BD TOPAGE** : Sandre/OFB, tronçons hydrographiques, millésime 2025, service WFS <https://services.sandre.eaufrance.fr/geo/topage2025> ; Licence Ouverte Etalab (fiches 2022 à 2024 lues) ; **la licence du millésime 2025 est à vérifier** avant toute republication.",
 "- **TAXREF** : MNHN/PatriNat, version 18 (2025), <https://assets.patrinat.fr/files/referentiel/TAXREF_v18_2025.zip> ; licence Ouverte 2.0 ou `fr-lo` selon la fiche data.gouv.fr, aucune licence sur la page PatriNat (écart signalé). Jointures sur `CD_NOM` puis `CD_REF`.",
 "- **Valeurs indicatrices** : Tichý L., Axmanová I., Dengler J. et al. (2023), *Journal of Vegetation Science* 34, e13168 ; jeu Zenodo version 2.0 (2022-11-07), DOI `10.5281/zenodo.7427088` ; CC BY 4.0 ; réserve : les valeurs de Julve (2015) pour la France seraient en CC BY-SA 2.0 (point non tranché).",
-"- **Climat SAFRAN (SIM2 quotidien)** : Météo-France, fichiers annuels `QUOT_SIM2_AAAA.csv.gz`, <https://meteofrance.s3.sbg.io.cloud.ovh.net/data/REF_CC/SIM/> ; Licence Ouverte 2.0, mention « Source : Météo-France » ; maille de 8 km ; période de calcul 1996-2025 (provisoire).",
+paste0("- **Climat SAFRAN (SIM2 quotidien)** : Météo-France, fichiers annuels `QUOT_SIM2_AAAA.csv.gz`, <https://meteofrance.s3.sbg.io.cloud.ovh.net/data/REF_CC/SIM/> ; Licence Ouverte 2.0, mention « Source : Météo-France » ; maille de 8 km ; période de calcul ", annees_txt, " (provisoire ; `safran_annees` de config.yml)."),
 "- **GBIF** (en ligne seulement) : occurrences de plantes vasculaires ; licence propre à chaque jeu (CC BY 4.0, ou CC BY-NC 4.0 pour quatre jeux de l'emprise test, non redistribuables) ; un téléchargement `occ_download` porte un DOI, une recherche `occ_search` n'en a pas.",
 "- **Carte de référence** (Gégout J.-C., Piedallu C., Cornu J.-F., Cluzeau C., 2008) : non fournie ; les données d'AgroParisTech ne sont pas sous licence ouverte et n'entrent pas dans le dépôt.",
 "- **Relevés GNSS** : aucun fichier fourni (`gnss_path`).")
@@ -417,10 +424,14 @@ chaque carte. Les cellules hors forêt (masque forestier) sont vides.
 #| results: asis
 if (raster_ok("types.tif")) {
   r <- lire_raster("types.tif")
-  cat("Emprise cartographiée : ", terra::ncol(r), " x ", terra::nrow(r), " cellules (",
+  nz <- sum(!is.na(terra::values(r, mat = FALSE)))
+  cat("**Boîte de calcul** : ", terra::ncol(r), " x ", terra::nrow(r), " cellules (",
       round((terra::xmax(r) - terra::xmin(r)) / 1000, 2), " km x ",
       round((terra::ymax(r) - terra::ymin(r)) / 1000, 2), " km) ; x de ", terra::xmin(r), " à ",
-      terra::xmax(r), ", y de ", terra::ymin(r), " à ", terra::ymax(r), " (EPSG:2154).\n", sep = "")
+      terra::xmax(r), ", y de ", terra::ymin(r), " à ", terra::ymax(r), " (EPSG:2154). ",
+      if (!is.null(com)) paste0("Les cartes sont **limitées au polygone de l'emprise** (commune et tampon) : ",
+        nz, " cellules renseignées (", formatC(nz * prod(terra::res(r)) / 1e4, format = "f", digits = 0), " ha de forêt). ") else "",
+      "\n", sep = "")
   if (!synth && (terra::ncell(r) < 2500)) cat(
     "\n::: {.callout-important}\n**Carte réduite** : cette emprise est celle de l'extrait hors ligne",
     " (une dalle LiDAR de 80 m x 80 m) ; elle prouve que la chaîne produit une carte, elle ne",
@@ -484,10 +495,11 @@ if (raster_ok("hydrique.tif")) {
 
 **Limites de cette carte** (mission 021, adaptation non validée de Dyer 2009) : le facteur
 `k` est calculé en ciel clair et appliqué au rayonnement nuageux, ce qui surestime le
-contraste d'exposition ; les ombres du relief hors de l'emprise ne sont pas vues au bord ;
-la réserve utile est uniforme par maille SAFRAN (provisoire) ; les apports latéraux et
-l'engorgement ne sont pas captés ; aucune validation française à cette résolution n'existe. Le pourtour
-de la grille est vide (pente inconnue).
+contraste d'exposition ; les ombres du relief hors de la marge de MNT ne sont pas vues au bord ;
+la réserve utile est la RU apprise par cellule (provisoire) quand elle existe, sinon uniforme par maille
+SAFRAN ; les apports latéraux et l'engorgement ne sont pas captés ; aucune validation française à cette
+résolution n'existe. `k` est inconnu au-delà de la marge de MNT (`r marge_txt` m) et près d'un trou interne du
+MNT, non comblé.
 
 ```{r}
 #| results: asis
