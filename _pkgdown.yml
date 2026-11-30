@@ -55,6 +55,8 @@ reference:
       - build_grid
       - real_extent
       - real_grid
+      - real_dem_margin
+      - real_solar_factor
       - list_tiles
       - local_tiles
       - fetch_mnt_large

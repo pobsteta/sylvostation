@@ -19,7 +19,8 @@ Un \code{sfc} (polygone) en EPSG:2154.
 \description{
 \code{cfg$emprise = "test"} (défaut, phase 0) : le carré \code{emprise_test} recoupé avec la
 SER tamponnée ; \code{"ser"} : la SER tamponnée entière ; \code{"commune"} (mission 043) : le
-contour de la commune avec le tampon \code{cfg$commune$buffer_m}, \strong{sans recoupement avec la
+contour de la commune avec le tampon \code{cfg$commune$buffer_m} (\strong{provisoire}, sans source, à
+vérifier ; valeur par défaut dans \code{R/commune.R}), \strong{sans recoupement avec la
 SER} (une commune peut déborder de sa SER déduite, et le tampon aussi).
 }
 \examples{

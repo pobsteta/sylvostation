@@ -54,3 +54,7 @@
 ### Amendement du 2026-11-30 : GRASS installé, recalcul
 
 Pascal a décidé d'installer GRASS pour corriger les marches de 1 km de la carte hydrique (k = 1 en repli). GRASS 8.3.2 est installé ; `r.sun` et `r.valley.bottom` fonctionnent. Recalcul de Couchey, sans changer `node_res` ni la méthode ; résultat dans le journal et le compte rendu.
+
+### Amendement n° 2 du 2026-11-30 : interpolation entre les nœuds, MNT élargi
+
+Décision de Pascal du 2026-11-30 : **interpolation bilinéaire de la sortie BILJOU entre les centres des nœuds de 1 km** (réseau plus fin écarté) ; **`node_res` inchangé**. Ce qui est interpolé : l'Istress du plat (k = 1) du nœud, à la RU de la cellule, base climatique constante par nœud avec sa série météo ; l'effet de k propre à la cellule (Istress topo − Istress plat) s'y ajoute. Paramètre `interp_noeuds = c("bilineaire", "aucune")` (le nom `interpolation` est pris par la météo SAFRAN). Coin sans nœud voisin : valeur du nœud le plus proche, compte dans `parametres$interp_bord`. Même décision : les 750 cellules de bord sans k de `r.sun` sont traitées par un **MNT élargi** (marge provisoire de 200 m, dalles de bordure téléchargées), relief calculé large puis découpé ; l'emprise et le masque forestier ne changent pas ; un trou interne du MNT qui reste est signalé, jamais comblé autrement.

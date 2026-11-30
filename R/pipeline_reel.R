@@ -536,6 +536,73 @@ mosaic_tiles <- function(files, kind = c("mnt", "mhc"), fact = 5, tile_ids = NUL
   out
 }
 
+# Marge (m) de MNT autour de l'emprise pour le calcul du relief (pente de r.sun) : PROVISOIRE, sans
+# source, a verifier (choix du dev, mission 043 ; la fenetre de pente de 20 m est le minimum, les
+# ombres de r.sun demanderaient davantage). Seule definition de la valeur par defaut.
+.DEM_MARGE_DEFAUT_M <- 200
+
+#' MNT élargi pour le calcul du relief
+#'
+#' Le facteur `k` de `r.sun` (pente, exposition) est `NA` sur le pourtour d'un MNT (fenêtre de
+#' pente) : calculé sur la seule emprise, il laissait des cellules forestières du bord sans
+#' valeur (mission 043 : 750 cellules). Cette fonction rend le MNT à la maille de `grid`, sur
+#' l'emprise de `grid` élargie de `marge` m (dans la limite de la couverture de `dtm`), avec les
+#' mêmes valeurs que la couche `altitude` de [real_terrain()] dans `grid`. On lui applique
+#' [solar_factor()] puis on découpe sur `grid` ([real_solar_factor()]).
+#'
+#' @param dtm `SpatRaster` du MNT (EPSG:2154), par exemple de [mosaic_tiles()].
+#' @param grid `SpatRaster` de [real_grid()] (la maille de sortie).
+#' @param marge Marge en mètres (provisoire, 200 par défaut).
+#' @return Un `SpatRaster` à une couche `altitude`, aligné sur `grid`, couvrant `grid` et sa marge.
+#' @examples
+#' d <- terra::rast(xmin = 0, xmax = 600, ymin = 0, ymax = 600, resolution = 5, crs = "EPSG:2154",
+#'                  vals = 1)
+#' g <- build_grid(c(xmin = 200, ymin = 200, xmax = 400, ymax = 400), 20)
+#' terra::ext(real_dem_margin(d, g, 100))
+#' @export
+real_dem_margin <- function(dtm, grid, marge = .DEM_MARGE_DEFAUT_M) {
+  assert_crs_2154(dtm)
+  assert_crs_2154(grid)
+  if (!is.numeric(marge) || length(marge) != 1L || is.na(marge) || marge < 0) {
+    stop("`marge` doit \u00eatre un nombre positif ou nul (m\u00e8tres).", call. = FALSE)
+  }
+  res <- terra::res(grid)[1]
+  m <- ceiling(marge / res) * res                       # multiple de la maille : reste aligne
+  eg <- terra::ext(grid)
+  ed <- terra::ext(dtm)
+  ex <- terra::ext(max(eg$xmin - m, floor((ed$xmin - terra::xmin(grid)) / res) * res + terra::xmin(grid)),
+                   min(eg$xmax + m, terra::xmin(grid) + floor((ed$xmax - terra::xmin(grid)) / res) * res),
+                   max(eg$ymin - m, terra::ymax(grid) - ceiling((terra::ymax(grid) - ed$ymin) / res) * res),
+                   min(eg$ymax + m, terra::ymax(grid) - ceiling((terra::ymax(grid) - ed$ymax) / res) * res))
+  gabarit <- terra::rast(ex, resolution = res, crs = "EPSG:2154")
+  alt <- dtm[[1]]
+  names(alt) <- "altitude"
+  terra::resample(alt, gabarit, method = "average")
+}
+
+#' Facteur de rayonnement `k` sur un MNT élargi, découpé sur la grille
+#'
+#' [solar_factor()] sur `dem_large` ([real_dem_margin()]) puis découpe sur `grid` : les cellules du
+#' bord de l'emprise ont un `k` fini (la fenêtre de pente voit le terrain au-delà). Un trou interne
+#' du MNT laisse des `NA` : ils sont gardés, jamais comblés. Les attributs de [solar_factor()]
+#' (`methode`, `repli`, `parametres`) sont conservés.
+#'
+#' @param dem_large `SpatRaster` de [real_dem_margin()].
+#' @param grid `SpatRaster` de [real_grid()].
+#' @param ... Arguments de [solar_factor()].
+#' @return `SpatRaster` à 12 couches `k_01` à `k_12` sur `grid`.
+#' @examples
+#' \dontrun{
+#' k <- real_solar_factor(real_dem_margin(dtm, grid), grid)
+#' }
+#' @export
+real_solar_factor <- function(dem_large, grid, ...) {
+  k <- solar_factor(dem_large, ...)
+  out <- terra::crop(k, terra::ext(grid))
+  for (a in c("methode", "repli", "parametres")) attr(out, a) <- attr(k, a)
+  out
+}
+
 #' Part de couvert forestier (MHC > `height` m) par cellule de la grille
 #'
 #' Masque forestier du mode réel (brief technique, étape 4 : hauteur de canopée LiDAR
@@ -1285,7 +1352,7 @@ real_type_legend <- function(legend) {
 #'   `n_foret` (cellules du masque forestier), `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, `n_dep` (départements BD Charm-50 lus), et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_origine` (texte), `ecart_moyen_abs`,
-#'   `ecart_max_abs`, `n_controle`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
+#'   `ecart_max_abs`, `n_controle`, `interp_noeuds`, `interp_bord`, `node_res`, `dem_marge_m`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
 #'   que la carte n'a pas été calculée.
 #' @return Un `data.frame` : `etape`, `etat`, `dans_ce_run`, `detail`.
 #' @examples
@@ -1408,6 +1475,13 @@ evidence_table_real <- function(f) {
     "Istress ", maille, " = BILJOU(ETP, P et RU de la maille SAFRAN) ; m\u00e9thode ", m, " (", quoi,
     ") ; k : ", if (is.null(f$k_methode)) "NA" else f$k_methode,
     ". Plat de r\u00e9f\u00e9rence par la m\u00eame formule (k = 1). ",
+    if (identical(f$interp_noeuds, "bilineaire")) paste0(
+      "Istress du plat interpol\u00e9 de fa\u00e7on bilin\u00e9aire entre les centres des n\u0153uds de ",
+      chiffre(f$node_res), " m (d\u00e9cision de Pascal, 2026-11-30), l'effet de k propre \u00e0 la cellule s'y ajoute ; ",
+      if (!is.null(f$interp_bord)) paste0(chiffre(f$interp_bord), " coin(s) de cellule sans n\u0153ud voisin (bord) ont la valeur du n\u0153ud le plus proche. ") else "") else
+      if (identical(f$interp_noeuds, "aucune")) "Istress constant par n\u0153ud, sans interpolation. " else "",
+    if (!is.null(f$dem_marge_m)) paste0("k de r.sun calcul\u00e9 sur un MNT \u00e9largi de ", chiffre(f$dem_marge_m),
+      " m (provisoire) autour de l'emprise, puis d\u00e9coup\u00e9 : un trou interne du MNT laisse des cellules sans k, non combl\u00e9es. ") else "",
     "RU uniforme par maille SAFRAN, provisoire : m\u00e9diane euptf2 des placettes IFN de la maille (",
     if (is.null(f$ru_origine)) "NA" else f$ru_origine,
     "), jamais modul\u00e9e par la topographie. \u00c9cart de la table au calcul direct (",

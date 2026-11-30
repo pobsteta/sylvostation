@@ -309,6 +309,8 @@ if (!isTRUE(cfg$demo)) {
   p_ser_code <- cfg$ser_code
   p_ser_buffer_m <- cfg$buffer_m
   p_max_tiles <- cfg$max_tiles
+  # marge de MNT autour de l'emprise pour le relief (m) : PROVISOIRE, sans source (mission 043)
+  p_dem_marge <- if (is.null(cfg$dem_marge_m)) 200 else cfg$dem_marge_m
   p_block_size <- cfg$lidar_block_size
   p_lidar_buffer_m <- cfg$lidar_buffer_m   # change le calcul des dalles
   p_lidar_ncores <- cfg$lidar_ncores       # ne change pas le resultat (voir run_tile_block)
@@ -332,8 +334,10 @@ if (!isTRUE(cfg$demo)) {
     # resume de la commune (SER deduite, parts du contour) ecrit a cote des sorties (mission 043)
     tar_target(commune_resume, if (is.null(commune_ctx)) NULL else
       sylvostation::write_commune_summary(commune_ctx, file.path(out_dir_ser)), format = "file"),
+    # dalles de l'emprise ELARGIE de la marge de MNT (relief au bord, mission 043)
     tar_target(tiles, {
-      t <- if (hors_ligne) sylvostation::local_tiles(src_laz) else sylvostation::list_tiles(emprise)
+      t <- if (hors_ligne) sylvostation::local_tiles(src_laz) else
+        sylvostation::list_tiles(sf::st_buffer(emprise, p_dem_marge))
       sylvostation::select_tiles(t, p_max_tiles)
     }),
     tar_target(tile_blocks, sylvostation::tile_blocks(tiles, p_block_size),
@@ -427,8 +431,9 @@ if (!isTRUE(cfg$demo)) {
 
     # --- carte hydrique (mission 021) : k r.sun, RU par maille, BILJOU --------
     # k = rayonnement r.sun (ciel clair) de la pente / plat ; variable fine, grille seule
+    tar_target(dem_large, sylvostation::real_dem_margin(dtm, grid, p_dem_marge)),
     tar_target(solar_k, {
-      k <- sylvostation::solar_factor(terrain[["altitude"]], linke = cfg$solar_linke,
+      k <- sylvostation::real_solar_factor(dem_large, grid, linke = cfg$solar_linke,
                                       albedo = cfg$solar_albedo, step = cfg$solar_step_h,
                                       nprocs = cfg$lidar_ncores)
       list(k = k, methode = attr(k, "methode"), repli = attr(k, "repli"))
@@ -861,6 +866,9 @@ if (!isTRUE(cfg$demo)) {
       taxref_version = cfg$taxref_version,
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
       methode_hydrique_carte = hydric_grid$methode, k_methode = solar_k$methode,
+      interp_noeuds = attr(hydric_grid$r, "parametres")$interp_noeuds,
+      interp_bord = attr(hydric_grid$r, "parametres")$interp_bord, dem_marge_m = p_dem_marge,
+      node_res = attr(hydric_grid$r, "parametres")$node_res,
       ru_origine = paste(sprintf("%s : %s mm, %s", ru_mailles$maille, round(ru_mailles$ru_mm),
                                  ru_mailles$origine), collapse = " ; "),
       n_controle = if (NROW(hydric_grid$ecart)) sum(hydric_grid$ecart$n_controle) else NA,
