@@ -1,12 +1,16 @@
 # Emprise de travail du mode réel
 
 `cfg$emprise = "test"` (défaut, phase 0) : le carré `emprise_test`
-recoupé avec la SER tamponnée ; `"ser"` : la SER tamponnée entière.
+recoupé avec la SER tamponnée ; `"ser"` : la SER tamponnée entière ;
+`"commune"` (mission 043) : le contour de la commune avec le tampon
+`cfg$commune$buffer_m` (**provisoire**, sans source, à vérifier ; valeur
+par défaut dans `R/commune.R`), **sans recoupement avec la SER** (une
+commune peut déborder de sa SER déduite, et le tampon aussi).
 
 ## Usage
 
 ``` r
-real_extent(ser, cfg)
+real_extent(ser, cfg, commune = NULL)
 ```
 
 ## Arguments
@@ -21,6 +25,12 @@ real_extent(ser, cfg)
 
   Configuration de
   [`read_config()`](https://pobsteta.github.io/sylvostation/reference/read_config.md).
+
+- commune:
+
+  `sf` de
+  [`get_commune()`](https://pobsteta.github.io/sylvostation/reference/get_commune.md),
+  requis avec `emprise: commune`.
 
 ## Value
 

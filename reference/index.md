@@ -34,6 +34,30 @@ Emprise, grille et dalles LiDAR
 - [`get_ser()`](https://pobsteta.github.io/sylvostation/reference/get_ser.md)
   : Contour d'une sylvoécorégion (SER), avec tampon
 
+- [`get_commune()`](https://pobsteta.github.io/sylvostation/reference/get_commune.md)
+  : Contour d'une commune (Admin Express)
+
+- [`deduce_ser()`](https://pobsteta.github.io/sylvostation/reference/deduce_ser.md)
+  : Sylvoécorégion déduite du contour d'une commune
+
+- [`commune_context()`](https://pobsteta.github.io/sylvostation/reference/commune_context.md)
+  : Contexte d'une commune : contour, SER déduite, emprise
+
+- [`commune_extent()`](https://pobsteta.github.io/sylvostation/reference/commune_extent.md)
+  : Emprise d'une commune avec tampon
+
+- [`write_commune_summary()`](https://pobsteta.github.io/sylvostation/reference/write_commune_summary.md)
+  : Écrire le résumé de la commune d'une emprise (SER déduite, parts)
+
+- [`polygon_mask()`](https://pobsteta.github.io/sylvostation/reference/polygon_mask.md)
+  : Masque du polygone de l'emprise sur la grille
+
+- [`clip_raster()`](https://pobsteta.github.io/sylvostation/reference/clip_raster.md)
+  : Découper un raster sur le masque du polygone de l'emprise
+
+- [`clip_type_table()`](https://pobsteta.github.io/sylvostation/reference/clip_type_table.md)
+  : Table des types recalculée sur le polygone de l'emprise
+
 - [`build_grid()`](https://pobsteta.github.io/sylvostation/reference/build_grid.md)
   : Grille vide alignée sur des multiples de la résolution
 
@@ -42,6 +66,17 @@ Emprise, grille et dalles LiDAR
 
 - [`real_grid()`](https://pobsteta.github.io/sylvostation/reference/real_grid.md)
   : Grille de travail du mode réel
+
+- [`dem_margin_value()`](https://pobsteta.github.io/sylvostation/reference/dem_margin_value.md)
+  : Marge de MNT (m) : valeur donnée ou valeur par défaut
+
+- [`real_dem_margin()`](https://pobsteta.github.io/sylvostation/reference/real_dem_margin.md)
+  : MNT élargi pour le calcul du relief
+
+- [`real_solar_factor()`](https://pobsteta.github.io/sylvostation/reference/real_solar_factor.md)
+  :
+
+  Facteur de rayonnement `k` sur un MNT élargi, découpé sur la grille
 
 - [`list_tiles()`](https://pobsteta.github.io/sylvostation/reference/list_tiles.md)
   : Tableau d'assemblage LiDAR HD sur une emprise
@@ -250,6 +285,8 @@ Climat et gradients
 - [`hydric_stress_grid()`](https://pobsteta.github.io/sylvostation/reference/hydric_stress_grid.md)
   : Carte de l'indice de contrainte hydrique à la maille de sortie :
   BILJOU modulé par le rayonnement
+- [`mesh_cell_counts()`](https://pobsteta.github.io/sylvostation/reference/mesh_cell_counts.md)
+  : Nombre de cellules renseignées par maille SAFRAN, dans le polygone
 - [`write_hydric_grid()`](https://pobsteta.github.io/sylvostation/reference/write_hydric_grid.md)
   : Écrire les couches de la carte hydrique
 - [`bioclim_axis()`](https://pobsteta.github.io/sylvostation/reference/bioclim_axis.md)

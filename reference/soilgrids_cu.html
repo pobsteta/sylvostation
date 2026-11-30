@@ -62,7 +62,7 @@ mesuré sur la GRECO D : 231 s pour 447 044 cellules × 6 horizons, 1,4 Go.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">soilgrids_cu</span><span class="op">(</span><span class="va">files</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">soilgrids_cu</span><span class="op">(</span><span class="va">files</span>, .bloc <span class="op">=</span> <span class="fl">200000L</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -74,6 +74,11 @@ mesuré sur la GRECO D : 231 s pour 447 044 cellules × 6 horizons, 1,4 Go.</p>
 <code>clay_0-5cm_mean</code>, ...), en %, EPSG:2154 ; ou un seul GeoTIFF à 24 couches nommées
 (<code>soilgrids_texture_path</code>, mode hors ligne), divisé par 10 s'il porte la balise
 <code>echelle = 10</code> (unités natives de SoilGrids).</p></dd>
+
+
+<dt id="arg--bloc">.bloc<a class="anchor" aria-label="anchor" href="#arg--bloc"></a></dt>
+<dd><p>Nombre de cellules prédites à la fois (interne, 200 000 ; mission 043) : ne change
+pas le résultat, seulement la mémoire ; réduit dans les tests pour exercer plusieurs blocs.</p></dd>
 
 </dl></div>
     <div class="section level2">

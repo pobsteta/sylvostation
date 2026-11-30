@@ -55,7 +55,8 @@ coordonnées (EPSG:2154 uniquement) et la cohérence de l'emprise.</p>
 
 
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Chemin du fichier YAML. Par défaut <code>"config.yml"</code>.</p></dd>
+<dd><p>Chemin du fichier YAML. Par défaut <code>"config.yml"</code>. Une clé <code>base</code> (chemin
+relatif au fichier) reprend un autre fichier complet et ne surcharge que les clés écrites.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -66,7 +67,9 @@ crs), <code>buffer_m</code>, <code>resolution_m</code>, <code>crs</code>, <code>
 le pipeline tourne sans réseau sur les jeux d'essai synthétiques de <code>inst/extdata</code>),
 et les clés du mode réel (mission 016, valeurs par défaut si absentes) : <code>offline</code>
 (<code>FALSE</code> ; <code>TRUE</code> = mode réel sans réseau sur les extraits réels de <code>inst/extdata</code>),
-<code>max_tiles</code> (<code>NULL</code> = toutes les dalles), <code>emprise</code> (<code>"test"</code> ou <code>"ser"</code>),
+<code>max_tiles</code> (<code>NULL</code> = toutes les dalles), <code>emprise</code> (<code>"test"</code>, <code>"ser"</code> ou <code>"commune"</code>),
+<code>commune</code> (<code>insee</code>, <code>buffer_m</code> ; mission 043, requis avec <code>emprise: commune</code>, la SER est alors
+déduite du contour et <code>ser_code</code> n'est pas lu),
 <code>mrvbf_res_m</code> (maille en m du MNT sur lequel le MRVBF est calculé, multiple de 5 ;
 défaut <code>resolution_m</code> ; provisoire, à vérifier, mission 027), <code>lidar_block_size</code> (3), <code>lidar_buffer_m</code> (20), <code>lidar_ncores</code> (3),
 <code>taxref_version</code> (<code>"18"</code>, figée), <code>indicator_source</code> (<code>"tichy"</code>), <code>ru_source</code>

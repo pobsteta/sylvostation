@@ -16,7 +16,7 @@ vérifier**. Calcul mesuré sur la GRECO D : 231 s pour 447 044 cellules ×
 ## Usage
 
 ``` r
-soilgrids_cu(files)
+soilgrids_cu(files, .bloc = 200000L)
 ```
 
 ## Arguments
@@ -29,6 +29,12 @@ soilgrids_cu(files)
   EPSG:2154 ; ou un seul GeoTIFF à 24 couches nommées
   (`soilgrids_texture_path`, mode hors ligne), divisé par 10 s'il porte
   la balise `echelle = 10` (unités natives de SoilGrids).
+
+- .bloc:
+
+  Nombre de cellules prédites à la fois (interne, 200 000 ; mission 043)
+  : ne change pas le résultat, seulement la mémoire ; réduit dans les
+  tests pour exercer plusieurs blocs.
 
 ## Value
 

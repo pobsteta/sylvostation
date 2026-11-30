@@ -28,7 +28,8 @@ hydric_stress_grid(
   interpolation = c("bilineaire", "proche"),
   node_res = 1000,
   t_lapse = NULL,
-  alt_mailles = NULL
+  alt_mailles = NULL,
+  interp_noeuds = c("bilineaire", "aucune")
 )
 ```
 
@@ -94,8 +95,6 @@ hydric_stress_grid(
 - node_res:
 
   Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).
-  L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de
-  1 km sont provisoires : à vérifier.
 
 - t_lapse:
 
@@ -116,6 +115,19 @@ hydric_stress_grid(
   `data.frame` de
   [`safran_cell_altitude()`](https://pobsteta.github.io/sylvostation/reference/safran_cell_altitude.md)
   (si `t_lapse`).
+
+- interp_noeuds:
+
+  `"bilineaire"` (défaut, mission 043, décision de Pascal du 2026-11-30)
+  : l'Istress du plat de chaque nœud (base climatique, avant l'effet de
+  `k`) est interpolé entre les centres des nœuds voisins, l'effet de `k`
+  propre à la cellule s'y ajoute ; le poids d'un coin sans nœud voisin
+  est réparti sur les coins présents, poids renormalisés (nombre de
+  cellules concernées : `parametres$interp_bord`). `"aucune"` : un
+  Istress constant par nœud (comportement d'avant). Sans effet si
+  `interpolation = "proche"` ou pour des `points`. L'interpolation
+  bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
+  provisoires : à vérifier.
 
 ## Value
 

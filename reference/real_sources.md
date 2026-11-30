@@ -46,6 +46,6 @@ writeLines(c('ser_code: "D11"',
   "laz_dir: data/laz", "out_dir: data/sorties", "ifn_precision_m: 700",
   "demo: false", "offline: true"), f)
 names(real_sources(read_config(f)))
-#> [1] "ser"     "laz"     "hydro"   "geol"    "ifn_dir" "taxref"  "tichy"  
-#> [8] "safran"  "offline"
+#>  [1] "ser"     "commune" "laz"     "hydro"   "geol"    "ifn_dir" "taxref" 
+#>  [8] "tichy"   "safran"  "offline"
 ```
