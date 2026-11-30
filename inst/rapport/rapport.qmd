@@ -116,12 +116,18 @@ legende_crs <- paste0("Lambert-93 (EPSG:2154), mètres ; x = est, y = nord ; cel
 coutures <- function() {
   if (!raster_ok("types.tif")) return(NULL)
   t <- lire_raster("types.tif"); m <- terra::as.matrix(t, wide = TRUE)
-  dx <- m[, -1, drop = FALSE] != m[, -ncol(m), drop = FALSE]
-  cx <- colMeans(dx, na.rm = TRUE); n <- colSums(!is.na(dx))
-  lim <- (seq_along(cx) * terra::res(t)[1]) %% 1000 == 0
-  ok <- n >= 50
-  if (!any(ok & lim) || !any(ok & !lim)) return(NULL)
-  list(noeud = mean(cx[ok & lim]), ailleurs = stats::median(cx[ok & !lim]))
+  res <- terra::res(t)[1]
+  # part (moyenne, des deux cotes) des lignes ou colonnes de cellules dont le type change en franchissant
+  # une limite de noeud, contre les autres limites ; `d` : matrice des changements entre cellules voisines
+  part <- function(d) {
+    cx <- colMeans(d, na.rm = TRUE); n <- colSums(!is.na(d))
+    lim <- (seq_along(cx) * res) %% 1000 == 0
+    ok <- n >= 50
+    if (!any(ok & lim) || !any(ok & !lim)) return(NULL)
+    list(noeud = mean(cx[ok & lim]), ailleurs = mean(cx[ok & !lim]))
+  }
+  list(vertical = part(m[, -1, drop = FALSE] != m[, -ncol(m), drop = FALSE]),
+       horizontal = part(t(m[-1, , drop = FALSE] != m[-nrow(m), , drop = FALSE])))
 }
 noeuds <- function() {
   # Phrase sur les marches de la carte hydrique (mission 043) : exacte selon k (GRASS ou repli)
@@ -135,13 +141,16 @@ noeuds <- function() {
       "chaque nœud, mais elle reste calculée sur un réseau interpolé de nœuds de 1 km (`node_res`) : ",
       "**les marches de 1 km restent visibles aux limites de nœud**",
       { cc <- coutures()
-        if (is.null(cc)) ". " else paste0(" : sur ce run, ", fmt_pc(cc$noeud), " % des lignes de cellules changent de ",
-          "type en franchissant une limite verticale de nœud, contre ", fmt_pc(cc$ailleurs), " % ailleurs",
-          if (!is.null(com) && identical(as.character(com$insee[1]), "21200"))
-            " (avant GRASS, k = 1 : 45 % contre 19 %, mesure de la mission 043)" else "", ". ") }),
-    "Ces marches ne viennent pas des mailles SAFRAN de 8 km",
-    if (!is.null(com) && identical(as.character(com$insee[1]), "21200"))
-      " : une seule limite de maille SAFRAN traverse l'emprise de Couchey, vers x ≈ 849 660 (Lambert-93)." else ".",
+        if (is.null(cc) || is.null(cc$vertical) || is.null(cc$horizontal)) ". " else paste0(
+          " : sur ce run, la part des lignes de cellules dont le type change en franchissant une limite de nœud ",
+          "est de ", fmt_pc(cc$vertical$noeud), " % (limites verticales) et ", fmt_pc(cc$horizontal$noeud),
+          " % (horizontales), contre ", fmt_pc(cc$vertical$ailleurs), " % et ", fmt_pc(cc$horizontal$ailleurs),
+          " % aux autres limites de cellules (moyennes des deux côtés). ") }),
+    "Ces marches ne viennent pas des mailles SAFRAN de 8 km : ",
+    { hm <- lire("hydrique_mailles")
+      if (is.null(hm)) "voir hydrique_mailles.csv." else paste0(
+        nrow(hm), " maille(s) SAFRAN recoupent l'emprise (hydrique_mailles.csv), donc très peu de limites de maille, ",
+        "bien moins que de limites de nœud de 1 km.") },
     " Le choix entre GRASS, un réseau plus fin et une interpolation reste à décider (Pascal).")
 }
 ```

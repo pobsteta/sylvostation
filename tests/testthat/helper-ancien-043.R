@@ -1,6 +1,11 @@
 # Anciennes versions (origin/main avant la mission 043) des fonctions reecrites en 043,
 # gardees ICI comme references : les tests test-equivalence-043.R verifient que les versions
 # actuelles rendent les memes valeurs. Copie fidele (deparse), noms prefixes `.ancien`.
+# Deux reserves : (1) les messages (stop/warning) different par l'encodage : l'ancien code porte des
+# caracteres accentues, le nouveau des \u00e9, le texte est le meme ; (2) `.ancien_climat_bilineaire`
+# appelle la `.mailles_safran` ACTUELLE : l'equivalence de l'ensemble se prouve par transitivite
+# (`.mailles_safran` est testee contre `.ancien_mailles_safran`, puis `.climat_bilineaire` contre
+# `.ancien_climat_bilineaire`).
 
 .ancien_climat_mailles <- function(safran, months) {
     d <- as.data.frame(safran)

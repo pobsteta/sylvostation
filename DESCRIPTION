@@ -30,6 +30,7 @@ Suggests:
     ade4,
     biljouR,
     blockCV,
+    callr,
     CAST,
     clhs,
     cluster,

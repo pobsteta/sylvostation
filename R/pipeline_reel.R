@@ -1282,7 +1282,7 @@ real_type_legend <- function(legend) {
 #' @param f Liste de faits du run : `offline`, `ser_code`, `n_tiles`, `n_ifn`,
 #'   `greco`, `mrvbf` (couche calculée ?), `empty_layers`, `hydro_n`, `methode_hydrique`, `n_gbif`
 #'   (`NA` hors ligne), `soils` (logique), `forest_mask` (logique), `n_cells`,
-#'   `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
+#'   `n_foret` (cellules du masque forestier), `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, `n_dep` (départements BD Charm-50 lus), et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_origine` (texte), `ecart_moyen_abs`,
 #'   `ecart_max_abs`, `n_controle`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
@@ -1342,7 +1342,11 @@ evidence_table_real <- function(f) {
       dans = if (isTRUE(g("soils"))) "oui" else "non"),
     e("9. Masque forestier (MHC > 5 m)", if (isTRUE(g("forest_mask"))) reel else "non ex\u00e9cut\u00e9",
       paste0("Cellule ", maille, " foresti\u00e8re si au moins la moiti\u00e9 de ses pixels du MHC d\u00e9passe 5 m ",
-             "(seuil provisoire) ; BD For\u00eat non branch\u00e9e. ", g("n_cells"), " cellule(s) foresti\u00e8re(s)."),
+             "(seuil provisoire) ; BD For\u00eat non branch\u00e9e. ",
+             if (!is.na(g("n_foret"))) paste0(g("n_foret"), " cellule(s) dans le masque, ", g("n_cells"),
+               " cart", "ographi\u00e9e(s)", if (g("n_foret") > g("n_cells")) paste0(" (", g("n_foret") - g("n_cells"),
+               " sans valeur de gradient : k de r.sun absent sur les bords du MNT ou pr\u00e8s d'un trou, hors de la carte et des surfaces)") else "", ".")
+             else paste0(g("n_cells"), " cellule(s) foresti\u00e8re(s).")),
       dans = if (isTRUE(g("forest_mask"))) "oui" else "non"),
     e("10. Mod\u00e8les, validation crois\u00e9e spatiale, zone d'applicabilit\u00e9", reel,
       paste0("Composante r\u00e9gionale seulement : placettes IFN et pr\u00e9dicteurs \u00e0 maille large (climat SAFRAN). ",
@@ -1408,7 +1412,7 @@ evidence_table_real <- function(f) {
     if (is.null(f$ru_origine)) "NA" else f$ru_origine,
     "), jamais modul\u00e9e par la topographie. \u00c9cart de la table au calcul direct (",
     chiffre(f$n_controle), " cellule(s) de contr\u00f4le) : moyen ", chiffre(f$ecart_moyen_abs),
-    ", maximal ", chiffre(f$ecart_max_abs), " (unit\u00e9s d'Istress). ",
+    ", maximal ", chiffre(f$ecart_max_abs), " (unit\u00e9s d'Istress) : la carte interpole une table, ce n'est pas le calcul direct. ",
     "La couche hydric de la carte est -Istress ", maille, ". Placettes IFN : Istress sans k, sur la ",
     "RU de la placette (r\u00e8gle des 700 m) ; carte et placettes ne sont pas \u00e0 la m\u00eame ",
     "\u00e9chelle (RU de la placette contre m\u00e9diane de la maille, plat contre pente). ",

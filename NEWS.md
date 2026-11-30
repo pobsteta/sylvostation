@@ -19,7 +19,9 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
   par blocs, `soilgrids_cu()` par blocs (paramètre interne `.bloc`) ; mêmes valeurs, verrouillées
   par `tests/testthat/test-equivalence-043.R` (anciennes versions gardées dans
   `helper-ancien-043.R`) ; rapport : commune, SER déduite, GRECO non calibrée. Repli de `terra::toMemory()`
-  (terra < 1.8) ; tolérance de 1e-6 m sur la maille minimale du climat.
+  (terra < 1.8) ; tolérance de 1e-6 m sur la maille minimale du climat ; compatibilité GRASS 8.3
+  (`--tmp-location` au lieu de `--tmp-project`, `.grass_tmp_flag()`) ; `.predict_df()` charge `ranger`
+  (un modèle relu par `readRDS` ne trouvait pas `predict.ranger`).
 
 ## Mission 039 : bioclimat et RU plus fins
 
