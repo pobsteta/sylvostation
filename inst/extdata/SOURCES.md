@@ -308,8 +308,11 @@ respecter : aucune donnee reelle. Ne dit rien sur la vraie carte.
   2026-11-29 (sortie EPSG:2154). Une entité : `nom_officiel` Couchey, `code_insee` 21200,
   département 21, 1 103 habitants (champ `population`), `superficie_cadastrale` 1 270 ha
   (contour : environ 1 267 ha). Aucun traitement géométrique.
-- **Licence :** Admin Express est diffusé sous Licence Ouverte (Etalab) ; **à vérifier** sur la
-  fiche de la couche (non relue le 2026-11-29). Mention « Source : IGN, Admin Express ».
+- **Licence :** **à vérifier**. Tentée le 2026-11-30 : `geoservices.ign.fr/adminexpress` redirige vers
+  `cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_ADMIN-EXPRESS`, page rendue par JavaScript dont le
+  HTML statique ne porte aucun texte de licence ; le GetCapabilities du WFS n'en donne pas non plus ;
+  data.gouv.fr est refusé par le proxy du conteneur (aucune connexion). Admin Express est réputé sous
+  Licence Ouverte (Etalab), **non confirmé** par une source lue. Mention « Source : IGN, Admin Express ».
 
 ## `ser_couchey_extrait.gpkg` (mission 043, RÉEL)
 

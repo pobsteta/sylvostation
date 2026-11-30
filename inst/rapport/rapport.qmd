@@ -73,6 +73,11 @@ synth <- identical(pre, "synth_")
 hors_ligne <- isTRUE(params$hors_ligne)
 lignes <- function(x) if (is.null(x)) 0L else nrow(x)
 ep <- lire("etat_de_preuve")
+com <- lire("commune")   # mission 043 : emprise par commune (NULL sinon)
+greco <- substr(params$ser_code, 1, 1)
+# La seule GRECO calibree et evaluee a ce jour est la D (mission 035). Provisoire.
+greco_calibree <- identical(greco, "D")
+fmt_pc <- function(x) formatC(100 * x, format = "f", digits = 1, decimal.mark = ",")
 
 # --- cartes : légende, échelle, flèche du nord, système de coordonnées --------------------
 # Les rasters sont en Lambert-93 (EPSG:2154), x = est, y = nord, en mètres.
@@ -105,6 +110,25 @@ legende_crs <- paste0("Lambert-93 (EPSG:2154), mètres ; x = est, y = nord ; cel
 ```
 
 ```{r}
+#| include: false
+noeuds <- function() {
+  # Phrase sur les marches de la carte hydrique (mission 043) : exacte selon k (GRASS ou repli)
+  repli_k <- !is.null(ep) && any(grepl("^6 bis", ep$etape) & grepl("k = 1", ep$detail, fixed = TRUE))
+  paste0(
+    if (repli_k) paste0(
+      "La carte hydrique varie par **marches rectilignes de 1 km** : ce sont les nœuds de 1 km du ",
+      "réseau interpolé de `hydric_stress_grid()` (`node_res`), avec k = 1 faute de GRASS (pas de ",
+      "modulation par la pente et l'exposition à l'intérieur d'un nœud). ") else paste0(
+      "La carte hydrique est modulée par la pente et l'exposition (k de `r.sun`, GRASS) ; elle reste ",
+      "calculée sur un réseau interpolé de nœuds de 1 km (`node_res`), dont les limites peuvent se voir. "),
+    "Ces marches ne viennent pas des mailles SAFRAN de 8 km",
+    if (!is.null(com) && identical(as.character(com$insee[1]), "21200"))
+      " : une seule limite de maille SAFRAN traverse l'emprise de Couchey, vers x ≈ 849 660 (Lambert-93)." else ".",
+    " Le choix entre GRASS, un réseau plus fin et une interpolation reste à décider (Pascal).")
+}
+```
+
+```{r}
 #| results: asis
 if (synth) cat(paste0(
   "::: {.callout-warning}\n## DONNÉES SYNTHÉTIQUES\n",
@@ -114,7 +138,20 @@ if (synth) cat(paste0(
   "sur données réelles ; aucun ne doit être cité ni utilisé pour décider sur le terrain.\n:::\n"))
 if (!synth) cat(paste0(
   "::: {.callout-note}\n## MODE RÉEL", if (hors_ligne) " HORS LIGNE" else "", "\n",
-  "Ce rapport a été produit par le **mode réel** à partir du code SER. ",
+  if (is.null(com)) "Ce rapport a été produit par le **mode réel** à partir du code SER. " else paste0(
+    "Ce rapport a été produit par le **mode réel** pour la commune de **", com$commune[1],
+    "** (code INSEE **", com$insee[1], "**, tampon de ", com$tampon_m[1], " m, provisoire). ",
+    "La SER n'est pas saisie : elle est **déduite** du contour de la commune. Partage du contour : ",
+    paste0(com$ser, " (", com$nom_ser, ") ", fmt_pc(com$part_du_contour), " %", collapse = " ; "),
+    ". SER retenue : **", com$ser[com$ser_retenue][1], "** (la plus couverte). ",
+    if (isTRUE(com$contour_sur_plusieurs_ser[1])) paste0(
+      "Le contour est sur plusieurs SER : la pointe de la commune située hors de la SER retenue, ",
+      "et le tampon, **reçoivent les seuils et les types propres à ", com$ser[com$ser_retenue][1],
+      "** ; aucune carte n'est calculée pour l'autre SER. ") else ""),
+  if (!greco_calibree) paste0(
+    "**GRECO ", greco, " non calibrée** : la calibration régionale (mission 035) et ses validations ",
+    "portent sur la GRECO D ; rien de ce rapport n'est validé pour la GRECO ", greco, ". ") else "",
+  "Les **critères du § 7 du brief technique sont non atteints** (voir « Limites »). ",
   if (hors_ligne) paste0("Exécution **hors ligne** sur les extraits réels de `inst/extdata` ",
                          "(une dalle LiDAR réduite, 100 placettes IFN, 12 mailles SAFRAN sur 2 ans) : ",
                          "les résultats sont réels mais **réduits**, ils prouvent que la chaîne ",
@@ -378,7 +415,7 @@ echelle_nord(tp)
 ```
 
 **Limites de cette carte.** Les types viennent de seuils provisoires et de modèles
-régionaux : à l'intérieur d'une maille SAFRAN de 8 km, la carte varie peu. Aucune station
+régionaux (climat SAFRAN de 8 km). Aucune station
 azonale (alluviale, tourbeuse, éboulis) n'est traitée. La carte oriente le diagnostic et ne
 remplace pas le sondage à la tarière.
 
@@ -489,7 +526,8 @@ graphics::par(op)
 ## État de preuve
 
 Pour chaque étape : ce qui a tourné sur données **réelles**, **réel réduit** (extrait réel
-de petite taille) ou **synthétique** (jeu fabriqué).
+de petite taille) ou **synthétique** (jeu fabriqué). **« réel » veut dire « exécuté sur
+données réelles », jamais « validé »** : aucune étape de ce tableau n'est validée.
 
 ```{r}
 ep_aff <- ep
@@ -576,6 +614,14 @@ if (!is.null(vs) && "alerte" %in% names(vs)) {
   al <- vs[!is.na(vs$alerte) & nzchar(vs$alerte), , drop = FALSE]
   for (i in seq_len(nrow(al))) cat("**Attention, ", al$gradient[i], " : ", al$alerte[i], ".**\n\n", sep = "")
 }
+# Lignes « sensibilité » marquées atteint = TRUE : mise en garde (mission 043)
+if (!is.null(vs) && all(c("gradient", "atteint") %in% names(vs))) {
+  sa <- vs[grepl("sensibilit", vs$gradient) & vs$atteint %in% c(TRUE, "TRUE"), , drop = FALSE]
+  for (i in seq_len(nrow(sa))) cat("**Mise en garde, ligne « ", sa$gradient[i], " » marquée `atteint = TRUE`** : ",
+    "c'est une **sensibilité** (blocs de taille fixe, ", sa$block_size[i], " m, portée estimée sur une autre ",
+    "emprise), pas le R² publié ; des blocs plus petits que la portée de l'autocorrélation gonflent le R². ",
+    "Cela ne vaut **ni validation ni critère du § 7 atteint** : le R² publié est la ligne sans « sensibilité ».\n\n", sep = "")
+}
 ```
 
 ```{r}
@@ -614,7 +660,7 @@ if (is.null(tg)) {
       " °C/100 m** (R² ", formatC(tg$r2[1], format = "f", digits = 2, decimal.mark = ","),
       ", ", tg$n_mailles[1], " mailles ; repère publié −0,55 °C/100 m, Rolland 2003, à vérifier). ",
       "Ce choix remplace meteoland, nommé par la fiche de mission : à justesse égale ",
-      "(validation de la mission 039 sur la GRECO D : 0,12 °C pour meteoland), il n'ajoute ",
+      "(validation de la mission 039 **sur la GRECO D** seulement, pas sur la GRECO de ce run : 0,12 °C pour meteoland), il n'ajoute ",
       "ni dépendance ni coefficient extérieur. Validation croisée de ce run, une maille ",
       "laissée de côté (erreur sur sa T moyenne, °C ; « relief » : maille à plus de 100 m de ",
       "l'altitude moyenne de ses voisines) :\n\n", sep = "")
@@ -803,7 +849,12 @@ if (!synth) {
   ep <- lire("etat_de_preuve")
   cat("::: {.callout-important}\n",
       "Le statut de chaque étape est dans le tableau « État de preuve » ci-dessus. ",
+      "**Critères du § 7 non atteints** : aucune validation par relevés GNSS indépendants, et ",
+      { cr <- lire("cle_resume")
+        if (!is.null(cr) && "atteint" %in% names(cr) && !isTRUE(as.logical(cr$atteint[1]))) "l'accord de la clé reste sous le seuil de 70 % " else "l'état de la clé est donné dans sa section " },
+      "(voir « Clé de détermination »). ",
       if (hors_ligne) "Exécution **hors ligne** sur extraits réduits : les critères du § 7 restent non atteints tant que la SER entière n'a pas tourné. " else "",
+      if (!greco_calibree) paste0("**GRECO ", greco, " non calibrée** : la calibration régionale (mission 035) porte sur la GRECO D. ") else "",
       "\n:::\n\n", sep = "")
   manq <- if (lignes(ep)) ep[grepl("entrée absente|non exécuté", ep$etat), c("etape", "etat"), drop = FALSE] else NULL
   if (lignes(manq)) {
@@ -816,7 +867,7 @@ if (!synth) {
     " : les gradients cartographiés viennent de modèles calibrés sur les placettes IFN avec des ",
     "prédicteurs à maille large (climat SAFRAN de 8 km) ; la composante locale à prédicteurs fins ",
     "(LiDAR) exige des points d'ancrage précis (GBIF, GNSS)", if (hors_ligne) ", absents hors ligne" else "",
-    ". À l'intérieur d'une maille SAFRAN, la carte varie peu.\n",
+    ". ", noeuds(), "\n",
     "- **Masque forestier** : cellules de ", maille, " dont au moins la moitié des pixels du MHC LiDAR ",
     "dépassent 5 m (seuil provisoire) ; BD Forêt non branchée.\n",
     "- **Saison de végétation** : avril à septembre (provisoire) ; bioclimat = premier axe de ",

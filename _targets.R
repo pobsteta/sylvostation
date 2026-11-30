@@ -849,7 +849,7 @@ if (!isTRUE(cfg$demo)) {
     # --- sorties ------------------------------------------------------------------------
     tar_target(evidence, sylvostation::evidence_table_real(list(
       offline = hors_ligne, ser_code = cfg$ser_code, resolution_m = cfg$resolution_m, n_tiles = nrow(tiles),
-      n_ifn = nrow(ifn$placettes), greco = greco,
+      n_ifn = nrow(ifn$placettes), greco = greco, n_dep = length(cfg$bdcharm_departements),
       mrvbf = !"mrvbf" %in% sylvostation::empty_layers(terrain), hydro_n = nrow(hydro),
       empty_layers = sylvostation::empty_layers(terrain),
       methode_hydrique = attr(ifn_gradients, "methode_hydrique"),

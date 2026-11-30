@@ -13,7 +13,7 @@ commune:
 max_tiles: null
 # Classeur Zenodo de Tichy et al. (2023), telecharge le 2026-11-29 (MD5 verifie, referentiels 14).
 tichy_path: data/cache/Indicator.values-tables-2022-11-07-Zenodo.v2.xlsx
-# Departements BD Charm-50 sous les placettes IFN de la GRECO C : les 16 qui en portent au moins
+# Departements BD Charm-50 (CHOIX PROVISOIRE, sans source) sous les placettes IFN de la GRECO C : les 16 qui en portent au moins
 # 800 (decompte du 2026-11-29 ; les autres departements ne sont pas lus, leurs placettes sont
 # retirees de l'apprentissage et comptees : litho_min_cover).
 bdcharm_departements: ["021", "052", "055", "070", "054", "008", "057", "038", "089", "071", "088", "001", "039", "025", "067", "068"]

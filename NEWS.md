@@ -16,7 +16,9 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
   entière autre que la D) : délai de téléchargement relevé à 3 600 s, reprise des lectures
   SoilGrids, `read_safran()` en numérique, `.climat_mailles()`, `.t_mailles()`,
   `.mailles_safran()`, interpolation bilinéaire du climat par poids creux, BILJOU aux placettes
-  par blocs, `soilgrids_cu()` par blocs ; mêmes valeurs, testées. Repli de `terra::toMemory()`
+  par blocs, `soilgrids_cu()` par blocs (paramètre interne `.bloc`) ; mêmes valeurs, verrouillées
+  par `tests/testthat/test-equivalence-043.R` (anciennes versions gardées dans
+  `helper-ancien-043.R`) ; rapport : commune, SER déduite, GRECO non calibrée. Repli de `terra::toMemory()`
   (terra < 1.8) ; tolérance de 1e-6 m sur la maille minimale du climat.
 
 ## Mission 039 : bioclimat et RU plus fins

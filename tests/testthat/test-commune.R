@@ -13,8 +13,14 @@ test_that("get_commune : Couchey (21200), contour verifie dans la source, en Lam
   # superficie cadastrale de la source : 1 270 ha ; contour : environ 1 267 ha
   expect_equal(as.numeric(sf::st_area(com)) / 1e4, 1267, tolerance = 0.01)
   expect_equal(com$surface_cadastrale_ha, 1270)
-  # un point connu : la mairie de Couchey (environ x 849 000, y 6 686 000) est dans le contour
+  # appartenance au contour (pas a la boite englobante) : un point interieur est dedans, le coin
+  # de la boite englobante (hors du contour, la commune n'est pas un rectangle) est dehors
+  pt <- sf::st_point_on_surface(sf::st_geometry(com))
+  expect_true(sf::st_within(pt, sf::st_geometry(com), sparse = FALSE)[1, 1])
   b <- sf::st_bbox(com)
+  coin <- sf::st_sfc(sf::st_point(c(b[["xmin"]], b[["ymax"]])), crs = 2154)
+  expect_false(sf::st_intersects(coin, sf::st_geometry(com), sparse = FALSE)[1, 1])
+  # ordre des coordonnees : x = est, y = nord, dans l'emprise attendue de la Cote-d'Or
   expect_true(b[["xmin"]] > 840000 && b[["xmax"]] < 856000)
   expect_true(b[["ymin"]] > 6680000 && b[["ymax"]] < 6690000)
 })

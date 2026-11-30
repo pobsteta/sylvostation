@@ -1283,7 +1283,7 @@ real_type_legend <- function(legend) {
 #'   `greco`, `mrvbf` (couche calculée ?), `empty_layers`, `hydro_n`, `methode_hydrique`, `n_gbif`
 #'   (`NA` hors ligne), `soils` (logique), `forest_mask` (logique), `n_cells`,
 #'   `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
-#'   `taxref_version`, `safran_annees`, et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
+#'   `taxref_version`, `safran_annees`, `n_dep` (départements BD Charm-50 lus), et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_origine` (texte), `ecart_moyen_abs`,
 #'   `ecart_max_abs`, `n_controle`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
 #'   que la carte n'a pas été calculée.
@@ -1315,13 +1315,15 @@ evidence_table_real <- function(f) {
                paste0(" ; couches vides (retir\u00e9es) : ", paste(g("empty_layers"), collapse = ", ")) else "",
              ". Non utilis\u00e9s par les mod\u00e8les r\u00e9gionaux (r\u00e8gle des 700 m).")),
     e("4. G\u00e9ologie (BD Charm-50)", reel,
-      paste0("Formations", src, " ; recodage lithologique provisoire, non valid\u00e9.")),
+      paste0("Formations", src, if (!is.na(g("n_dep"))) paste0(" ; ", g("n_dep"),
+             " d\u00e9partement(s) lus (liste `bdcharm_departements` de config.yml, **choix provisoire**)") else "",
+             " ; recodage lithologique provisoire, non valid\u00e9.")),
     e("5. Placettes IFN (lecture, filtres)", reel,
       paste0(g("n_ifn"), " placettes de la GRECO ", g("greco"), src, ", localis\u00e9es \u00e0 700 m.")),
     e("6. Gradients des placettes", reel,
       paste0("Trophique : valeurs indicatrices de Tich\u00fd et al. 2023 (TAXREF v", g("taxref_version"),
              ") ; hydrique : BILJOU sur SAFRAN (m\u00e9thode ", g("methode_hydrique"),
-             ", ann\u00e9es ", g("safran_annees"), ") ; bioclimat : axe 1 de P - ETP (avril-septembre) et T.")),
+             ", ann\u00e9es ", g("safran_annees"), ", p\u00e9riode provisoire : `safran_annees` de config.yml) ; bioclimat : axe 1 de P - ETP (avril-septembre) et T.")),
     .evidence_hydric_grid(f, reel, e),
     if (off || is.na(n_gbif)) {
       e("7. Points d'ancrage (GBIF)", "non ex\u00e9cut\u00e9",
