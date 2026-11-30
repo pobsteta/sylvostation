@@ -29,6 +29,11 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
   `real_solar_factor()` : `r.sun` sur un MNT élargi (200 m, provisoire) puis découpé, pour que les
   cellules du bord aient un k. Tests : `test-interpolation-noeuds-043.R`.
 
+- **Livrables découpés sur le polygone de l'emprise** (décision de Pascal, 2026-11-30) : `polygon_mask()`,
+  `clip_raster()`, `clip_type_table()` ; les cellules hors du polygone servent au calcul (voisinage,
+  interpolation entre nœuds, relief) mais sortent des rasters, des surfaces et des tables. Mode SER :
+  rien n'est découpé (masque `NULL`). Tests : `test-decoupe-polygone-043.R`.
+
 ## Mission 039 : bioclimat et RU plus fins
 
 - **Changement d'interface :** `lateral_balance()` exige désormais `coef` (sans valeur par
