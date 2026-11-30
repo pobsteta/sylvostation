@@ -130,28 +130,35 @@ coutures <- function() {
        horizontal = part(t(m[-1, , drop = FALSE] != m[-nrow(m), , drop = FALSE])))
 }
 noeuds <- function() {
-  # Phrase sur les marches de la carte hydrique (mission 043) : exacte selon k (GRASS ou repli)
-  repli_k <- !is.null(ep) && !any(grepl("^6 bis", ep$etape) & grepl("k : r.sun", ep$detail, fixed = TRUE))
+  # Phrase sur les marches de la carte hydrique (mission 043) : exacte selon k (GRASS ou repli) et
+  # selon l'interpolation entre noeuds (decision de Pascal, 2026-11-30)
+  det6 <- if (is.null(ep)) "" else paste(ep$detail[grepl("^6 bis", ep$etape)], collapse = " ")
+  repli_k <- !is.null(ep) && !grepl("k : r.sun", det6, fixed = TRUE)
+  interpole <- grepl("interpolé de façon bilinéaire", det6, fixed = TRUE)
+  cc <- coutures()
+  mesure <- if (is.null(cc) || is.null(cc$vertical) || is.null(cc$horizontal)) "" else paste0(
+    " Sur ce run, la part des lignes de cellules dont le type change en franchissant une limite de nœud ",
+    "est de ", fmt_pc(cc$vertical$noeud), " % (limites verticales) et ", fmt_pc(cc$horizontal$noeud),
+    " % (horizontales), contre ", fmt_pc(cc$vertical$ailleurs), " % et ", fmt_pc(cc$horizontal$ailleurs),
+    " % aux autres limites de cellules (moyennes des deux côtés).")
   paste0(
     if (repli_k) paste0(
       "La carte hydrique varie par **marches rectilignes de 1 km** : ce sont les nœuds de 1 km du ",
       "réseau interpolé de `hydric_stress_grid()` (`node_res`), avec k = 1 faute de GRASS (pas de ",
-      "modulation par la pente et l'exposition à l'intérieur d'un nœud). ") else paste0(
+      "modulation par la pente et l'exposition à l'intérieur d'un nœud).") else if (interpole) paste0(
+      "La carte hydrique est calculée sur un réseau de nœuds de 1 km (`node_res`) ; **l'Istress du plat ",
+      "de chaque nœud est interpolé de façon bilinéaire entre les centres des nœuds voisins** (décision de ",
+      "Pascal, 2026-11-30) et l'effet de k (`r.sun`, pente et exposition) propre à la cellule s'y ajoute. ",
+      "Les marches de 1 km sont atténuées, pas supprimées : l'effet de k est calculé avec la météo du nœud, ",
+      "et les seuils de type restent des seuils.", mesure) else paste0(
       "La carte hydrique est modulée par la pente et l'exposition (k de `r.sun`, GRASS) à l'intérieur de ",
-      "chaque nœud, mais elle reste calculée sur un réseau interpolé de nœuds de 1 km (`node_res`) : ",
-      "**les marches de 1 km restent visibles aux limites de nœud**",
-      { cc <- coutures()
-        if (is.null(cc) || is.null(cc$vertical) || is.null(cc$horizontal)) ". " else paste0(
-          " : sur ce run, la part des lignes de cellules dont le type change en franchissant une limite de nœud ",
-          "est de ", fmt_pc(cc$vertical$noeud), " % (limites verticales) et ", fmt_pc(cc$horizontal$noeud),
-          " % (horizontales), contre ", fmt_pc(cc$vertical$ailleurs), " % et ", fmt_pc(cc$horizontal$ailleurs),
-          " % aux autres limites de cellules (moyennes des deux côtés). ") }),
-    "Ces marches ne viennent pas des mailles SAFRAN de 8 km : ",
+      "chaque nœud, mais reste calculée sur un réseau de nœuds de 1 km (`node_res`) sans interpolation : ",
+      "**les marches de 1 km restent visibles aux limites de nœud**.", mesure),
+    " Ces marches ne viennent pas des mailles SAFRAN de 8 km : ",
     { hm <- lire("hydrique_mailles")
       if (is.null(hm)) "voir hydrique_mailles.csv." else paste0(
         nrow(hm), " maille(s) SAFRAN recoupent l'emprise (hydrique_mailles.csv), donc très peu de limites de maille, ",
-        "bien moins que de limites de nœud de 1 km.") },
-    " Le choix entre GRASS, un réseau plus fin et une interpolation reste à décider (Pascal).")
+        "bien moins que de limites de nœud de 1 km.") })
 }
 ```
 

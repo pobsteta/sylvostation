@@ -455,6 +455,7 @@ if (!isTRUE(cfg$demo)) {
         interpolation = cfg$safran_interpolation, node_res = cfg$hydric_node_res_m,
         t_lapse = if (corr) t_lapse, alt_mailles = if (corr) alt_mailles)
       list(r = h, methode = attr(h, "methode"), ecart = attr(h, "ecart"),
+           param = attr(h, "parametres"),
            mailles = attr(h, "mailles"), repli = attr(h, "repli"))
     }),
 
@@ -866,9 +867,9 @@ if (!isTRUE(cfg$demo)) {
       taxref_version = cfg$taxref_version,
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
       methode_hydrique_carte = hydric_grid$methode, k_methode = solar_k$methode,
-      interp_noeuds = attr(hydric_grid$r, "parametres")$interp_noeuds,
-      interp_bord = attr(hydric_grid$r, "parametres")$interp_bord, dem_marge_m = p_dem_marge,
-      node_res = attr(hydric_grid$r, "parametres")$node_res,
+      interp_noeuds = hydric_grid$param$interp_noeuds,
+      interp_bord = hydric_grid$param$interp_bord, dem_marge_m = p_dem_marge,
+      node_res = hydric_grid$param$node_res,
       ru_origine = paste(sprintf("%s : %s mm, %s", ru_mailles$maille, round(ru_mailles$ru_mm),
                                  ru_mailles$origine), collapse = " ; "),
       n_controle = if (NROW(hydric_grid$ecart)) sum(hydric_grid$ecart$n_controle) else NA,
