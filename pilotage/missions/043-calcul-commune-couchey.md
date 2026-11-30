@@ -33,3 +33,13 @@
 ## L'Homme
 
 `dev`, worktree de sylvostation. L'orchestrateur de nemetonplateforme relit et prouve. Budget 5 $.
+
+
+## Rendu (dev, 2026-11-30)
+
+**Redite :** voir « Redite par l'agent » ci-dessus. **Commits :** voir `git log travail-couchey` (aucun push).
+
+- **Code INSEE :** Couchey = **21200**, vérifié dans Admin Express (WFS `ADMINEXPRESS-COG.LATEST:commune`, champ `code_insee`, `superficie_cadastrale` 1 270 ha, contour 1 267 ha, 1 103 habitants) ; `docs/referentiels.md` § 42.
+- **SER :** déduite du contour recoupé avec `ser_l93.zip` : **C20** « Plateaux calcaires du Nord-Est » (1 124 ha, 88,7 %) ; **le contour est aussi sur C51** « Saône, Bresse et Dombes » (143 ha, 11,3 %) : signalé par un avertissement et par `commune.csv`. GRECO C.
+- **Décisions prises à la place de Pascal (voies prudentes, réversibles) :** tampon `commune.buffer_m` propre (1 000 m, provisoire) au lieu du `buffer_m` global ; emprise = contour + tampon, **sans** recoupement avec la SER (le tampon déborde sur C51) ; SER retenue = la plus couverte ; seuil de signalement 1 % (provisoire) ; SAFRAN 2006-2025 pour la mémoire ; `config-couchey.yml` à côté de `config.yml` (qui reste l'emprise test D11 en démo).
+- **Hors dépôt :** sorties sous `data/sorties/C20/` (types.gpkg, types.tif, gradients.tif, incertitude.tif, hydrique.tif, CSV, `rapport.html`, `commune.csv`) ; copie de l'essai à 4 dalles sous `data/sorties_essai4/C20/`.

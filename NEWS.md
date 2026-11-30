@@ -5,6 +5,20 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 043 : emprise par commune, mode réel sur la GRECO C
+
+- **Nouveau :** `emprise: commune` dans `config.yml` (`commune: {insee, buffer_m}`) : contour Admin
+  Express par `get_commune()`, SER **déduite** du contour par `deduce_ser()` (un contour sur
+  plusieurs SER est signalé), `commune_extent()`, `commune_context()`, `write_commune_summary()`
+  (`commune.csv` à côté des sorties). `config-couchey.yml` ; clé `base:` de `read_config()` ;
+  variable `SYLVOSTATION_CONFIG` pour `_targets.R`.
+- **Corrections de mémoire et de réseau** (le mode réel n'avait jamais tourné sur une GRECO
+  entière autre que la D) : délai de téléchargement relevé à 3 600 s, reprise des lectures
+  SoilGrids, `read_safran()` en numérique, `.climat_mailles()`, `.t_mailles()`,
+  `.mailles_safran()`, interpolation bilinéaire du climat par poids creux, BILJOU aux placettes
+  par blocs, `soilgrids_cu()` par blocs ; mêmes valeurs, testées. Repli de `terra::toMemory()`
+  (terra < 1.8) ; tolérance de 1e-6 m sur la maille minimale du climat.
+
 ## Mission 039 : bioclimat et RU plus fins
 
 - **Changement d'interface :** `lateral_balance()` exige désormais `coef` (sans valeur par

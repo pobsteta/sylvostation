@@ -32,6 +32,7 @@
 
 ## Terminé
 
+- [043-calcul-commune-couchey](missions/043-calcul-commune-couchey.md) · cycle 5 · dev · rendue, à relire et à fusionner par l'orchestrateur de la plateforme ; emprise par commune (Couchey 21200, SER C20 déduite, contour aussi sur C51) ; mode réel en ligne sur la GRECO C, 61 dalles, 2 h 37, 20 types sur 2 495 ha de forêt, rien de validé (R² trophique 0,32, accord de la clé 0,37 contre 0,7)
 - 037d local contre régional ([fiche 037](missions/037-ancrages-gbif-bdforet.md)) · cycle 5 · dev · local remplace seulement si borne basse de l'IC du gain > 0,02, mêmes variables larges ; run réel : 2 ancrages, comparaison impossible, carte régionale gardée
 - [039-bioclimat-ru-fins](missions/039-bioclimat-ru-fins.md) · cycle 5 · dev · T corrigée par gradient SAFRAN (0,22 → 0,11 °C) ; bioclimat R² +0,08 à +0,10, hydrique +0,01 à +0,05 ; RU apprise 0,11-0,14 ; trophique sans climat ; suite 039b (mineurs, test hors ligne de la branche corrigée)
 - [040-table-lithologique](missions/040-table-lithologique.md) · cycle 5 · dev · non_classe dans les disques 155 → 10, placettes à classe dominante non_classe 296 → 0 ; R² trophique ≈ +0,01 (bruit) ; 42 formations gelées candidates pour Pascal
