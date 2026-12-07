@@ -7,6 +7,7 @@
 [![Site](https://img.shields.io/badge/site-pkgdown-blue)](https://pobsteta.github.io/sylvostation/)
 [![R](https://img.shields.io/badge/R-%E2%89%A5%204.1-276DC3)](https://www.r-project.org/)
 [![Licence : GPL-3](https://img.shields.io/badge/licence-GPL--3-blue)](LICENSE.md)
+![Méthode](https://img.shields.io/badge/m%C3%A9thode-Imp%C3%A9ratrice-8d6e63)
 
 Package R et pipeline `targets` qui produisent, pour une sylvoécorégion (SER) donnée
 par son seul code, un catalogue de stations forestières.
