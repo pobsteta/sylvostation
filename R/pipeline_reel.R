@@ -1392,8 +1392,8 @@ real_type_legend <- function(legend) {
 .entier <- function(x) format(as.numeric(x), scientific = FALSE, big.mark = "", trim = TRUE)
 
 # Entier avec espace insécable des milliers (19 128) et pourcentage à virgule décimale (29,6 %).
-.entier_fr <- function(x) format(as.numeric(x), scientific = FALSE, big.mark = " ", trim = TRUE)
-.pct_fr <- function(p) paste0(formatC(100 * p, format = "f", digits = 1, decimal.mark = ","), " %")
+.entier_fr <- function(x) format(as.numeric(x), scientific = FALSE, big.mark = "\u00a0", trim = TRUE)
+.pct_fr <- function(p) paste0(formatC(100 * p, format = "f", digits = 1, decimal.mark = ","), "\u00a0%")
 
 #' Tableau « état de preuve » du mode réel
 #'
