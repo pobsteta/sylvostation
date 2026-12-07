@@ -6,7 +6,7 @@
 
 **En une phrase :** apprendre les seuils des types sur le masque MHC > 5 m, puis les appliquer aux cellules du masque forêt fourni (celui de sylvigenese). Ainsi la typologie reste celle de Couchey et de D11, et presque toutes les cellules de forêt de Marsannay reçoivent un type.
 
-**Redite par l'agent :** _à compléter par l'agent avant d'agir._
+**Redite par l'agent :** apprendre les seuils des types sur le recouvrement du MHC > 5 m et du masque fourni, puis les appliquer à toutes les cellules du masque fourni (carte, gradients, incertitude), en signalant les cellules hors du domaine appris sans jamais les combler ni les retirer.
 
 ## Décision de Pascal (2026-12-07)
 

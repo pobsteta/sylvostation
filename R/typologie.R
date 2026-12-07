@@ -305,7 +305,10 @@ cluster_check <- function(gradients, k = 2:20, types = NULL, max_n = 1500L, seed
 #'
 #' Retient, parmi les cellules du masque d'application (`cells`, colonne `cell` = numéro de
 #' cellule du raster), celles que le masque d'apprentissage (MHC > 5 m) couvre : seules elles
-#' fixent les seuils (mission 201, ADR 0009). Sans masque d'apprentissage (`NULL`), toutes.
+#' fixent les seuils (mission 201, ADR 0009). Les seuils sont donc appris sur le
+#' **recouvrement** du MHC > 5 m et du masque d'application ; les cellules au MHC > 5 m hors du
+#' masque d'application (haies, parcs, jardins : arbres hors forêt) sont écartées
+#' volontairement (décision de Pascal, 2026-12-07). Sans masque d'apprentissage (`NULL`), toutes.
 #'
 #' @param cells Tableau des cellules du masque d'application (colonne `cell`).
 #' @param masque `SpatRaster` du masque d'apprentissage (couche `foret`, `NA` hors forêt) ou `NULL`.

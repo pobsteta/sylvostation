@@ -53,3 +53,22 @@ jeunes peuplements), dont la fiabilité est moindre ; leur part est publiée. Ri
 Retirer `forest_mask_fichier` de la configuration : les deux masques redeviennent le MHC. Pour
 revenir à l'option A, faire lire `forest` (au lieu de `forest_apprentissage`) par la cible
 `cells_apprentissage` dans `_targets.R`.
+
+## Ajout du 2026-12-07 — décision de Pascal (réponse « a ») : apprendre sur le recouvrement
+
+Les seuils sont appris sur le **recouvrement** du MHC > 5 m et du masque d'application (celui de
+sylvigenese), comme le code le fait : `learning_cells()` ne garde, parmi les cellules du masque
+d'application, que celles que le MHC > 5 m couvre. Les arbres hors forêt (haies, parcs,
+jardins), au MHC > 5 m mais hors du masque, sont **écartés volontairement** de l'apprentissage.
+Le calcul ne change pas.
+
+Chiffres de Marsannay-la-Côte (grille de 20 m, boîte de calcul) : 19 128 cellules d'apprentissage ;
+9 232 cellules au MHC > 5 m hors du masque, écartées. Sur la carte (polygone), 8 040 des 27 168
+cellules (29,6 %) sont hors du masque d'apprentissage.
+
+### Fusion des types rares
+
+`merge_rare()` (cible `merged`) compte les cellules du masque d'**application** (`cells`), non
+celles du masque d'apprentissage : un type n'est donc « rare » ou non que selon sa surface
+cartographiée. Le calcul n'est pas changé ; à revoir si Pascal veut un seuil de rareté fondé sur
+la seule surface d'apprentissage.

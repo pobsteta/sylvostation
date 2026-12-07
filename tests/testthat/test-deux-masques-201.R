@@ -47,16 +47,21 @@ test_that("learned_range et flag_out_of_domain : l'extrapolation est signalee, j
 
 test_that("evidence_table_real : la ligne 9 dit les deux masques et la part hors apprentissage", {
   base <- list(offline = TRUE, ser_code = "D11", n_tiles = 1, n_ifn = 100, gnss = FALSE,
-               reference = FALSE, forest_mask = TRUE, n_cells = 200, n_foret = 200,
+               reference = FALSE, forest_mask = TRUE, n_cells = 20000, n_foret = 20000,
                forest_fichier = "forest_mask.gpkg", forest_couche = "forest_mask",
-               n_apprentissage = 150, n_hors_apprentissage = 50, n_extrapolees = 4)
+               n_apprentissage = 15000, n_mhc_hors_masque = 9232, n_hors_apprentissage = 5000, n_extrapolees = 4)
   e <- evidence_table_real(base)
   d <- e$detail[startsWith(e[[1]], "9.")]
   expect_match(d, "masque d'APPLICATION", fixed = TRUE)
-  expect_match(d, "masque d'APPRENTISSAGE reste le MHC > 5 m", fixed = TRUE)
-  expect_match(d, "50 sur 200", fixed = TRUE)
-  expect_match(d, "25.0 %", fixed = TRUE)
-  expect_match(d, "dont 4 dont un gradient", fixed = TRUE)
+  expect_match(d, "RECOUVREMENT du MHC > 5 m", fixed = TRUE)
+  expect_match(d, "haies, parcs, jardins", fixed = TRUE)
+  expect_match(d, "5\u00a0000 sur 20\u00a0000", fixed = TRUE)
+  expect_match(d, "15\u00a0000 cellule(s) d'apprentissage", fixed = TRUE)
+  expect_match(d, "9\u00a0232 cellule(s) au MHC", fixed = TRUE)
+  expect_match(d, "25,0\u00a0%", fixed = TRUE)
+  expect_match(d, "dont 4 ont un gradient hors", fixed = TRUE)
+  e1 <- evidence_table_real(c(base[setdiff(names(base), "n_extrapolees")], list(n_extrapolees = 1)))
+  expect_match(e1$detail[startsWith(e1[[1]], "9.")], "dont 1 a un gradient hors", fixed = TRUE)
   # sans fichier : la ligne ne parle pas de deux masques
   e0 <- evidence_table_real(base[setdiff(names(base), c("forest_fichier", "forest_couche"))])
   expect_false(grepl("APPLICATION", e0$detail[startsWith(e0[[1]], "9.")], fixed = TRUE))

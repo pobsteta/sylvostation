@@ -937,6 +937,10 @@ if (!isTRUE(cfg$demo)) {
         sum(dp & domaine_cellules$extrapole)
       },
       n_apprentissage = nrow(cells_apprentissage),
+      # cellules au MHC > 5 m hors du masque d'application : ecartees des seuils (decision de Pascal, 2026-12-07)
+      n_mhc_hors_masque = if (is.null(forest_apprentissage) || is.null(p_forest_fichier)) NULL else
+        sum(!is.na(terra::values(forest_apprentissage[["foret"]], mat = FALSE)) &
+              is.na(terra::values(forest[["foret"]], mat = FALSE))),
       n_cells_boite = nrow(cells), decoupe_polygone = !is.null(emprise_masque),
       n_types = nrow(type_legend_sortie),
       key = !is.null(key), gnss = !is.null(gnss_validation), reference = !is.null(src$reference),
