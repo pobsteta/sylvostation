@@ -405,6 +405,15 @@ Typologie, caractérisation et clé
 - [`default_thresholds()`](https://pobsteta.github.io/sylvostation/reference/default_thresholds.md)
   : Seuils provisoires de discrétisation des gradients
 
+- [`learning_cells()`](https://pobsteta.github.io/sylvostation/reference/learning_cells.md)
+  : Cellules du masque d'apprentissage
+
+- [`learned_range()`](https://pobsteta.github.io/sylvostation/reference/learned_range.md)
+  : Étendue apprise des gradients (domaine d'apprentissage)
+
+- [`flag_out_of_domain()`](https://pobsteta.github.io/sylvostation/reference/flag_out_of_domain.md)
+  : Signaler les cellules hors du domaine d'apprentissage
+
 - [`discretise()`](https://pobsteta.github.io/sylvostation/reference/discretise.md)
   : Discrétiser les gradients en classes et former les types
 

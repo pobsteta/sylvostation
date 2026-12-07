@@ -41,6 +41,13 @@
 <h2 class="pkg-version" data-toc-text="2026.11.0" id="sylvostation-2026110-développement">sylvostation 2026.11.0 (développement)<a class="anchor" aria-label="anchor" href="#sylvostation-2026110-d%C3%A9veloppement"></a></h2>
 <p>Versionnage calendaire <code>AAAA.MM.N</code> : voir <code>README.md</code> (« Versions et releases ») et <code>docs/adr/0005-version-calendaire-release-automatique.md</code>. Le <code>N</code> de <code>DESCRIPTION</code> reste à 0 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le changelog de chaque release est généré à partir des commits depuis le tag précédent.</p>
 <div class="section level3">
+<h3 id="mission--deux-masques-seuils-appris-sur-le-mhc--m-adr-2026-11-0">Mission 201 : deux masques, seuils appris sur le MHC &gt; 5 m (ADR 0009)<a class="anchor" aria-label="anchor" href="#mission--deux-masques-seuils-appris-sur-le-mhc--m-adr-2026-11-0"></a></h3>
+<ul><li>
+<strong>Nouveau :</strong> masque d’<strong>apprentissage</strong> (MHC &gt; 5 m, cible <code>forest_apprentissage</code>) pour les seuils, masque d’<strong>application</strong> (<code>forest_mask_fichier</code> s’il existe, sinon le MHC) pour la carte, les gradients et l’incertitude. <code><a href="../reference/learning_cells.html">learning_cells()</a></code>, <code><a href="../reference/learned_range.html">learned_range()</a></code>, <code><a href="../reference/flag_out_of_domain.html">flag_out_of_domain()</a></code> ; couches <code>extrapole</code> et <code>hors_masque_apprentissage</code> dans <code>incertitude.tif</code> ; ligne 9 de l’état de preuve : les deux masques et la part des cellules hors apprentissage.</li>
+<li>
+<strong>Inchangé :</strong> sans <code>forest_mask_fichier</code>, résultat identique (test de non-régression).</li>
+</ul></div>
+<div class="section level3">
 <h3 id="mission--carte-de-station-de-marsannay-la-côte-2026-11-0">Mission 195 : carte de station de Marsannay-la-Côte<a class="anchor" aria-label="anchor" href="#mission--carte-de-station-de-marsannay-la-c%C3%B4te-2026-11-0"></a></h3>
 <ul><li>
 <strong>Nouveau :</strong> emprise lue dans un fichier (<code>commune: {insee, buffer_m, fichier, couche}</code> ; <code>get_commune(layer =)</code>), masque forestier fourni en fichier (<code>forest_mask_fichier</code>, <code>forest_mask_couche</code>, <code><a href="../reference/forest_mask_file.html">forest_mask_file()</a></code>) qui prime sur le MHC &gt; 5 m, <code>config-marsannay.yml</code>, <code>tests/testthat/setup.R</code> (<code>TAR_ASK = "false"</code>).</li>
