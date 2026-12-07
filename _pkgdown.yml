@@ -179,6 +179,9 @@ reference:
   - title: "8. Typologie, caractérisation et clé"
     contents:
       - default_thresholds
+      - learning_cells
+      - learned_range
+      - flag_out_of_domain
       - discretise
       - merge_rare
       - apply_merges

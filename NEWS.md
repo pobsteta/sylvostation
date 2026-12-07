@@ -5,6 +5,15 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 201 : deux masques, seuils appris sur le MHC > 5 m (ADR 0009)
+
+- **Nouveau :** masque d'**apprentissage** (MHC > 5 m, cible `forest_apprentissage`) pour les
+  seuils, masque d'**application** (`forest_mask_fichier` s'il existe, sinon le MHC) pour la carte,
+  les gradients et l'incertitude. `learning_cells()`, `learned_range()`, `flag_out_of_domain()` ;
+  couches `extrapole` et `hors_masque_apprentissage` dans `incertitude.tif` ; ligne 9 de l'état de
+  preuve : les deux masques et la part des cellules hors apprentissage.
+- **Inchangé :** sans `forest_mask_fichier`, résultat identique (test de non-régression).
+
 ## Mission 195 : carte de station de Marsannay-la-Côte
 
 - **Nouveau :** emprise lue dans un fichier (`commune: {insee, buffer_m, fichier, couche}` ;

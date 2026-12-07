@@ -32,6 +32,8 @@
 
 ## Terminé
 
+- [201-sylvostation-seuils-mhc-masque-sylvigenese](missions/201-sylvostation-seuils-mhc-masque-sylvigenese.md) · dev · rendue ; deux masques (ADR 0009) : seuils appris sur le MHC > 5 m, appliqués au masque de sylvigenese ; rien de validé
+
 - [195-sylvostation-marsannay](missions/195-sylvostation-marsannay.md) · dev · rendue ; Marsannay-la-Côte, emprise `aoi` lue en fichier, SER C20 (99,6 %), masque forestier de sylvigenese ; 20 types, 175 cellules de forêt sur 17 335 sans type (1,0 %) ; rien de validé (accord de la clé 0,419 contre 0,7)
 - [043-calcul-commune-couchey](missions/043-calcul-commune-couchey.md) · cycle 5 · dev · rendue, à relire et à fusionner par l'orchestrateur de la plateforme ; emprise par commune (Couchey 21200, SER C20 déduite, contour aussi sur C51) ; mode réel en ligne sur la GRECO C, 61 dalles, GRASS 8.3.2 (r.sun réel, MRVBF calculé) ; 22 types sur 1 906 ha (livrables découpés sur le polygone de l'emprise), interpolation entre nœuds (poids renormalisés) et MNT élargi faits, rien de validé (R² trophique 0,32, accord de la clé 0,36 contre 0,7)
 - 037d local contre régional ([fiche 037](missions/037-ancrages-gbif-bdforet.md)) · cycle 5 · dev · local remplace seulement si borne basse de l'IC du gain > 0,02, mêmes variables larges ; run réel : 2 ancrages, comparaison impossible, carte régionale gardée

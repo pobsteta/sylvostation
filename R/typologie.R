@@ -300,3 +300,72 @@ cluster_check <- function(gradients, k = 2:20, types = NULL, max_n = 1500L, seed
        clusters = fits[[best]]$clustering, rows = rows,
        ari = ari_k[best], ari_par_k = stats::setNames(ari_k, k))
 }
+
+#' Cellules du masque d'apprentissage
+#'
+#' Retient, parmi les cellules du masque d'application (`cells`, colonne `cell` = numéro de
+#' cellule du raster), celles que le masque d'apprentissage (MHC > 5 m) couvre : seules elles
+#' fixent les seuils (mission 201, ADR 0009). Sans masque d'apprentissage (`NULL`), toutes.
+#'
+#' @param cells Tableau des cellules du masque d'application (colonne `cell`).
+#' @param masque `SpatRaster` du masque d'apprentissage (couche `foret`, `NA` hors forêt) ou `NULL`.
+#' @return Le sous-tableau de `cells`.
+#' @examples
+#' m <- terra::rast(nrows = 2, ncols = 2, vals = c(1, NA, 1, NA))
+#' names(m) <- "foret"
+#' learning_cells(data.frame(cell = 1:4, trophic = 1:4), m)
+#' @export
+learning_cells <- function(cells, masque) {
+  if (is.null(masque)) return(cells)
+  dans <- which(!is.na(terra::values(masque[["foret"]], mat = FALSE)))
+  cells[cells$cell %in% dans, , drop = FALSE]
+}
+
+#' Étendue apprise des gradients (domaine d'apprentissage)
+#'
+#' Minimum et maximum de chaque gradient sur les cellules du **masque d'apprentissage**
+#' (mission 201, ADR 0009). Sert à reconnaître les cellules du masque d'application dont un
+#' gradient sort de ce qui a servi à fixer les seuils.
+#'
+#' @param gradients Tableau de gradients des cellules du masque d'apprentissage.
+#' @param grad Noms des gradients (défaut : tous les gradients numériques).
+#' @return Une matrice `2 x n` (lignes `min`, `max`), colonnes nommées par gradient.
+#' @examples
+#' learned_range(data.frame(trophic = c(1, 3), hydric = c(-1, 2)))
+#' @export
+learned_range <- function(gradients, grad = NULL) {
+  g <- .drop_geom(gradients)
+  if (is.null(grad)) grad <- names(g)[vapply(g, is.numeric, NA)]
+  absents <- setdiff(grad, names(g))
+  if (length(absents)) stop("Gradients absents : ", paste(absents, collapse = ", "), ".", call. = FALSE)
+  if (!nrow(g)) stop("Aucune cellule dans le masque d'apprentissage.", call. = FALSE)
+  m <- vapply(grad, function(n) range(g[[n]], na.rm = TRUE), numeric(2))
+  dimnames(m) <- list(c("min", "max"), grad)
+  m
+}
+
+#' Signaler les cellules hors du domaine d'apprentissage
+#'
+#' Une cellule est **extrapolée** si au moins un de ses gradients est hors de l'étendue
+#' apprise ([learned_range()]). Elle reçoit quand même son type par les seuils : elle est
+#' seulement signalée, jamais comblée ni retirée.
+#'
+#' @param gradients Tableau de gradients des cellules à qualifier.
+#' @param domaine Étendue apprise (sortie de [learned_range()]).
+#' @return Un `data.frame` : une colonne logique `hors_<gradient>` par gradient du domaine et
+#'   `extrapole` (au moins un gradient hors de l'étendue). Une valeur manquante donne `NA`
+#'   pour son gradient et ne compte pas dans `extrapole`.
+#' @examples
+#' d <- learned_range(data.frame(trophic = c(1, 3)))
+#' flag_out_of_domain(data.frame(trophic = c(0, 2, 4)), d)
+#' @export
+flag_out_of_domain <- function(gradients, domaine) {
+  g <- .drop_geom(gradients)
+  absents <- setdiff(colnames(domaine), names(g))
+  if (length(absents)) stop("Gradients absents : ", paste(absents, collapse = ", "), ".", call. = FALSE)
+  h <- lapply(colnames(domaine), function(n) g[[n]] < domaine["min", n] | g[[n]] > domaine["max", n])
+  names(h) <- paste0("hors_", colnames(domaine))
+  out <- as.data.frame(h)
+  out$extrapole <- Reduce(`|`, lapply(out, function(x) x %in% TRUE))
+  out
+}
