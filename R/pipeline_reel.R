@@ -1473,13 +1473,13 @@ evidence_table_real <- function(f) {
                          "(seuil provisoire), c'est le masque d'APPLICATION (carte, gradients, incertitude). ",
                          "Le masque d'APPRENTISSAGE reste le MHC > 5 m : il fixe les seuils",
                          if (!is.null(g("n_apprentissage", NULL))) paste0(
-                           " (", .entier(g("n_apprentissage")), " cellule(s) de la boîte). Cellules du polygone ",
+                           " (", .entier(g("n_apprentissage")), " cellule(s) de la bo\u00eete). Cellules du polygone ",
                            "hors du masque d'apprentissage : ", .entier(g("n_hors_apprentissage")), " sur ",
-                           .entier(g("n_cells")), " cartographiées (",
+                           .entier(g("n_cells")), " cartographi\u00e9es (",
                            sprintf("%.1f %%", 100 * g("n_hors_apprentissage") / g("n_cells")), "), dont ",
-                           .entier(g("n_extrapolees")), " dont un gradient sort de l'étendue apprise ",
-                           "(extrapolées : typées par les seuils, signalées dans incertitude.tif, jamais ",
-                           "comblées). ") else ". "),
+                           .entier(g("n_extrapolees")), " dont un gradient sort de l'\u00e9tendue apprise ",
+                           "(extrapol\u00e9es : typ\u00e9es par les seuils, signal\u00e9es dans incertitude.tif, jamais ",
+                           "combl\u00e9es). ") else ". "),
              if (!is.na(g("n_foret"))) paste0(g("n_foret"), " cellule(s) dans le masque, ", g("n_cells"),
                " cart", "ographi\u00e9e(s)", if (g("n_foret") > g("n_cells")) paste0(" (", g("n_foret") - g("n_cells"),
                " sans valeur de gradient : k de r.sun absent sur les bords du MNT ou pr\u00e8s d'un trou, hors de la carte et des surfaces)") else "", ".")
