@@ -1,0 +1,35 @@
+# Calcul en mode reel sur toute l'emprise `aoi` de sylvigenese pour Marsannay-la-Cote (mission 195).
+# Reprend config.yml (cle `base`) et repete les surcharges de config-couchey.yml (tichy_path,
+# departements BD Charm-50, annees SAFRAN) : pas de base a deux niveaux. Les fichiers de
+# sylvigenese sont lus (jamais ecrits) sous la variable d'environnement SYLVIGENESE_DIR
+# (dossier du depot sylvigenese, par exemple ~/dev/sylvigenese). Lancement :
+#   SYLVIGENESE_DIR=~/dev/sylvigenese SYLVOSTATION_CONFIG=config-marsannay.yml Rscript -e 'devtools::load_all(); targets::tar_make(store = "data/marsannay/_targets", callr_function = NULL)'
+# L'emprise est lue en LECTURE SEULE dans le fichier de sylvigenese : le polygone `aoi` est
+# deja (commune + tampon de 1 000 m) inter emprise du LiDAR HD, donc aucun tampon de plus.
+base: config.yml
+demo: false
+offline: false
+emprise: commune
+# Toutes les dalles de l'emprise (61). L essai court de la mission 043 etait max_tiles: 4.
+max_tiles: null
+# Classeur Zenodo de Tichy et al. (2023), telecharge le 2026-11-29 (MD5 verifie, referentiels 14).
+tichy_path: data/cache/Indicator.values-tables-2022-11-07-Zenodo.v2.xlsx
+# Departements BD Charm-50 (CHOIX PROVISOIRE, sans source) sous les placettes IFN de la GRECO C : les 16 qui en portent au moins
+# 800 (decompte du 2026-11-29 ; les autres departements ne sont pas lus, leurs placettes sont
+# retirees de l'apprentissage et comptees : litho_min_cover).
+bdcharm_departements: ["021", "052", "055", "070", "054", "008", "057", "038", "089", "071", "088", "001", "039", "025", "067", "068"]
+# SAFRAN sur 20 ans au lieu de 30 : lues sur toute l'emprise des placettes IFN de la GRECO C
+# (382 x 566 km), les 30 annees (2,7 Go en memoire, double a la jonction) ont fait tuer le
+# processus par le noyau (code 137, deux essais, 2026-11-29). Provisoire, a verifier.
+safran_annees: [2006, 2025]
+# La GRECO C n'a pas ete calibree (mission 035 : GRECO D) : rien n'est valide.
+commune:
+  insee: "21390"
+  buffer_m: 0
+  fichier: "${SYLVIGENESE_DIR}/data/marsannay/inputs/aoi.gpkg"
+  couche: aoi
+# Masque forestier de sylvigenese (lecture seule) : le masque MHC > 5 m de sylvostation laissait
+# 5 141 des 17 335 cellules de 25 m de la foret de sylvigenese sans type (29,7 %), la couche etant
+# plus large que le couvert > 5 m. Ce masque prime sur le MHC (forest_mask_file, mission 195).
+forest_mask_fichier: "${SYLVIGENESE_DIR}/data/marsannay/inputs/forest_mask.gpkg"
+forest_mask_couche: forest_mask

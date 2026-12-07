@@ -174,7 +174,8 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
     }
     s <- list(
       ser = list(source = "download", path = NULL),
-      commune = list(source = "wfs", path = NULL),
+      commune = if (is.null(cfg$commune$fichier)) list(source = "wfs", path = NULL) else
+        list(source = "file", path = cfg$commune$fichier),
       laz = NULL,
       hydro = list(source = "wfs", path = NULL),
       geol = list(urls = sprintf(.URL_BDCHARM, cfg$bdcharm_departements)),
@@ -653,6 +654,40 @@ forest_mask <- function(files, grid, height = 5, min_share = 0.5) {
   part <- terra::resample(part, grid, method = "near")
   rens <- terra::resample(rens, grid, method = "near")
   foret <- terra::ifel(!is.na(part) & part >= min_share & rens >= 0.5, 1, NA)
+  out <- c(foret, part)
+  names(out) <- c("foret", "part_couvert")
+  out
+}
+
+#' Masque forestier lu dans un fichier de polygones
+#'
+#' Variante de [forest_mask()] (mission 195) pour une zone dont le masque forestier est fourni
+#' (polygones, EPSG:2154) : une cellule de `grid` est forestière si les polygones en couvrent au
+#' moins `min_share`. Ne lit aucune hauteur : le masque fourni prime sur le MHC. Le fichier est
+#' lu, jamais écrit.
+#'
+#' @param path Fichier de polygones (GeoPackage).
+#' @param grid `SpatRaster` modèle (EPSG:2154).
+#' @param layer Couche à lire (`NULL` : la première).
+#' @param min_share Part minimale de la cellule couverte (0,5, provisoire).
+#' @return Un `SpatRaster` sur `grid` : `foret` (1 ou `NA`) et `part_couvert` (0 à 1).
+#' @examples
+#' f <- tempfile(fileext = ".gpkg")
+#' p <- sf::st_sfc(sf::st_polygon(list(rbind(c(846000, 6686000), c(846100, 6686000), c(846100, 6686100),
+#'                                           c(846000, 6686100), c(846000, 6686000)))),
+#'                 crs = 2154)
+#' sf::st_write(sf::st_sf(synthetic = TRUE, geometry = p), f, quiet = TRUE)
+#' forest_mask_file(f, build_grid(c(846000, 6686000, 846200, 6686100), 20))
+#' @export
+forest_mask_file <- function(path, grid, layer = NULL, min_share = 0.5) {
+  assert_crs_2154(grid)
+  if (!file.exists(path)) stop("Masque forestier introuvable : ", path, call. = FALSE)
+  v <- if (is.null(layer)) terra::vect(path) else terra::vect(path, layer = layer)
+  if (terra::crs(v) == "" || !isTRUE(sf::st_crs(terra::crs(v)) == sf::st_crs(2154))) {
+    stop("Le masque forestier doit \u00eatre en EPSG:2154.", call. = FALSE)
+  }
+  part <- terra::rasterize(v, grid, cover = TRUE, background = 0)
+  foret <- terra::ifel(part >= min_share, 1, NA)
   out <- c(foret, part)
   names(out) <- c("foret", "part_couvert")
   out
@@ -1426,9 +1461,16 @@ evidence_table_real <- function(f) {
       if (isTRUE(g("soils"))) "Couches de soil_paths empil\u00e9es sur la grille." else
         "Aucune couche de sols fournie (cl\u00e9 soil_paths absente) ; GlobalSoilMap introuvable (r\u00e9f\u00e9rentiels \u00a7 18).",
       dans = if (isTRUE(g("soils"))) "oui" else "non"),
-    e("9. Masque forestier (MHC > 5 m)", if (isTRUE(g("forest_mask"))) reel else "non ex\u00e9cut\u00e9",
-      paste0("Cellule ", maille, " foresti\u00e8re si au moins la moiti\u00e9 de ses pixels du MHC d\u00e9passe 5 m ",
-             "(seuil provisoire) ; BD For\u00eat non branch\u00e9e. ",
+    e(paste0("9. Masque forestier (", if (is.null(g("forest_fichier", NULL))) "MHC > 5 m" else
+               paste0("fichier ", g("forest_fichier"), if (!is.null(g("forest_couche", NULL))) paste0(", couche ", g("forest_couche")) else ""), ")"),
+      if (isTRUE(g("forest_mask"))) reel else "non ex\u00e9cut\u00e9",
+      paste0(if (is.null(g("forest_fichier", NULL)))
+               paste0("Cellule ", maille, " foresti\u00e8re si au moins la moiti\u00e9 de ses pixels du MHC d\u00e9passe 5 m ",
+                      "(seuil provisoire) ; BD For\u00eat non branch\u00e9e. ")
+             else paste0("Masque fourni en fichier (", g("forest_fichier"),
+                         if (!is.null(g("forest_couche", NULL))) paste0(", couche ", g("forest_couche")) else "",
+                         ") : cellule ", maille, " foresti\u00e8re si ses polygones la couvrent \u00e0 moiti\u00e9 ou plus ",
+                         "(seuil provisoire) ; le MHC n'est pas lu pour le masque. "),
              if (!is.na(g("n_foret"))) paste0(g("n_foret"), " cellule(s) dans le masque, ", g("n_cells"),
                " cart", "ographi\u00e9e(s)", if (g("n_foret") > g("n_cells")) paste0(" (", g("n_foret") - g("n_cells"),
                " sans valeur de gradient : k de r.sun absent sur les bords du MNT ou pr\u00e8s d'un trou, hors de la carte et des surfaces)") else "", ".")

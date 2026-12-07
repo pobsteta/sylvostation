@@ -78,6 +78,7 @@ reference:
       - get_hydro_network
       - height_above_network
       - forest_mask
+      - forest_mask_file
       - solar_factor
       - lateral_balance
   - title: "3. Géologie et sols"

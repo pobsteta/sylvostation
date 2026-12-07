@@ -32,6 +32,7 @@
 
 ## Terminé
 
+- [195-sylvostation-marsannay](missions/195-sylvostation-marsannay.md) · dev · rendue ; Marsannay-la-Côte, emprise `aoi` lue en fichier, SER C20 (99,6 %), masque forestier de sylvigenese ; 20 types, 175 cellules de forêt sur 17 335 sans type (1,0 %) ; rien de validé (accord de la clé 0,419 contre 0,7)
 - [043-calcul-commune-couchey](missions/043-calcul-commune-couchey.md) · cycle 5 · dev · rendue, à relire et à fusionner par l'orchestrateur de la plateforme ; emprise par commune (Couchey 21200, SER C20 déduite, contour aussi sur C51) ; mode réel en ligne sur la GRECO C, 61 dalles, GRASS 8.3.2 (r.sun réel, MRVBF calculé) ; 22 types sur 1 906 ha (livrables découpés sur le polygone de l'emprise), interpolation entre nœuds (poids renormalisés) et MNT élargi faits, rien de validé (R² trophique 0,32, accord de la clé 0,36 contre 0,7)
 - 037d local contre régional ([fiche 037](missions/037-ancrages-gbif-bdforet.md)) · cycle 5 · dev · local remplace seulement si borne basse de l'IC du gain > 0,02, mêmes variables larges ; run réel : 2 ancrages, comparaison impossible, carte régionale gardée
 - [039-bioclimat-ru-fins](missions/039-bioclimat-ru-fins.md) · cycle 5 · dev · T corrigée par gradient SAFRAN (0,22 → 0,11 °C) ; bioclimat R² +0,08 à +0,10, hydrique +0,01 à +0,05 ; RU apprise 0,11-0,14 ; trophique sans climat ; suite 039b (mineurs, test hors ligne de la branche corrigée)

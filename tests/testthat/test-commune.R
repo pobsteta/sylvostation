@@ -201,3 +201,57 @@ test_that("write_commune_summary : une ligne par SER, la SER retenue et le signa
   expect_equal(unique(x$insee), "21200")
   expect_error(write_commune_summary(list(), d), "commune_context")
 })
+
+# --- Emprise fournie en fichier (mission 195) ------------------------------------------
+test_that("get_commune : une couche `aoi` d'un fichier (commune_code, commune_nom) est lue, en Lambert-93", {
+  # jeu fabrique (synth_, synthetic = TRUE) : rectangle de 6 km x 5 km, deux couches
+  d <- withr::local_tempdir()
+  f <- file.path(d, "synth_aoi.gpkg")
+  poly <- sf::st_sfc(sf::st_polygon(list(rbind(c(846000, 6686000), c(852000, 6686000),
+                       c(852000, 6691000), c(846000, 6691000), c(846000, 6686000)))), crs = 2154)
+  aoi <- sf::st_sf(commune_code = "21390", commune_nom = "Synth", synthetic = TRUE, geometry = poly)
+  sf::st_write(aoi, f, layer = "aoi", quiet = TRUE)
+  sf::st_write(sf::st_buffer(aoi, 500), f, layer = "autre", quiet = TRUE)
+  com <- get_commune("21390", source = "file", path = f, layer = "aoi")
+  expect_equal(sf::st_crs(com)$epsg, 2154L)
+  expect_equal(as.numeric(sf::st_area(com)) / 1e4, 3000)   # couche aoi, pas la couche autre
+  # un point connu (849 000 E ; 6 688 000 N) tombe dans l'emprise, un point 1 km a l'ouest non
+  pts <- sf::st_sfc(sf::st_point(c(849000, 6688000)), sf::st_point(c(845000, 6688000)), crs = 2154)
+  expect_equal(lengths(sf::st_intersects(pts, commune_extent(com))), c(1L, 0L))
+  expect_error(get_commune("21999", source = "file", path = f, layer = "aoi"), "absente")
+})
+
+test_that("read_config : commune$fichier doit exister, commune$couche est du texte", {
+  base <- c('ser_code: "D11"',
+            "emprise_test: {xmin: 1007000, ymin: 6790000, xmax: 1022000, ymax: 6805000, crs: 2154}",
+            "buffer_m: 5000", "resolution_m: 20", "crs: 2154", "data_dir: data",
+            "laz_dir: data/laz", "out_dir: data/sorties", "ifn_precision_m: 700")
+  ecrire <- function(extra) {
+    f <- withr::local_tempfile(fileext = ".yml", .local_envir = parent.frame())
+    writeLines(c(base, extra), f)
+    f
+  }
+  expect_error(read_config(ecrire(c("emprise: commune",
+    'commune: {insee: "21390", fichier: "nulle_part.gpkg"}'))), "fichier existant")
+  ok <- withr::local_tempfile(fileext = ".gpkg"); file.create(ok)
+  cfg <- read_config(ecrire(c("emprise: commune",
+    sprintf('commune: {insee: "21390", buffer_m: 0, fichier: "%s", couche: aoi}', ok))))
+  expect_equal(cfg$commune$couche, "aoi")
+  expect_equal(cfg$commune$buffer_m, 0)
+  expect_error(read_config(ecrire(c("emprise: commune",
+    sprintf('commune: {insee: "21390", fichier: "%s", couche: 3}', ok)))), "nom de couche")
+})
+
+test_that("forest_mask_file : une cellule est forestiere si le polygone la couvre a moitie ou plus", {
+  f <- withr::local_tempfile(fileext = ".gpkg")      # jeu fabrique, synthetic = TRUE
+  p <- sf::st_sfc(sf::st_polygon(list(rbind(c(846000, 6686000), c(846050, 6686000), c(846050, 6686100),
+                                            c(846000, 6686100), c(846000, 6686000)))), crs = 2154)
+  sf::st_write(sf::st_sf(synthetic = TRUE, geometry = p), f, quiet = TRUE)
+  g <- build_grid(c(xmin = 846000, ymin = 6686000, xmax = 846100, ymax = 6686100), 20)
+  m <- forest_mask_file(f, g)
+  expect_equal(names(m), c("foret", "part_couvert"))
+  # point connu : (846010 E ; 6686010 N) dans le polygone, (846090 E ; 6686010 N) hors du polygone
+  v <- terra::extract(m$foret, cbind(c(846010, 846090), c(6686010, 6686010)))[, 1]
+  expect_equal(v, c(1, NA))
+  expect_error(forest_mask_file("nulle_part.gpkg", g), "introuvable")
+})

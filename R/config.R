@@ -197,6 +197,18 @@ read_config <- function(path = "config.yml") {
   if (!is.numeric(cfg$lidar_buffer_m) || length(cfg$lidar_buffer_m) != 1L || cfg$lidar_buffer_m < 0) {
     stop("`lidar_buffer_m` doit \u00eatre un nombre >= 0.", call. = FALSE)
   }
+  if (!is.null(cfg$forest_mask_fichier)) cfg$forest_mask_fichier <- .expand_env(cfg$forest_mask_fichier)
+  if (!is.null(cfg$forest_mask_couche) &&
+      (!is.character(cfg$forest_mask_couche) || length(cfg$forest_mask_couche) != 1L ||
+       is.na(cfg$forest_mask_couche))) {
+    stop("`forest_mask_couche` doit \u00eatre un nom de couche (texte).", call. = FALSE)
+  }
+  if (!is.null(cfg$forest_mask_fichier) &&
+      (!is.character(cfg$forest_mask_fichier) || length(cfg$forest_mask_fichier) != 1L ||
+       !file.exists(cfg$forest_mask_fichier))) {
+    stop("`forest_mask_fichier` doit d\u00e9signer un fichier existant (masque forestier, polygones).",
+         call. = FALSE)
+  }
   if (!is.numeric(cfg$forest_height_m) || length(cfg$forest_height_m) != 1L ||
       cfg$forest_height_m <= 0) {
     stop("`forest_height_m` doit \u00eatre un nombre > 0.", call. = FALSE)
@@ -323,6 +335,19 @@ read_config <- function(path = "config.yml") {
       stop("`commune$buffer_m` doit \u00eatre un nombre positif ou nul (m\u00e8tres).", call. = FALSE)
     }
   }
+  # Chemins avec variable d'environnement (mission 195) : `${SYLVIGENESE_DIR}/data/...`
+  if (!is.null(cfg$commune$fichier)) cfg$commune$fichier <- .expand_env(cfg$commune$fichier)
+  # Emprise fournie en fichier (mission 195) : `commune$fichier` (GeoPackage, EPSG:2154) et
+  # `commune$couche`, a la place du contour Admin Express (WFS).
+  if (!is.null(cfg$commune$fichier)) {
+    f <- cfg$commune$fichier
+    if (!is.character(f) || length(f) != 1L || !file.exists(f)) {
+      stop("`commune$fichier` doit d\u00e9signer un fichier existant : ", format(f), call. = FALSE)
+    }
+    if (!is.null(cfg$commune$couche) && (!is.character(cfg$commune$couche) || length(cfg$commune$couche) != 1L)) {
+      stop("`commune$couche` doit \u00eatre un nom de couche (texte).", call. = FALSE)
+    }
+  }
   if (identical(cfg$emprise, "commune") && is.null(cfg$commune)) {
     stop("`emprise: commune` exige la cl\u00e9 `commune` (insee, buffer_m).", call. = FALSE)
   }
@@ -359,4 +384,21 @@ read_config <- function(path = "config.yml") {
     stop("`soil_paths` doit \u00eatre une liste de chemins ou absent.", call. = FALSE)
   }
   cfg
+}
+
+# Remplace ${VAR} par la variable d'environnement VAR (mission 195) ; erreur si elle est absente.
+# Les chemins des fichiers fournis (emprise, masque forestier) ne sont pas ecrits en dur.
+.expand_env <- function(x) {
+  if (!is.character(x) || length(x) != 1L || is.na(x)) return(x)
+  m <- regmatches(x, gregexpr("\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}", x))[[1]]
+  for (v in unique(m)) {
+    nom <- substr(v, 3L, nchar(v) - 1L)
+    val <- Sys.getenv(nom, unset = NA)
+    if (is.na(val) || !nzchar(val)) {
+      stop("La variable d'environnement `", nom, "` (utilis\u00e9e dans config) n'est pas d\u00e9finie.",
+           call. = FALSE)
+    }
+    x <- gsub(v, val, x, fixed = TRUE)
+  }
+  x
 }

@@ -1093,3 +1093,68 @@ test_that("calibration_counts : entonnoir des effectifs, chute a l'etape climat 
   r0 <- calibration_counts(ifn, g, list(trophic = 2, hydric = 1))
   expect_false(any(grepl("lithologie|apprentissage trophique", r0$etape)))
 })
+
+# --- Mission 195 : emprise et masque fournis en fichier -----------------------------------
+test_that("real_sources : commune$fichier donne la source `file` (en ligne), sinon WFS", {
+  tichy <- withr::local_tempfile(fileext = ".xlsx"); file.create(tichy)
+  # le classeur factice n'est pas lisible : on neutralise seulement le controle `synthetic`
+  testthat::local_mocked_bindings(assert_not_synthetic = function(p, cle) p)
+  g <- withr::local_tempfile(fileext = ".gpkg"); file.create(g)
+  en_ligne <- list(offline = FALSE, ifn_archive_url = "https://exemple.invalid/a.zip",
+                   taxref_url = "https://exemple.invalid/TAXREF_v18.zip", tichy_path = tichy,
+                   emprise = "commune")
+  s <- real_sources(do.call(cfg_reel, c(en_ligne, list(commune = list(insee = "21390", fichier = g)))))
+  expect_equal(s$commune$source, "file")
+  expect_equal(s$commune$path, g)
+  s2 <- real_sources(do.call(cfg_reel, c(en_ligne, list(commune = list(insee = "21390")))))
+  expect_equal(s2$commune$source, "wfs")
+})
+
+test_that("read_config : forest_mask_fichier, forest_mask_couche et ${VAR} dans les chemins", {
+  d <- withr::local_tempdir()
+  g <- file.path(d, "masque.gpkg"); file.create(g)
+  expect_equal(cfg_reel(forest_mask_fichier = g, forest_mask_couche = "foret")$forest_mask_fichier, g)
+  expect_error(cfg_reel(forest_mask_fichier = file.path(d, "absent.gpkg")), "forest_mask_fichier")
+  expect_error(cfg_reel(forest_mask_fichier = g, forest_mask_couche = 3), "forest_mask_couche")
+  expect_error(cfg_reel(forest_mask_fichier = g, forest_mask_couche = c("a", "b")), "forest_mask_couche")
+  withr::local_envvar(SYLVIGENESE_DIR_TEST = d)
+  expect_equal(cfg_reel(forest_mask_fichier = "${SYLVIGENESE_DIR_TEST}/masque.gpkg")$forest_mask_fichier, g)
+  expect_equal(cfg_reel(emprise = "commune", commune = list(insee = "21390",
+                 fichier = "${SYLVIGENESE_DIR_TEST}/masque.gpkg"))$commune$fichier, g)
+  withr::local_envvar(SYLVIGENESE_DIR_TEST = NA)
+  expect_error(cfg_reel(forest_mask_fichier = "${SYLVIGENESE_DIR_TEST}/masque.gpkg"),
+               "SYLVIGENESE_DIR_TEST")
+})
+
+test_that("forest_mask_file : argument layer et CRS different de 2154 refuse", {
+  d <- withr::local_tempdir()
+  f <- file.path(d, "synth_masque.gpkg")                 # jeu fabrique, synthetic = TRUE
+  carre <- function(x0, y0) sf::st_polygon(list(rbind(c(x0, y0), c(x0 + 100, y0),
+                           c(x0 + 100, y0 + 100), c(x0, y0 + 100), c(x0, y0))))
+  a <- sf::st_sf(synthetic = TRUE, geometry = sf::st_sfc(carre(846000, 6686000), crs = 2154))
+  b <- sf::st_sf(synthetic = TRUE, geometry = sf::st_sfc(carre(846100, 6686000), crs = 2154))
+  sf::st_write(a, f, layer = "ouest", quiet = TRUE)
+  sf::st_write(b, f, layer = "est", quiet = TRUE, append = TRUE)
+  g <- build_grid(c(xmin = 846000, ymin = 6686000, xmax = 846200, ymax = 6686100), 20)
+  pt <- cbind(c(846010, 846110), c(6686010, 6686010))   # un point dans chaque carre
+  expect_equal(terra::extract(forest_mask_file(f, g, layer = "ouest")$foret, pt)[, 1], c(1, NA))
+  expect_equal(terra::extract(forest_mask_file(f, g, layer = "est")$foret, pt)[, 1], c(NA, 1))
+  # CRS different : refuse
+  w <- file.path(d, "synth_wgs84.gpkg")
+  sf::st_write(sf::st_transform(a, 4326), w, quiet = TRUE)
+  expect_error(forest_mask_file(w, g), "EPSG:2154")
+})
+
+test_that("evidence_table_real : la ligne 9 dit la source reelle du masque forestier", {
+  base <- list(offline = TRUE, ser_code = "D11", n_tiles = 1, n_ifn = 100, gnss = FALSE,
+               reference = FALSE, forest_mask = TRUE, n_cells = 10, n_foret = 10)
+  l9 <- function(f) { e <- evidence_table_real(f); e[startsWith(e[[1]], "9."), ] }
+  mhc <- l9(base)
+  expect_match(mhc[[1]], "MHC > 5 m", fixed = TRUE)
+  expect_match(mhc$detail, "MHC", fixed = TRUE)
+  fic <- l9(c(base, list(forest_fichier = "forest_mask.gpkg", forest_couche = "forest_mask")))
+  expect_match(fic[[1]], "fichier forest_mask.gpkg, couche forest_mask", fixed = TRUE)
+  expect_false(grepl("MHC > 5 m", fic[[1]], fixed = TRUE))
+  expect_match(fic$detail, "Masque fourni en fichier", fixed = TRUE)
+  expect_false(grepl("pixels du MHC", fic$detail, fixed = TRUE))
+})

@@ -285,7 +285,8 @@ if (!isTRUE(cfg$demo)) {
       stop("emprise: commune n'est pas disponible hors ligne (contour par WFS).", call. = FALSE)
     }
     commune_ctx <- sylvostation::commune_context(
-      cfg, commune_source = src$commune$source, ser_source = src$ser$source,
+      cfg, commune_source = src$commune$source, commune_path = src$commune$path,
+      ser_source = src$ser$source,
       ser_path = src$ser$path, data_dir = cfg$cache_dir)
     message("Commune ", commune_ctx$nom, " (", commune_ctx$insee, ") : SER deduite ",
             commune_ctx$ser_code, " (", commune_ctx$ser_nom, ")",
@@ -314,6 +315,12 @@ if (!isTRUE(cfg$demo)) {
   # `cfg` : un cfg modifie invaliderait presque toutes les cibles deja calculees (mission 032)
   p_dem_marge <- as.numeric(sylvostation::dem_margin_value(cfg$dem_marge_m))   # double comme avant (le digest compte)
   cfg$dem_marge_m <- NULL
+  # masque forestier fourni en fichier (mission 195) : cle RETIREE de cfg (comme dem_marge_m) pour ne
+  # pas invalider les cibles deja calculees ; seule la cible `forest` en depend.
+  p_forest_fichier <- cfg$forest_mask_fichier
+  p_forest_couche <- cfg$forest_mask_couche
+  cfg$forest_mask_fichier <- NULL
+  cfg$forest_mask_couche <- NULL
   p_block_size <- cfg$lidar_block_size
   p_lidar_buffer_m <- cfg$lidar_buffer_m   # change le calcul des dalles
   p_lidar_ncores <- cfg$lidar_ncores       # ne change pas le resultat (voir run_tile_block)
@@ -330,8 +337,12 @@ if (!isTRUE(cfg$demo)) {
     tar_target(ser, sylvostation::get_ser(p_ser_code, buffer_m = p_ser_buffer_m,
                                           source = src_ser$source, path = src_ser$path,
                                           data_dir = cache)),
+    # emprise fournie en fichier, suivie par son contenu (mission 195) ; vide sinon
+    tar_target(commune_fichier, if (is.null(src_commune$path)) character(0) else src_commune$path,
+               format = "file"),
     tar_target(commune, if (is.null(p_commune_insee)) NULL else
       sylvostation::get_commune(p_commune_insee, source = src_commune$source,
+                                path = if (length(commune_fichier)) commune_fichier else NULL, layer = cfg_emprise$commune$couche,
                                 data_dir = cache)),
     tar_target(emprise, sylvostation::real_extent(ser, cfg_emprise, commune = commune)),
     # resume de la commune (SER deduite, parts du contour) ecrit a cote des sorties (mission 043)
@@ -363,8 +374,16 @@ if (!isTRUE(cfg$demo)) {
     }),
     tar_target(terrain, sylvostation::real_terrain(dtm, grid, streams = hydro, mrvbf = TRUE,
                                                      mrvbf_res = cfg$mrvbf_res_m)),
+    # fichier du masque fourni, suivi par son contenu (mission 195) ; vide si le MHC sert
+    tar_target(forest_fichier, if (is.null(p_forest_fichier)) character(0) else p_forest_fichier,
+               format = "file"),
     tar_target(forest, if (isTRUE(cfg$forest_mask)) {
-      sylvostation::forest_mask(lidar_files, grid, height = cfg$forest_height_m)
+      if (is.null(p_forest_fichier)) {
+        sylvostation::forest_mask(lidar_files, grid, height = cfg$forest_height_m)
+      } else {
+        # masque fourni (mission 195) : prime sur le MHC
+        sylvostation::forest_mask_file(forest_fichier, grid, layer = p_forest_couche)
+      }
     } else NULL),
 
     # --- geologie BD Charm-50 ----------------------------------------------------------
@@ -876,6 +895,8 @@ if (!isTRUE(cfg$demo)) {
       methode_hydrique = attr(ifn_gradients, "methode_hydrique"),
       n_gbif = if (is.null(anchors)) NA else nrow(anchors), soils = !is.null(soils),
       forest_mask = !is.null(forest),
+      forest_fichier = if (is.null(p_forest_fichier)) NULL else basename(p_forest_fichier),
+      forest_couche = p_forest_couche,
       n_cells = if (is.null(emprise_masque)) nrow(cells) else
         sum(!is.na(terra::values(emprise_masque, mat = FALSE)[cells$cell])),
       n_foret = if (is.null(forest)) NA else sum(terra::values(forest_sortie[["foret"]], mat = FALSE) > 0, na.rm = TRUE),

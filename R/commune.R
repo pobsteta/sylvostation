@@ -45,6 +45,14 @@
   out
 }
 
+# Emprise fournie en fichier (mission 195) : renomme commune_code / commune_nom en
+# code_insee / nom_officiel ; sans effet sur une couche Admin Express.
+.aoi_vers_commune <- function(x) {
+  if (!"code_insee" %in% names(x) && "commune_code" %in% names(x)) x$code_insee <- x$commune_code
+  if (!"nom_officiel" %in% names(x) && "commune_nom" %in% names(x)) x$nom_officiel <- x$commune_nom
+  x
+}
+
 #' Contour d'une commune (Admin Express)
 #'
 #' Lit le contour de la commune de code INSEE `insee` dans la couche
@@ -59,6 +67,9 @@
 #'   les tests et le mode hors ligne).
 #' @param path Fichier (GeoPackage, GeoJSON) de la couche des communes si
 #'   `source = "file"`.
+#' @param layer Couche à lire dans `path` (mission 195 : couche `aoi` d'une emprise fournie en
+#'   fichier, colonnes `commune_code` et `commune_nom` acceptées à la place de `code_insee` et
+#'   `nom_officiel`). `NULL` : couche par défaut.
 #' @param data_dir Dossier de cache du téléchargement.
 #' @return Un `sf` d'une ligne (`insee`, `nom`, `population`, `surface_cadastrale_ha`,
 #'   contour **sans tampon**) en EPSG:2154.
@@ -66,7 +77,8 @@
 #' f <- system.file("extdata", "commune_couchey_extrait.gpkg", package = "sylvostation")
 #' if (nzchar(f)) get_commune("21200", source = "file", path = f)$nom
 #' @export
-get_commune <- function(insee, source = c("wfs", "file"), path = NULL, data_dir = "data") {
+get_commune <- function(insee, source = c("wfs", "file"), path = NULL, data_dir = "data",
+                        layer = NULL) {
   source <- match.arg(source)
   if (!.est_insee(insee)) {
     stop("`insee` doit \u00eatre un code INSEE \u00e0 cinq caract\u00e8res (texte), par exemple \"21200\".",
@@ -75,7 +87,8 @@ get_commune <- function(insee, source = c("wfs", "file"), path = NULL, data_dir 
   if (source == "file") {
     if (is.null(path)) stop("`path` est obligatoire avec source = \"file\".", call. = FALSE)
     if (!file.exists(path)) stop("Fichier des communes introuvable : ", path, call. = FALSE)
-    return(.normaliser_commune(sf::st_read(path, quiet = TRUE), insee))
+    x <- if (is.null(layer)) sf::st_read(path, quiet = TRUE) else sf::st_read(path, layer = layer, quiet = TRUE)
+    return(.normaliser_commune(.aoi_vers_commune(x), insee))
   }
   dest <- file.path(data_dir, sprintf("commune_%s.json", insee))
   if (!file.exists(dest) || file.size(dest) == 0) {
@@ -197,7 +210,7 @@ commune_context <- function(cfg, commune_source = c("wfs", "file"), commune_path
          call. = FALSE)
   }
   com <- get_commune(cfg$commune$insee, source = commune_source, path = commune_path,
-                     data_dir = data_dir)
+                     data_dir = data_dir, layer = cfg$commune$couche)
   ser <- deduce_ser(com, source = ser_source, path = ser_path, data_dir = data_dir)
   list(insee = com$insee, nom = com$nom, buffer_m = cfg$commune$buffer_m,
        ser_code = ser$code, ser_nom = ser$nom, parts = ser$parts,
