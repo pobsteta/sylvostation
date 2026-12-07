@@ -11,7 +11,13 @@ demandé, sinon la fonction s'arrête). Le téléchargement est gardé dans
 ## Usage
 
 ``` r
-get_commune(insee, source = c("wfs", "file"), path = NULL, data_dir = "data")
+get_commune(
+  insee,
+  source = c("wfs", "file"),
+  path = NULL,
+  data_dir = "data",
+  layer = NULL
+)
 ```
 
 ## Arguments
@@ -34,6 +40,13 @@ get_commune(insee, source = c("wfs", "file"), path = NULL, data_dir = "data")
 - data_dir:
 
   Dossier de cache du téléchargement.
+
+- layer:
+
+  Couche à lire dans `path` (mission 195 : couche `aoi` d'une emprise
+  fournie en fichier, colonnes `commune_code` et `commune_nom` acceptées
+  à la place de `code_insee` et `nom_officiel`). `NULL` : couche par
+  défaut.
 
 ## Value
 

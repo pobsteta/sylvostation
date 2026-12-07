@@ -224,6 +224,9 @@ Terrain, hydrographie et masque forestier
 
   Part de couvert forestier (MHC \> `height` m) par cellule de la grille
 
+- [`forest_mask_file()`](https://pobsteta.github.io/sylvostation/reference/forest_mask_file.md)
+  : Masque forestier lu dans un fichier de polygones
+
 - [`solar_factor()`](https://pobsteta.github.io/sylvostation/reference/solar_factor.md)
   :
 

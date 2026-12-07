@@ -9,6 +9,19 @@ releases ») et
 écrit le compteur du mois dans le tarball. Le changelog de chaque
 release est généré à partir des commits depuis le tag précédent.
 
+### Mission 195 : carte de station de Marsannay-la-Côte
+
+- **Nouveau :** emprise lue dans un fichier
+  (`commune: {insee, buffer_m, fichier, couche}` ;
+  `get_commune(layer =)`), masque forestier fourni en fichier
+  (`forest_mask_fichier`, `forest_mask_couche`,
+  [`forest_mask_file()`](https://pobsteta.github.io/sylvostation/reference/forest_mask_file.md))
+  qui prime sur le MHC \> 5 m, `config-marsannay.yml`,
+  `tests/testthat/setup.R` (`TAR_ASK = "false"`).
+- **Résultat (non validé) :** SER C20 (99,6 % de l’emprise), 20 types ;
+  175 cellules de forêt sur 17 335 (1,0 %) sans type, contre 5 141 (29,7
+  %) avec le seul masque MHC \> 5 m.
+
 ### Mission 043 : emprise par commune, mode réel sur la GRECO C
 
 - **Nouveau :** `emprise: commune` dans `config.yml`
