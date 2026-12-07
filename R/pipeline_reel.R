@@ -174,7 +174,8 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
     }
     s <- list(
       ser = list(source = "download", path = NULL),
-      commune = list(source = "wfs", path = NULL),
+      commune = if (is.null(cfg$commune$fichier)) list(source = "wfs", path = NULL) else
+        list(source = "file", path = cfg$commune$fichier),
       laz = NULL,
       hydro = list(source = "wfs", path = NULL),
       geol = list(urls = sprintf(.URL_BDCHARM, cfg$bdcharm_departements)),

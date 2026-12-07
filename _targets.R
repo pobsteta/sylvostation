@@ -285,7 +285,8 @@ if (!isTRUE(cfg$demo)) {
       stop("emprise: commune n'est pas disponible hors ligne (contour par WFS).", call. = FALSE)
     }
     commune_ctx <- sylvostation::commune_context(
-      cfg, commune_source = src$commune$source, ser_source = src$ser$source,
+      cfg, commune_source = src$commune$source, commune_path = src$commune$path,
+      ser_source = src$ser$source,
       ser_path = src$ser$path, data_dir = cfg$cache_dir)
     message("Commune ", commune_ctx$nom, " (", commune_ctx$insee, ") : SER deduite ",
             commune_ctx$ser_code, " (", commune_ctx$ser_nom, ")",
@@ -332,6 +333,7 @@ if (!isTRUE(cfg$demo)) {
                                           data_dir = cache)),
     tar_target(commune, if (is.null(p_commune_insee)) NULL else
       sylvostation::get_commune(p_commune_insee, source = src_commune$source,
+                                path = src_commune$path, layer = cfg_emprise$commune$couche,
                                 data_dir = cache)),
     tar_target(emprise, sylvostation::real_extent(ser, cfg_emprise, commune = commune)),
     # resume de la commune (SER deduite, parts du contour) ecrit a cote des sorties (mission 043)

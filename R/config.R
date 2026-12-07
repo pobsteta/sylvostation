@@ -323,6 +323,17 @@ read_config <- function(path = "config.yml") {
       stop("`commune$buffer_m` doit \u00eatre un nombre positif ou nul (m\u00e8tres).", call. = FALSE)
     }
   }
+  # Emprise fournie en fichier (mission 195) : `commune$fichier` (GeoPackage, EPSG:2154) et
+  # `commune$couche`, a la place du contour Admin Express (WFS).
+  if (!is.null(cfg$commune$fichier)) {
+    f <- cfg$commune$fichier
+    if (!is.character(f) || length(f) != 1L || !file.exists(f)) {
+      stop("`commune$fichier` doit d\u00e9signer un fichier existant : ", format(f), call. = FALSE)
+    }
+    if (!is.null(cfg$commune$couche) && (!is.character(cfg$commune$couche) || length(cfg$commune$couche) != 1L)) {
+      stop("`commune$couche` doit \u00eatre un nom de couche (texte).", call. = FALSE)
+    }
+  }
   if (identical(cfg$emprise, "commune") && is.null(cfg$commune)) {
     stop("`emprise: commune` exige la cl\u00e9 `commune` (insee, buffer_m).", call. = FALSE)
   }
