@@ -8,6 +8,7 @@
 [![R](https://img.shields.io/badge/R-%E2%89%A5%204.1-276DC3)](https://www.r-project.org/)
 [![Licence :
 GPL-3](https://img.shields.io/badge/licence-GPL--3-blue)](https://pobsteta.github.io/sylvostation/LICENSE.md)
+![Méthode](https://img.shields.io/badge/m%C3%A9thode-Imp%C3%A9ratrice-8d6e63)
 
 Package R et pipeline `targets` qui produisent, pour une sylvoécorégion
 (SER) donnée par son seul code, un catalogue de stations forestières.
@@ -30,7 +31,8 @@ Voir `docs/brief.md` (ce qu’on construit), `docs/spec.md`, `docs/adr/`.
 `config.yml` porte `demo: true` : le pipeline `targets` tourne **sans
 réseau** sur les jeux d’essai de `inst/extdata` (fichiers `synth_*`,
 `synthetic = TRUE`). Depuis la racine du dépôt, avec le paquet chargé
-(`devtools::load_all()`) :
+([`devtools::load_all()`](https://devtools.r-lib.org/reference/load_all.html))
+:
 
 ``` R
 Rscript -e 'devtools::load_all(); targets::tar_make(callr_function = NULL)'
