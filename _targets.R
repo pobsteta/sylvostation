@@ -377,13 +377,15 @@ if (!isTRUE(cfg$demo)) {
     # fichier du masque fourni, suivi par son contenu (mission 195) ; vide si le MHC sert
     tar_target(forest_fichier, if (is.null(p_forest_fichier)) character(0) else p_forest_fichier,
                format = "file"),
+    # DEUX MASQUES (mission 201, ADR 0009). Masque d'APPRENTISSAGE : MHC > 5 m, toujours ; il fixe
+    # les seuils. Masque d'APPLICATION (`forest`) : le fichier fourni s'il y en a un, sinon le MHC ;
+    # il sert a la carte des types, aux gradients masques et a l'incertitude.
+    tar_target(forest_apprentissage, if (isTRUE(cfg$forest_mask)) {
+      sylvostation::forest_mask(lidar_files, grid, height = cfg$forest_height_m)
+    } else NULL),
     tar_target(forest, if (isTRUE(cfg$forest_mask)) {
-      if (is.null(p_forest_fichier)) {
-        sylvostation::forest_mask(lidar_files, grid, height = cfg$forest_height_m)
-      } else {
-        # masque fourni (mission 195) : prime sur le MHC
+      if (is.null(p_forest_fichier)) forest_apprentissage else
         sylvostation::forest_mask_file(forest_fichier, grid, layer = p_forest_couche)
-      }
     } else NULL),
 
     # --- geologie BD Charm-50 ----------------------------------------------------------
@@ -799,8 +801,27 @@ if (!isTRUE(cfg$demo)) {
 
     # --- typologie, caracterisation, cle ------------------------------------------------
     tar_target(cells, terra::as.data.frame(gradient_map, cells = TRUE, na.rm = TRUE)),
-    tar_target(thresholds, sylvostation::default_thresholds(cells[, grad])),
+    # cellules du masque d'APPRENTISSAGE (MHC > 5 m) : seules elles fixent les seuils (mission 201).
+    # Sans masque, ou sans fichier fourni, c'est `cells` : resultat identique a avant.
+    tar_target(cells_apprentissage, sylvostation::learning_cells(cells, forest_apprentissage)),
+    tar_target(thresholds, sylvostation::default_thresholds(cells_apprentissage[, grad])),
     tar_target(cell_types, sylvostation::discretise(cells[, grad], thresholds)),
+    # cellules du masque d'application hors du domaine d'apprentissage : signalees, jamais comblees
+    tar_target(domaine_apprentissage, sylvostation::learned_range(cells_apprentissage, grad)),
+    tar_target(domaine_cellules, {
+      f <- sylvostation::flag_out_of_domain(cells, domaine_apprentissage)
+      f$hors_masque_apprentissage <- !cells$cell %in% cells_apprentissage$cell
+      f$cell <- cells$cell
+      f
+    }),
+    tar_target(domaine_raster, {
+      r <- terra::rast(gradient_map[[1]], nlyrs = 2)
+      names(r) <- c("extrapole", "hors_masque_apprentissage")
+      terra::values(r) <- NA_real_
+      r[["extrapole"]][domaine_cellules$cell] <- as.numeric(domaine_cellules$extrapole)
+      r[["hors_masque_apprentissage"]][domaine_cellules$cell] <- as.numeric(domaine_cellules$hors_masque_apprentissage)
+      r
+    }),
     tar_target(plot_types, {
       d <- sf::st_drop_geometry(ifn_gradients)
       t <- sylvostation::discretise(d[, grad], thresholds)
@@ -836,7 +857,10 @@ if (!isTRUE(cfg$demo)) {
       sylvostation::polygon_mask(grid, emprise)),
     tar_target(type_raster_sortie, sylvostation::clip_raster(type_map$raster, emprise_masque)),
     tar_target(gradient_sortie, sylvostation::clip_raster(gradient_map, emprise_masque)),
-    tar_target(uncertainty_sortie, sylvostation::clip_raster(uncertainty, emprise_masque)),
+    # masque fourni : l'incertitude porte les couches `extrapole` et `hors_masque_apprentissage`
+    # (mission 201) ; sans fichier fourni, elle est inchangee
+    tar_target(uncertainty_sortie, sylvostation::clip_raster(
+      if (is.null(p_forest_fichier)) uncertainty else c(uncertainty, domaine_raster), emprise_masque)),
     tar_target(forest_sortie, sylvostation::clip_raster(forest, emprise_masque)),
     tar_target(type_table_sortie, sylvostation::clip_type_table(type_table, type_map$raster, cells,
                                                                merged$type, grad, emprise_masque)),
@@ -901,6 +925,22 @@ if (!isTRUE(cfg$demo)) {
         sum(!is.na(terra::values(emprise_masque, mat = FALSE)[cells$cell])),
       n_foret = if (is.null(forest)) NA else sum(terra::values(forest_sortie[["foret"]], mat = FALSE) > 0, na.rm = TRUE),
       n_foret_boite = if (is.null(forest)) NA else sum(terra::values(forest[["foret"]], mat = FALSE) > 0, na.rm = TRUE),
+      # deux masques (mission 201) : cellules du polygone hors du masque d'apprentissage, extrapolees
+      n_hors_apprentissage = {
+        dp <- if (is.null(emprise_masque)) rep(TRUE, nrow(cells)) else
+          !is.na(terra::values(emprise_masque, mat = FALSE)[cells$cell])
+        sum(dp & domaine_cellules$hors_masque_apprentissage)
+      },
+      n_extrapolees = {
+        dp <- if (is.null(emprise_masque)) rep(TRUE, nrow(cells)) else
+          !is.na(terra::values(emprise_masque, mat = FALSE)[cells$cell])
+        sum(dp & domaine_cellules$extrapole)
+      },
+      n_apprentissage = nrow(cells_apprentissage),
+      # cellules au MHC > 5 m hors du masque d'application : ecartees des seuils (decision de Pascal, 2026-12-07)
+      n_mhc_hors_masque = if (is.null(forest_apprentissage) || is.null(p_forest_fichier)) NULL else
+        sum(!is.na(terra::values(forest_apprentissage[["foret"]], mat = FALSE)) &
+              is.na(terra::values(forest[["foret"]], mat = FALSE))),
       n_cells_boite = nrow(cells), decoupe_polygone = !is.null(emprise_masque),
       n_types = nrow(type_legend_sortie),
       key = !is.null(key), gnss = !is.null(gnss_validation), reference = !is.null(src$reference),
