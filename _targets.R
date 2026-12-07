@@ -315,6 +315,12 @@ if (!isTRUE(cfg$demo)) {
   # `cfg` : un cfg modifie invaliderait presque toutes les cibles deja calculees (mission 032)
   p_dem_marge <- as.numeric(sylvostation::dem_margin_value(cfg$dem_marge_m))   # double comme avant (le digest compte)
   cfg$dem_marge_m <- NULL
+  # masque forestier fourni en fichier (mission 195) : cle RETIREE de cfg (comme dem_marge_m) pour ne
+  # pas invalider les cibles deja calculees ; seule la cible `forest` en depend.
+  p_forest_fichier <- cfg$forest_mask_fichier
+  p_forest_couche <- cfg$forest_mask_couche
+  cfg$forest_mask_fichier <- NULL
+  cfg$forest_mask_couche <- NULL
   p_block_size <- cfg$lidar_block_size
   p_lidar_buffer_m <- cfg$lidar_buffer_m   # change le calcul des dalles
   p_lidar_ncores <- cfg$lidar_ncores       # ne change pas le resultat (voir run_tile_block)
@@ -366,7 +372,12 @@ if (!isTRUE(cfg$demo)) {
     tar_target(terrain, sylvostation::real_terrain(dtm, grid, streams = hydro, mrvbf = TRUE,
                                                      mrvbf_res = cfg$mrvbf_res_m)),
     tar_target(forest, if (isTRUE(cfg$forest_mask)) {
-      sylvostation::forest_mask(lidar_files, grid, height = cfg$forest_height_m)
+      if (is.null(p_forest_fichier)) {
+        sylvostation::forest_mask(lidar_files, grid, height = cfg$forest_height_m)
+      } else {
+        # masque fourni (mission 195) : prime sur le MHC
+        sylvostation::forest_mask_file(p_forest_fichier, grid, layer = p_forest_couche)
+      }
     } else NULL),
 
     # --- geologie BD Charm-50 ----------------------------------------------------------

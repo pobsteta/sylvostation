@@ -25,3 +25,8 @@ commune:
   buffer_m: 0
   fichier: "/home/pascal/dev/sylvigenese/data/marsannay/inputs/aoi.gpkg"
   couche: aoi
+# Masque forestier de sylvigenese (lecture seule) : le masque MHC > 5 m de sylvostation laissait
+# 5 141 des 17 335 cellules de 25 m de la foret de sylvigenese sans type (29,7 %), la couche etant
+# plus large que le couvert > 5 m. Ce masque prime sur le MHC (forest_mask_file, mission 195).
+forest_mask_fichier: "/home/pascal/dev/sylvigenese/data/marsannay/inputs/forest_mask.gpkg"
+forest_mask_couche: forest_mask

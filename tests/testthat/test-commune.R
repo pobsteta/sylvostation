@@ -241,3 +241,17 @@ test_that("read_config : commune$fichier doit exister, commune$couche est du tex
   expect_error(read_config(ecrire(c("emprise: commune",
     sprintf('commune: {insee: "21390", fichier: "%s", couche: 3}', ok)))), "nom de couche")
 })
+
+test_that("forest_mask_file : une cellule est forestiere si le polygone la couvre a moitie ou plus", {
+  f <- withr::local_tempfile(fileext = ".gpkg")      # jeu fabrique, synthetic = TRUE
+  p <- sf::st_sfc(sf::st_polygon(list(rbind(c(846000, 6686000), c(846050, 6686000), c(846050, 6686100),
+                                            c(846000, 6686100), c(846000, 6686000)))), crs = 2154)
+  sf::st_write(sf::st_sf(synthetic = TRUE, geometry = p), f, quiet = TRUE)
+  g <- build_grid(c(xmin = 846000, ymin = 6686000, xmax = 846100, ymax = 6686100), 20)
+  m <- forest_mask_file(f, g)
+  expect_equal(names(m), c("foret", "part_couvert"))
+  # point connu : (846010 E ; 6686010 N) dans le polygone, (846090 E ; 6686010 N) hors du polygone
+  v <- terra::extract(m$foret, cbind(c(846010, 846090), c(6686010, 6686010)))[, 1]
+  expect_equal(v, c(1, NA))
+  expect_error(forest_mask_file("nulle_part.gpkg", g), "introuvable")
+})

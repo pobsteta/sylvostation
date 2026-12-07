@@ -11,6 +11,15 @@ Lambert-93 (EPSG:2154), x = est, y = nord. Les placettes de l'IFN, localisées
 à 700 m près, ne peuvent être croisées qu'avec des variables à maille large
 (voir \code{\link[=assert_no_fine_extract_on_ifn]{assert_no_fine_extract_on_ifn()}}).
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://pobsteta.github.io/sylvostation/}
+  \item \url{https://github.com/pobsteta/sylvostation}
+  \item Report bugs at \url{https://github.com/pobsteta/sylvostation/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: Équipe sylvostation \email{contact@example.org}
 

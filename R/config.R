@@ -197,6 +197,12 @@ read_config <- function(path = "config.yml") {
   if (!is.numeric(cfg$lidar_buffer_m) || length(cfg$lidar_buffer_m) != 1L || cfg$lidar_buffer_m < 0) {
     stop("`lidar_buffer_m` doit \u00eatre un nombre >= 0.", call. = FALSE)
   }
+  if (!is.null(cfg$forest_mask_fichier) &&
+      (!is.character(cfg$forest_mask_fichier) || length(cfg$forest_mask_fichier) != 1L ||
+       !file.exists(cfg$forest_mask_fichier))) {
+    stop("`forest_mask_fichier` doit d\u00e9signer un fichier existant (masque forestier, polygones).",
+         call. = FALSE)
+  }
   if (!is.numeric(cfg$forest_height_m) || length(cfg$forest_height_m) != 1L ||
       cfg$forest_height_m <= 0) {
     stop("`forest_height_m` doit \u00eatre un nombre > 0.", call. = FALSE)

@@ -4,7 +4,13 @@
 \alias{get_commune}
 \title{Contour d'une commune (Admin Express)}
 \usage{
-get_commune(insee, source = c("wfs", "file"), path = NULL, data_dir = "data")
+get_commune(
+  insee,
+  source = c("wfs", "file"),
+  path = NULL,
+  data_dir = "data",
+  layer = NULL
+)
 }
 \arguments{
 \item{insee}{Code INSEE à cinq caractères (par exemple \code{"21200"} ; \code{"2A004"} en Corse).}
@@ -16,6 +22,10 @@ les tests et le mode hors ligne).}
 \code{source = "file"}.}
 
 \item{data_dir}{Dossier de cache du téléchargement.}
+
+\item{layer}{Couche à lire dans \code{path} (mission 195 : couche \code{aoi} d'une emprise fournie en
+fichier, colonnes \code{commune_code} et \code{commune_nom} acceptées à la place de \code{code_insee} et
+\code{nom_officiel}). \code{NULL} : couche par défaut.}
 }
 \value{
 Un \code{sf} d'une ligne (\code{insee}, \code{nom}, \code{population}, \code{surface_cadastrale_ha},

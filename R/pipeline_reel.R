@@ -659,6 +659,40 @@ forest_mask <- function(files, grid, height = 5, min_share = 0.5) {
   out
 }
 
+#' Masque forestier lu dans un fichier de polygones
+#'
+#' Variante de [forest_mask()] (mission 195) pour une zone dont le masque forestier est fourni
+#' (polygones, EPSG:2154) : une cellule de `grid` est forestière si les polygones en couvrent au
+#' moins `min_share`. Ne lit aucune hauteur : le masque fourni prime sur le MHC. Le fichier est
+#' lu, jamais écrit.
+#'
+#' @param path Fichier de polygones (GeoPackage).
+#' @param grid `SpatRaster` modèle (EPSG:2154).
+#' @param layer Couche à lire (`NULL` : la première).
+#' @param min_share Part minimale de la cellule couverte (0,5, provisoire).
+#' @return Un `SpatRaster` sur `grid` : `foret` (1 ou `NA`) et `part_couvert` (0 à 1).
+#' @examples
+#' f <- tempfile(fileext = ".gpkg")
+#' p <- sf::st_sfc(sf::st_polygon(list(rbind(c(846000, 6686000), c(846100, 6686000), c(846100, 6686100),
+#'                                           c(846000, 6686100), c(846000, 6686000)))),
+#'                 crs = 2154)
+#' sf::st_write(sf::st_sf(synthetic = TRUE, geometry = p), f, quiet = TRUE)
+#' forest_mask_file(f, build_grid(c(846000, 6686000, 846200, 6686100), 20))
+#' @export
+forest_mask_file <- function(path, grid, layer = NULL, min_share = 0.5) {
+  assert_crs_2154(grid)
+  if (!file.exists(path)) stop("Masque forestier introuvable : ", path, call. = FALSE)
+  v <- if (is.null(layer)) terra::vect(path) else terra::vect(path, layer = layer)
+  if (terra::crs(v) == "" || !isTRUE(sf::st_crs(terra::crs(v)) == sf::st_crs(2154))) {
+    stop("Le masque forestier doit \u00eatre en EPSG:2154.", call. = FALSE)
+  }
+  part <- terra::rasterize(v, grid, cover = TRUE, background = 0)
+  foret <- terra::ifel(part >= min_share, 1, NA)
+  out <- c(foret, part)
+  names(out) <- c("foret", "part_couvert")
+  out
+}
+
 #' Grille de travail du mode réel
 #'
 #' Grille de `res` m (origine multiple de `res`, ADR 0007) sur l'intersection de
