@@ -337,9 +337,12 @@ if (!isTRUE(cfg$demo)) {
     tar_target(ser, sylvostation::get_ser(p_ser_code, buffer_m = p_ser_buffer_m,
                                           source = src_ser$source, path = src_ser$path,
                                           data_dir = cache)),
+    # emprise fournie en fichier, suivie par son contenu (mission 195) ; vide sinon
+    tar_target(commune_fichier, if (is.null(src_commune$path)) character(0) else src_commune$path,
+               format = "file"),
     tar_target(commune, if (is.null(p_commune_insee)) NULL else
       sylvostation::get_commune(p_commune_insee, source = src_commune$source,
-                                path = src_commune$path, layer = cfg_emprise$commune$couche,
+                                path = if (length(commune_fichier)) commune_fichier else NULL, layer = cfg_emprise$commune$couche,
                                 data_dir = cache)),
     tar_target(emprise, sylvostation::real_extent(ser, cfg_emprise, commune = commune)),
     # resume de la commune (SER deduite, parts du contour) ecrit a cote des sorties (mission 043)
@@ -371,12 +374,15 @@ if (!isTRUE(cfg$demo)) {
     }),
     tar_target(terrain, sylvostation::real_terrain(dtm, grid, streams = hydro, mrvbf = TRUE,
                                                      mrvbf_res = cfg$mrvbf_res_m)),
+    # fichier du masque fourni, suivi par son contenu (mission 195) ; vide si le MHC sert
+    tar_target(forest_fichier, if (is.null(p_forest_fichier)) character(0) else p_forest_fichier,
+               format = "file"),
     tar_target(forest, if (isTRUE(cfg$forest_mask)) {
       if (is.null(p_forest_fichier)) {
         sylvostation::forest_mask(lidar_files, grid, height = cfg$forest_height_m)
       } else {
         # masque fourni (mission 195) : prime sur le MHC
-        sylvostation::forest_mask_file(p_forest_fichier, grid, layer = p_forest_couche)
+        sylvostation::forest_mask_file(forest_fichier, grid, layer = p_forest_couche)
       }
     } else NULL),
 
@@ -889,6 +895,8 @@ if (!isTRUE(cfg$demo)) {
       methode_hydrique = attr(ifn_gradients, "methode_hydrique"),
       n_gbif = if (is.null(anchors)) NA else nrow(anchors), soils = !is.null(soils),
       forest_mask = !is.null(forest),
+      forest_fichier = if (is.null(p_forest_fichier)) NULL else basename(p_forest_fichier),
+      forest_couche = p_forest_couche,
       n_cells = if (is.null(emprise_masque)) nrow(cells) else
         sum(!is.na(terra::values(emprise_masque, mat = FALSE)[cells$cell])),
       n_foret = if (is.null(forest)) NA else sum(terra::values(forest_sortie[["foret"]], mat = FALSE) > 0, na.rm = TRUE),

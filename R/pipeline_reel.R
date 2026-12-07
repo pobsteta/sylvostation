@@ -1461,9 +1461,16 @@ evidence_table_real <- function(f) {
       if (isTRUE(g("soils"))) "Couches de soil_paths empil\u00e9es sur la grille." else
         "Aucune couche de sols fournie (cl\u00e9 soil_paths absente) ; GlobalSoilMap introuvable (r\u00e9f\u00e9rentiels \u00a7 18).",
       dans = if (isTRUE(g("soils"))) "oui" else "non"),
-    e("9. Masque forestier (MHC > 5 m)", if (isTRUE(g("forest_mask"))) reel else "non ex\u00e9cut\u00e9",
-      paste0("Cellule ", maille, " foresti\u00e8re si au moins la moiti\u00e9 de ses pixels du MHC d\u00e9passe 5 m ",
-             "(seuil provisoire) ; BD For\u00eat non branch\u00e9e. ",
+    e(paste0("9. Masque forestier (", if (is.null(g("forest_fichier", NULL))) "MHC > 5 m" else
+               paste0("fichier ", g("forest_fichier"), if (!is.null(g("forest_couche", NULL))) paste0(", couche ", g("forest_couche")) else ""), ")"),
+      if (isTRUE(g("forest_mask"))) reel else "non ex\u00e9cut\u00e9",
+      paste0(if (is.null(g("forest_fichier", NULL)))
+               paste0("Cellule ", maille, " foresti\u00e8re si au moins la moiti\u00e9 de ses pixels du MHC d\u00e9passe 5 m ",
+                      "(seuil provisoire) ; BD For\u00eat non branch\u00e9e. ")
+             else paste0("Masque fourni en fichier (", g("forest_fichier"),
+                         if (!is.null(g("forest_couche", NULL))) paste0(", couche ", g("forest_couche")) else "",
+                         ") : cellule ", maille, " foresti\u00e8re si ses polygones la couvrent \u00e0 moiti\u00e9 ou plus ",
+                         "(seuil provisoire) ; le MHC n'est pas lu pour le masque. "),
              if (!is.na(g("n_foret"))) paste0(g("n_foret"), " cellule(s) dans le masque, ", g("n_cells"),
                " cart", "ographi\u00e9e(s)", if (g("n_foret") > g("n_cells")) paste0(" (", g("n_foret") - g("n_cells"),
                " sans valeur de gradient : k de r.sun absent sur les bords du MNT ou pr\u00e8s d'un trou, hors de la carte et des surfaces)") else "", ".")

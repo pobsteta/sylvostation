@@ -1,6 +1,9 @@
 # Calcul en mode reel sur toute l'emprise `aoi` de sylvigenese pour Marsannay-la-Cote (mission 195).
-# Reprend config-couchey.yml par lien (base) ; ne surcharge que l'emprise. Lancement :
-#   SYLVOSTATION_CONFIG=config-marsannay.yml Rscript -e 'devtools::load_all(); targets::tar_make(store = "data/marsannay/_targets", callr_function = NULL)'
+# Reprend config.yml (cle `base`) et repete les surcharges de config-couchey.yml (tichy_path,
+# departements BD Charm-50, annees SAFRAN) : pas de base a deux niveaux. Les fichiers de
+# sylvigenese sont lus (jamais ecrits) sous la variable d'environnement SYLVIGENESE_DIR
+# (dossier du depot sylvigenese, par exemple ~/dev/sylvigenese). Lancement :
+#   SYLVIGENESE_DIR=~/dev/sylvigenese SYLVOSTATION_CONFIG=config-marsannay.yml Rscript -e 'devtools::load_all(); targets::tar_make(store = "data/marsannay/_targets", callr_function = NULL)'
 # L'emprise est lue en LECTURE SEULE dans le fichier de sylvigenese : le polygone `aoi` est
 # deja (commune + tampon de 1 000 m) inter emprise du LiDAR HD, donc aucun tampon de plus.
 base: config.yml
@@ -23,10 +26,10 @@ safran_annees: [2006, 2025]
 commune:
   insee: "21390"
   buffer_m: 0
-  fichier: "/home/pascal/dev/sylvigenese/data/marsannay/inputs/aoi.gpkg"
+  fichier: "${SYLVIGENESE_DIR}/data/marsannay/inputs/aoi.gpkg"
   couche: aoi
 # Masque forestier de sylvigenese (lecture seule) : le masque MHC > 5 m de sylvostation laissait
 # 5 141 des 17 335 cellules de 25 m de la foret de sylvigenese sans type (29,7 %), la couche etant
 # plus large que le couvert > 5 m. Ce masque prime sur le MHC (forest_mask_file, mission 195).
-forest_mask_fichier: "/home/pascal/dev/sylvigenese/data/marsannay/inputs/forest_mask.gpkg"
+forest_mask_fichier: "${SYLVIGENESE_DIR}/data/marsannay/inputs/forest_mask.gpkg"
 forest_mask_couche: forest_mask
