@@ -109,12 +109,15 @@ test_that("annulation : un magasin interrompu reste relisable et le relancement 
   expect_true(pi$terminees >= 2L)
   expect_false(pi$etat == "termine")
   expect_no_error(targets::tar_meta(store = s))
+  avant <- targets::tar_meta(names = c("a", "b"), fields = c("time", "data"), store = s)
   # relancement sans `lent` : reprend, a et b ne sont pas refaites
   writeLines(sub("lent: true", "lent: false", readLines(file.path(d, "config.yml"))),
              file.path(d, "config.yml"))
   r <- run_station(d, store = s, reporter = "silent")
   expect_identical(r$ser, "C20")
   expect_identical(station_progress(s)$etat, "termine")
-  m <- targets::tar_progress(store = s)
-  expect_true(all(m$progress[m$name %in% c("a", "b")] == "skipped"))
+  # a et b ne sont pas refaites : meme empreinte et meme date d'execution qu'avant l'interruption
+  apres <- targets::tar_meta(names = c("a", "b"), fields = c("time", "data"), store = s)
+  expect_identical(apres$data[order(apres$name)], avant$data[order(avant$name)])
+  expect_identical(apres$time[order(apres$name)], avant$time[order(avant$name)])
 })
