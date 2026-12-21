@@ -88,7 +88,7 @@ if (nzchar(f) && requireNamespace("lasR", quietly = TRUE)) {
   run_lasr(f, tempfile("lidar"), buffer = 0)
 }
 #>     tile_id                                                 mnt
-#> 1 1015-6794 /tmp/RtmptDFkth/lidar29a7495e8e37/mnt_1015-6794.tif
+#> 1 1015-6794 /tmp/Rtmp3Zlusc/lidar2cbe3d2d9da8/mnt_1015-6794.tif
 #>                                                   mhc
-#> 1 /tmp/RtmptDFkth/lidar29a7495e8e37/mhc_1015-6794.tif
+#> 1 /tmp/Rtmp3Zlusc/lidar2cbe3d2d9da8/mhc_1015-6794.tif
 ```

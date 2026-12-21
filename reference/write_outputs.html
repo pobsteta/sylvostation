@@ -5,14 +5,14 @@ disponible, sinon GeoTIFF tuilé compressé), un GeoPackage de la carte des type
 (polygones, lisible hors ligne dans QGIS) et des tables CSV (séparateur ;,
 décimale ., UTF-8). Si synthetic = TRUE, tous les fichiers sont préfixés
 synth_ (CLAUDE.md) : le préfixe est la marque portée par les fichiers, car le
-pilote COG ne conserve pas les balises terra::metags. Le tableau « état de
+pilote COG ne conserve pas les balises terra::metags posees après écriture. Le tableau « état de
 preuve » est écrit en CSV avec les autres tables."><meta property="og:description" content="Seule fonction d'écriture du jeu de sorties : crée out_dir/&amp;lt;ser_code&amp;gt;/ et y écrit
 (formats ouverts) les rasters en GeoTIFF (COG si le pilote GDAL COG est
 disponible, sinon GeoTIFF tuilé compressé), un GeoPackage de la carte des types
 (polygones, lisible hors ligne dans QGIS) et des tables CSV (séparateur ;,
 décimale ., UTF-8). Si synthetic = TRUE, tous les fichiers sont préfixés
 synth_ (CLAUDE.md) : le préfixe est la marque portée par les fichiers, car le
-pilote COG ne conserve pas les balises terra::metags. Le tableau « état de
+pilote COG ne conserve pas les balises terra::metags posees après écriture. Le tableau « état de
 preuve » est écrit en CSV avec les autres tables."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
@@ -59,7 +59,7 @@ disponible, sinon GeoTIFF tuilé compressé), un GeoPackage de la carte des type
 (polygones, lisible hors ligne dans QGIS) et des tables CSV (séparateur <code>;</code>,
 décimale <code>.</code>, UTF-8). Si <code>synthetic = TRUE</code>, <strong>tous les fichiers sont préfixés
 <code>synth_</code></strong> (CLAUDE.md) : le préfixe est la marque portée par les fichiers, car le
-pilote COG ne conserve pas les balises <code><a href="https://rspatial.github.io/terra/reference/metags.html" class="external-link">terra::metags</a></code>. Le tableau « état de
+pilote COG ne conserve pas les balises <code><a href="https://rspatial.github.io/terra/reference/metags.html" class="external-link">terra::metags</a></code> posees après écriture. Le tableau « état de
 preuve » est écrit en CSV avec les autres tables.</p>
     </div>
 
@@ -75,7 +75,8 @@ preuve » est écrit en CSV avec les autres tables.</p>
 <span>  tables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  evidence <span class="op">=</span> <span class="fu"><a href="evidence_table.html">evidence_table</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  synthetic <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  cog <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  cog <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  contrat <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -123,6 +124,17 @@ le nom du fichier).</p></dd>
 
 <dt id="arg-cog">cog<a class="anchor" aria-label="anchor" href="#arg-cog"></a></dt>
 <dd><p>Demander un COG (par défaut oui, si GDAL le permet).</p></dd>
+
+
+<dt id="arg-contrat">contrat<a class="anchor" aria-label="anchor" href="#arg-contrat"></a></dt>
+<dd><p><code>NULL</code> (aucun contrat écrit) ou une liste décrivant le contrat
+<code>station-gradients-v1</code> (<code><a href="write_station_contract.html">write_station_contract()</a></code>) : <code>masque</code> (fichier ou <code>SpatRaster</code>),
+<code>accord_cle</code>, <code>critere</code>, <code>part_extrapolee</code>, <code>axe_bioclim</code>, <code>methode_hydrique</code> et,
+facultatif, <code>commit</code>.
+Écrit alors <code>station-gradients.json</code> (<code>synth_station-gradients.json</code> si <code>synthetic</code>) à
+côté de <code>gradients.tif</code>, et pose dans les trois GeoTIFF les balises GDAL
+<code>VALIDATION_STATUT</code> (« NON VALIDE » ou « VALIDE »), <code>COMMIT</code>, <code>PRODUCTEUR</code>, <code>SCHEMA</code> et
+<code>SCHEMA_VERSION</code>. Les noms de bandes sont ceux de <code>gradients</code> (descriptions de bandes).</p></dd>
 
 </dl></div>
     <div class="section level2">

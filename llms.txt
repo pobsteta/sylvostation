@@ -540,27 +540,49 @@ Validation, état de preuve et sorties
 
 - [`validate_maps()`](https://pobsteta.github.io/sylvostation/reference/validate_maps.md)
   : Accord thématique entre types prédits et types de terrain
+
 - [`validate_stats()`](https://pobsteta.github.io/sylvostation/reference/validate_stats.md)
   : R² et RMSE par gradient, comparés aux repères publiés
+
 - [`load_reference()`](https://pobsteta.github.io/sylvostation/reference/load_reference.md)
   : Lire une carte de référence
+
 - [`recode_3digits()`](https://pobsteta.github.io/sylvostation/reference/recode_3digits.md)
   : Recoder des gradients en code à trois chiffres de la référence
+
 - [`evidence_table()`](https://pobsteta.github.io/sylvostation/reference/evidence_table.md)
   : Tableau « état de preuve » du pipeline démo
+
 - [`evidence_table_real()`](https://pobsteta.github.io/sylvostation/reference/evidence_table_real.md)
   : Tableau « état de preuve » du mode réel
+
 - [`real_sources()`](https://pobsteta.github.io/sylvostation/reference/real_sources.md)
   : Sources du mode réel (fichiers locaux ou téléchargement)
+
 - [`empty_layers()`](https://pobsteta.github.io/sylvostation/reference/empty_layers.md)
   : Couches entièrement vides d'un raster
+
 - [`write_outputs()`](https://pobsteta.github.io/sylvostation/reference/write_outputs.md)
   : Écrire les sorties du catalogue
+
+- [`write_station_contract()`](https://pobsteta.github.io/sylvostation/reference/write_station_contract.md)
+  :
+
+  Écrire le contrat `station-gradients.json`
+
+- [`mask_fingerprint()`](https://pobsteta.github.io/sylvostation/reference/mask_fingerprint.md)
+  : Empreinte SHA-256 d'un masque
+
+- [`producer_commit()`](https://pobsteta.github.io/sylvostation/reference/producer_commit.md)
+  : Commit du producteur
+
 - [`write_types_gpkg_real()`](https://pobsteta.github.io/sylvostation/reference/write_types_gpkg_real.md)
   : Réunir la table des types à la couche des polygones du GeoPackage
+
 - [`validation_table()`](https://pobsteta.github.io/sylvostation/reference/validation_table.md)
   : Table de validation du pipeline : chiffre principal, sensibilité à
   blocs fixes, local
+
 - [`calibration_counts()`](https://pobsteta.github.io/sylvostation/reference/calibration_counts.md)
   : Effectifs de la calibration : où se perdent les placettes
 

@@ -27,8 +27,9 @@ evidence_table_real(f)
   `safran_annees`, `n_dep` (départements BD Charm-50 lus), et pour la
   carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
   `methode_hydrique_carte`, `k_methode`, `ru_origine` (texte),
-  `ecart_moyen_abs`, `ecart_max_abs`, `n_controle`, `interp_noeuds`,
-  `interp_bord`, `node_res`, `dem_marge_m`. Sans
+  `ecart_moyen_abs`, `ecart_max_abs`, `n_controle`, `contrat_ecrit`
+  (logique) et `contrat_raison` (texte, ligne « 16 bis »),
+  `interp_noeuds`, `interp_bord`, `node_res`, `dem_marge_m`. Sans
   `methode_hydrique_carte`, la ligne « 6 bis » dit que la carte n'a pas
   été calculée.
 

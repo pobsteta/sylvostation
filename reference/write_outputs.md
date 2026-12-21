@@ -8,8 +8,9 @@ QGIS) et des tables CSV (séparateur `;`, décimale `.`, UTF-8). Si
 `synthetic = TRUE`, **tous les fichiers sont préfixés `synth_`**
 (CLAUDE.md) : le préfixe est la marque portée par les fichiers, car le
 pilote COG ne conserve pas les balises
-[`terra::metags`](https://rspatial.github.io/terra/reference/metags.html).
-Le tableau « état de preuve » est écrit en CSV avec les autres tables.
+[`terra::metags`](https://rspatial.github.io/terra/reference/metags.html)
+posees après écriture. Le tableau « état de preuve » est écrit en CSV
+avec les autres tables.
 
 ## Usage
 
@@ -24,7 +25,8 @@ write_outputs(
   tables = list(),
   evidence = evidence_table(),
   synthetic = TRUE,
-  cog = TRUE
+  cog = TRUE,
+  contrat = NULL
 )
 ```
 
@@ -72,6 +74,20 @@ write_outputs(
 - cog:
 
   Demander un COG (par défaut oui, si GDAL le permet).
+
+- contrat:
+
+  `NULL` (aucun contrat écrit) ou une liste décrivant le contrat
+  `station-gradients-v1`
+  ([`write_station_contract()`](https://pobsteta.github.io/sylvostation/reference/write_station_contract.md))
+  : `masque` (fichier ou `SpatRaster`), `accord_cle`, `critere`,
+  `part_extrapolee`, `axe_bioclim`, `methode_hydrique` et, facultatif,
+  `commit`. Écrit alors `station-gradients.json`
+  (`synth_station-gradients.json` si `synthetic`) à côté de
+  `gradients.tif`, et pose dans les trois GeoTIFF les balises GDAL
+  `VALIDATION_STATUT` (« NON VALIDE » ou « VALIDE »), `COMMIT`,
+  `PRODUCTEUR`, `SCHEMA` et `SCHEMA_VERSION`. Les noms de bandes sont
+  ceux de `gradients` (descriptions de bandes).
 
 ## Value
 

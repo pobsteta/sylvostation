@@ -120,6 +120,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/local_tiles.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/local_trophic_vars.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/mark_ifn.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/mask_fingerprint.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/merge_rare.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/mesh_cell_counts.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/model_climate_vars.html</loc></url>
@@ -128,6 +129,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/point_lidar_metrics.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/polygon_mask.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/predict_raster.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/producer_commit.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/raster_at_points.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/rasterize_geol.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/read_config.html</loc></url>
@@ -200,6 +202,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_layers.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_outputs.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_sampling_plan.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/write_station_contract.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_types_gpkg_real.html</loc></url>
 </urlset>
 
