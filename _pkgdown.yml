@@ -202,6 +202,9 @@ reference:
       - real_sources
       - empty_layers
       - write_outputs
+      - write_station_contract
+      - mask_fingerprint
+      - producer_commit
       - write_types_gpkg_real
       - validation_table
       - calibration_counts

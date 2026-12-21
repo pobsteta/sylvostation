@@ -95,8 +95,8 @@ producer_commit <- function(dir = find.package("sylvostation")) {
 #'   `bioclim`.
 #' @param ser_code Code SER (une lettre, deux chiffres).
 #' @param masque Chemin du fichier du masque forestier, ou `SpatRaster` du masque.
-#' @param accord_cle,critere Accord de clé (validation croisée) et critère, dans \[0, 1\].
-#' @param part_extrapolee Part des cellules extrapolées, dans \[0, 1\].
+#' @param accord_cle,critere Accord de clé (validation croisée) et critère, entre 0 et 1.
+#' @param part_extrapolee Part des cellules extrapolées, entre 0 et 1.
 #' @param axe_bioclim Axe de [bioclim_axis()] ; obligatoire si `bioclim` est une bande.
 #' @param fichier Nom du GeoTIFF décrit (défaut : `basename` de `gradients`, sinon
 #'   `gradients.tif`).

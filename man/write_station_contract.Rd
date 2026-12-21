@@ -29,9 +29,9 @@ write_station_contract(
 
 \item{masque}{Chemin du fichier du masque forestier, ou \code{SpatRaster} du masque.}
 
-\item{accord_cle, critere}{Accord de clé (validation croisée) et critère, dans \link{0, 1}.}
+\item{accord_cle, critere}{Accord de clé (validation croisée) et critère, entre 0 et 1.}
 
-\item{part_extrapolee}{Part des cellules extrapolées, dans \link{0, 1}.}
+\item{part_extrapolee}{Part des cellules extrapolées, entre 0 et 1.}
 
 \item{axe_bioclim}{Axe de \code{\link[=bioclim_axis]{bioclim_axis()}} ; obligatoire si \code{bioclim} est une bande.}
 
