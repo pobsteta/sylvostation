@@ -44,6 +44,13 @@ reference:
       - COARSE_VARIABLES
       - FINE_VARIABLES
       - fetch_cached
+  - title: "Lancer depuis une autre application"
+    desc: "Point d'entrée de lancement, prérequis et progression (mission 316)."
+    contents:
+      - run_station
+      - check_station_prereqs
+      - station_progress
+
   - title: "1. Emprise, grille et dalles LiDAR"
     contents:
       - get_ser
