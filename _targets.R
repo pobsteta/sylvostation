@@ -961,6 +961,27 @@ if (!isTRUE(cfg$demo)) {
         stats::weighted.mean(hydric_grid$ecart$ecart_moyen_abs, hydric_grid$ecart$n_controle)
       } else NA,
       ecart_max_abs = if (NROW(hydric_grid$ecart)) max(hydric_grid$ecart$ecart_max_abs) else NA))),
+    # contrat station-gradients-v1 (mission 311, ADR 0007) : valeurs lues dans ce pipeline ;
+    # NULL (avertissement) si l'une manque : jamais inventee. Accord de cle = validation
+    # croisee de la cle (0,7 = key$min_accuracy) ; part extrapolee (choix prudent, mission 311) = cellules du polygone
+    # hors du masque d'apprentissage OU avec un gradient hors de l'etendue apprise / cellules du polygone ; masque = fichier fourni,
+    # sinon couche `foret` du masque d'application.
+    tar_target(contrat_station, {
+      masque <- if (!is.null(p_forest_fichier)) p_forest_fichier else
+        if (is.null(forest)) NULL else forest[["foret"]]
+      dp <- if (is.null(emprise_masque)) rep(TRUE, nrow(cells)) else
+        !is.na(terra::values(emprise_masque, mat = FALSE)[cells$cell])
+      c_ <- list(masque = masque,
+                 accord_cle = if (is.null(key)) NA_real_ else key$accuracy_cv,
+                 critere = if (is.null(key)) NA_real_ else key$min_accuracy,
+                 part_extrapolee = sum(dp & (domaine_cellules$extrapole | domaine_cellules$hors_masque_apprentissage)) / sum(dp),
+                 axe_bioclim = attr(ifn_gradients, "bioclim_axis"))
+      if (is.null(c_$masque) || anyNA(c(c_$accord_cle, c_$critere, c_$part_extrapolee))) {
+        warning("Contrat station-gradients.json non \u00e9crit : valeur absente du pipeline (masque, ",
+                "accord de cl\u00e9 ou part extrapol\u00e9e).", call. = FALSE)
+        NULL
+      } else c_
+    }),
     tar_target(outputs, {
       tabs <- list(types = type_table_sortie, especes_indicatrices = indicator, fertilite = fertility,
                    cle_terrain = key_lines, cle_resume = key_summary,
@@ -1023,7 +1044,8 @@ if (!isTRUE(cfg$demo)) {
         out_dir = cfg$out_dir, ser_code = cfg$ser_code,
         types = type_raster_sortie, type_legend = type_legend_sortie,
         gradients = gradient_sortie, uncertainty = uncertainty_sortie,
-        tables = tabs, evidence = evidence, synthetic = FALSE)
+        tables = tabs, evidence = evidence, synthetic = FALSE,
+        contrat = contrat_station)
       # table attributaire jointe aux polygones (EPSG:2154), sans couche sans geometrie
       sylvostation::write_types_gpkg_real(w$fichier[basename(w$fichier) == "types.gpkg"], type_table_sortie)
       # couches de la carte hydrique (Istress de la pente et du plat, k_sv, RU de la maille)

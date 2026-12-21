@@ -19,6 +19,7 @@ RoxygenNote: 7.3.1
 SystemRequirements: GRASS GIS (>= 8) avec l'extension r.valley.bottom
     (g.extension extension=r.valley.bottom), pour le MRVBF ; facultatif
 Imports:
+    jsonlite,
     sf,
     stats,
     terra,
@@ -41,6 +42,7 @@ Suggests:
     lasR,
     lidR,
     mgcv,
+    nemeton (>= 2026.12.23),
     permute,
     pkgdown,
     pkgload,
@@ -58,6 +60,7 @@ Suggests:
     readxl
 Remotes:
     github::pobsteta/biljouR,
+    github::pobsteta/nemeton,
     github::tkdweber/euptf2
 Additional_repositories: https://r-lidar.r-universe.dev
 Config/testthat/edition: 3
