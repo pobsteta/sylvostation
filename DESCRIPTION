@@ -9,6 +9,8 @@ Description: Fonctions et pipeline pour produire, à partir du seul code d'une
     et son incertitude. Le paquet impose le système de coordonnées Lambert-93
     (EPSG:2154) et interdit toute extraction de variable fine aux coordonnées
     des placettes de l'Inventaire forestier national, localisées à 700 m près.
+Depends:
+    R (>= 4.5.0)
 License: GPL (>= 3)
 URL: https://pobsteta.github.io/sylvostation/, https://github.com/pobsteta/sylvostation
 BugReports: https://github.com/pobsteta/sylvostation/issues
@@ -19,6 +21,7 @@ RoxygenNote: 7.3.1
 SystemRequirements: GRASS GIS (>= 8) avec l'extension r.valley.bottom
     (g.extension extension=r.valley.bottom), pour le MRVBF ; facultatif
 Imports:
+    jsonlite,
     sf,
     stats,
     terra,
@@ -41,6 +44,7 @@ Suggests:
     lasR,
     lidR,
     mgcv,
+    nemeton (>= 2026.12.23),
     permute,
     pkgdown,
     pkgload,
@@ -58,6 +62,7 @@ Suggests:
     readxl
 Remotes:
     github::pobsteta/biljouR,
+    github::pobsteta/nemeton@v2026.12.23,
     github::tkdweber/euptf2
 Additional_repositories: https://r-lidar.r-universe.dev
 Config/testthat/edition: 3

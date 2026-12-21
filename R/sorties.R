@@ -62,7 +62,8 @@ evidence_table <- function(n_ifn = NA_integer_, resolution_m = NA_real_) {
                      fileEncoding = "UTF-8", qmethod = "double")
 }
 
-.write_raster_cog <- function(r, path, cog) {
+.write_raster_cog <- function(r, path, cog, balises = NULL) {
+  if (length(balises)) terra::metags(r) <- balises
   use_cog <- isTRUE(cog) && "COG" %in% terra::gdal(drivers = TRUE)$name
   if (use_cog) {
     # compression par defaut du pilote COG (l'option COMPRESS passee via terra produit un
@@ -83,7 +84,7 @@ evidence_table <- function(n_ifn = NA_integer_, resolution_m = NA_real_) {
 #' (polygones, lisible hors ligne dans QGIS) et des tables CSV (séparateur `;`,
 #' décimale `.`, UTF-8). Si `synthetic = TRUE`, **tous les fichiers sont préfixés
 #' `synth_`** (CLAUDE.md) : le préfixe est la marque portée par les fichiers, car le
-#' pilote COG ne conserve pas les balises `terra::metags`. Le tableau « état de
+#' pilote COG ne conserve pas les balises `terra::metags` posees après écriture. Le tableau « état de
 #' preuve » est écrit en CSV avec les autres tables.
 #'
 #' @param out_dir Dossier racine des sorties (`read_config()$out_dir`).
@@ -98,6 +99,14 @@ evidence_table <- function(n_ifn = NA_integer_, resolution_m = NA_real_) {
 #' @param evidence Tableau d'état de preuve ([evidence_table()]).
 #' @param synthetic `TRUE` pour préfixer les fichiers par `synth_`.
 #' @param cog Demander un COG (par défaut oui, si GDAL le permet).
+#' @param contrat `NULL` (aucun contrat écrit) ou une liste décrivant le contrat
+#'   `station-gradients-v1` ([write_station_contract()]) : `masque` (fichier ou `SpatRaster`),
+#'   `accord_cle`, `critere`, `part_extrapolee`, `axe_bioclim`, `methode_hydrique` et,
+#'   facultatif, `commit`.
+#'   Écrit alors `station-gradients.json` (`synth_station-gradients.json` si `synthetic`) à
+#'   côté de `gradients.tif`, et pose dans les trois GeoTIFF les balises GDAL
+#'   `VALIDATION_STATUT` (« NON VALIDE » ou « VALIDE »), `COMMIT`, `PRODUCTEUR`, `SCHEMA` et
+#'   `SCHEMA_VERSION`. Les noms de bandes sont ceux de `gradients` (descriptions de bandes).
 #' @return Un `data.frame` (`fichier`, `format`) des fichiers écrits, de façon
 #'   invisible.
 #' @examples
@@ -107,7 +116,7 @@ evidence_table <- function(n_ifn = NA_integer_, resolution_m = NA_real_) {
 #' @export
 write_outputs <- function(out_dir, ser_code, types, type_legend, gradients,
                           uncertainty = NULL, tables = list(),
-                          evidence = evidence_table(), synthetic = TRUE, cog = TRUE) {
+                          evidence = evidence_table(), synthetic = TRUE, cog = TRUE, contrat = NULL) {
   if (!is.character(out_dir) || length(out_dir) != 1L || !nzchar(out_dir)) {
     stop("`out_dir` doit \u00eatre un chemin.", call. = FALSE)
   }
@@ -129,6 +138,15 @@ write_outputs <- function(out_dir, ser_code, types, type_legend, gradients,
     stop("`tables` doit \u00eatre une liste nomm\u00e9e de data.frame.", call. = FALSE)
   }
   for (r in list(types, gradients, uncertainty)) if (!is.null(r)) assert_crs_2154(r)
+  balises <- NULL
+  if (!is.null(contrat)) {
+    manque <- setdiff(c("masque", "accord_cle", "critere", "part_extrapolee"), names(contrat))
+    if (length(manque)) {
+      stop("`contrat` : \u00e9l\u00e9ment(s) manquant(s) : ", paste(manque, collapse = ", "), call. = FALSE)
+    }
+    commit <- if (is.null(contrat$commit)) producer_commit() else contrat$commit
+    balises <- .balises_contrat(commit, .statut_contrat(contrat$accord_cle, contrat$critere, synthetic))
+  }
 
   dir <- file.path(out_dir, ser_code)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
@@ -140,10 +158,21 @@ write_outputs <- function(out_dir, ser_code, types, type_legend, gradients,
   # rasters
   tp <- types
   names(tp) <- "type_id"
-  f <- chemin("types.tif"); noter(f, .write_raster_cog(tp, f, cog))
-  f <- chemin("gradients.tif"); noter(f, .write_raster_cog(gradients, f, cog))
+  f <- chemin("types.tif"); noter(f, .write_raster_cog(tp, f, cog, balises))
+  f <- chemin("gradients.tif"); noter(f, .write_raster_cog(gradients, f, cog, balises))
   if (!is.null(uncertainty)) {
-    f <- chemin("incertitude.tif"); noter(f, .write_raster_cog(uncertainty, f, cog))
+    f <- chemin("incertitude.tif"); noter(f, .write_raster_cog(uncertainty, f, cog, balises))
+  }
+
+  # contrat station-gradients-v1 a cote de gradients.tif
+  if (!is.null(contrat)) {
+    f <- chemin("station-gradients.json")
+    write_station_contract(f, gradients, ser_code, contrat$masque, contrat$accord_cle,
+                           contrat$critere, contrat$part_extrapolee, contrat$axe_bioclim,
+                           methode_hydrique = contrat$methode_hydrique,
+                           fichier = basename(chemin("gradients.tif")), synthetic = synthetic,
+                           commit = commit)
+    noter(f, "JSON")
   }
 
   # GeoPackage : carte des types (polygones) + table des types

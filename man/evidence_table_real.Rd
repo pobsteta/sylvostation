@@ -13,7 +13,7 @@ evidence_table_real(f)
 \code{n_foret} (cellules du masque forestier, dans le polygone), \code{interp_bord_foret}, \code{departements}, \code{n_foret_boite}, \code{decoupe_polygone}, \code{n_types}, \code{key} (logique), \code{gnss} (logique), \code{reference} (logique),
 \code{taxref_version}, \code{safran_annees}, \code{n_dep} (départements BD Charm-50 lus), et pour la carte hydrique (mission 021) et \code{resolution_m} (m, \code{config.yml})
 \code{methode_hydrique_carte}, \code{k_methode}, \code{ru_origine} (texte), \code{ecart_moyen_abs},
-\code{ecart_max_abs}, \code{n_controle}, \code{interp_noeuds}, \code{interp_bord}, \code{node_res}, \code{dem_marge_m}. Sans \code{methode_hydrique_carte}, la ligne « 6 bis » dit
+\code{ecart_max_abs}, \code{n_controle}, \code{contrat_ecrit} (logique) et \code{contrat_raison} (texte, ligne « 16 bis »), \code{interp_noeuds}, \code{interp_bord}, \code{node_res}, \code{dem_marge_m}. Sans \code{methode_hydrique_carte}, la ligne « 6 bis » dit
 que la carte n'a pas été calculée.}
 }
 \value{

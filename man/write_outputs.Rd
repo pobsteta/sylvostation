@@ -14,7 +14,8 @@ write_outputs(
   tables = list(),
   evidence = evidence_table(),
   synthetic = TRUE,
-  cog = TRUE
+  cog = TRUE,
+  contrat = NULL
 )
 }
 \arguments{
@@ -39,6 +40,15 @@ le nom du fichier).}
 \item{synthetic}{\code{TRUE} pour préfixer les fichiers par \code{synth_}.}
 
 \item{cog}{Demander un COG (par défaut oui, si GDAL le permet).}
+
+\item{contrat}{\code{NULL} (aucun contrat écrit) ou une liste décrivant le contrat
+\code{station-gradients-v1} (\code{\link[=write_station_contract]{write_station_contract()}}) : \code{masque} (fichier ou \code{SpatRaster}),
+\code{accord_cle}, \code{critere}, \code{part_extrapolee}, \code{axe_bioclim}, \code{methode_hydrique} et,
+facultatif, \code{commit}.
+Écrit alors \code{station-gradients.json} (\code{synth_station-gradients.json} si \code{synthetic}) à
+côté de \code{gradients.tif}, et pose dans les trois GeoTIFF les balises GDAL
+\code{VALIDATION_STATUT} (« NON VALIDE » ou « VALIDE »), \code{COMMIT}, \code{PRODUCTEUR}, \code{SCHEMA} et
+\code{SCHEMA_VERSION}. Les noms de bandes sont ceux de \code{gradients} (descriptions de bandes).}
 }
 \value{
 Un \code{data.frame} (\code{fichier}, \code{format}) des fichiers écrits, de façon
@@ -51,7 +61,7 @@ disponible, sinon GeoTIFF tuilé compressé), un GeoPackage de la carte des type
 (polygones, lisible hors ligne dans QGIS) et des tables CSV (séparateur \verb{;},
 décimale \code{.}, UTF-8). Si \code{synthetic = TRUE}, \strong{tous les fichiers sont préfixés
 \code{synth_}} (CLAUDE.md) : le préfixe est la marque portée par les fichiers, car le
-pilote COG ne conserve pas les balises \code{terra::metags}. Le tableau « état de
+pilote COG ne conserve pas les balises \code{terra::metags} posees après écriture. Le tableau « état de
 preuve » est écrit en CSV avec les autres tables.
 }
 \examples{

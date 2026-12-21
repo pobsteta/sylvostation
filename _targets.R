@@ -941,7 +941,7 @@ if (!isTRUE(cfg$demo)) {
       n_mhc_hors_masque = if (is.null(forest_apprentissage) || is.null(p_forest_fichier)) NULL else
         sum(!is.na(terra::values(forest_apprentissage[["foret"]], mat = FALSE)) &
               is.na(terra::values(forest[["foret"]], mat = FALSE))),
-      n_cells_boite = nrow(cells), decoupe_polygone = !is.null(emprise_masque),
+      n_cells_boite = nrow(cells), contrat_ecrit = !is.null(contrat_station$contrat), contrat_raison = contrat_station$raison, decoupe_polygone = !is.null(emprise_masque),
       n_types = nrow(type_legend_sortie),
       key = !is.null(key), gnss = !is.null(gnss_validation), reference = !is.null(src$reference),
       taxref_version = cfg$taxref_version,
@@ -961,6 +961,30 @@ if (!isTRUE(cfg$demo)) {
         stats::weighted.mean(hydric_grid$ecart$ecart_moyen_abs, hydric_grid$ecart$n_controle)
       } else NA,
       ecart_max_abs = if (NROW(hydric_grid$ecart)) max(hydric_grid$ecart$ecart_max_abs) else NA))),
+    # contrat station-gradients-v1 (mission 311, ADR 0007) : valeurs lues dans ce pipeline ;
+    # NULL (avertissement) si l'une manque : jamais inventee. Accord de cle = validation
+    # croisee de la cle (0,7 = key$min_accuracy) ; part extrapolee (choix prudent, mission 311) = cellules du polygone
+    # hors du masque d'apprentissage OU avec un gradient hors de l'etendue apprise / cellules du polygone ; masque = fichier fourni,
+    # sinon couche `foret` du masque d'application.
+    tar_target(contrat_station, {
+      masque <- if (!is.null(p_forest_fichier)) p_forest_fichier else
+        if (is.null(forest)) NULL else forest[["foret"]]
+      dp <- if (is.null(emprise_masque)) rep(TRUE, nrow(cells)) else
+        !is.na(terra::values(emprise_masque, mat = FALSE)[cells$cell])
+      c_ <- list(masque = masque,
+                 accord_cle = if (is.null(key)) NA_real_ else key$accuracy_cv,
+                 critere = if (is.null(key)) NA_real_ else key$min_accuracy,
+                 part_extrapolee = sum(dp & (domaine_cellules$extrapole | domaine_cellules$hors_masque_apprentissage)) / sum(dp),
+                 axe_bioclim = attr(ifn_gradients, "bioclim_axis"),
+                 methode_hydrique = hydric_grid$methode)
+      manque <- c(masque = is.null(c_$masque), "cl\u00e9 (accord ou crit\u00e8re)" = anyNA(c(c_$accord_cle, c_$critere)),
+                  "part extrapol\u00e9e" = anyNA(c_$part_extrapolee), "axe bioclim" = is.null(c_$axe_bioclim),
+                  "m\u00e9thode hydrique" = is.null(c_$methode_hydrique))
+      # jamais une erreur : un long calcul ne casse pas ; la raison va dans l'etat de preuve
+      if (any(manque)) list(contrat = NULL, raison = paste("valeur absente du pipeline :",
+                                                          paste(names(manque)[manque], collapse = ", "))) else
+        list(contrat = c_, raison = NULL)
+    }),
     tar_target(outputs, {
       tabs <- list(types = type_table_sortie, especes_indicatrices = indicator, fertilite = fertility,
                    cle_terrain = key_lines, cle_resume = key_summary,
@@ -1023,7 +1047,8 @@ if (!isTRUE(cfg$demo)) {
         out_dir = cfg$out_dir, ser_code = cfg$ser_code,
         types = type_raster_sortie, type_legend = type_legend_sortie,
         gradients = gradient_sortie, uncertainty = uncertainty_sortie,
-        tables = tabs, evidence = evidence, synthetic = FALSE)
+        tables = tabs, evidence = evidence, synthetic = FALSE,
+        contrat = contrat_station$contrat)
       # table attributaire jointe aux polygones (EPSG:2154), sans couche sans geometrie
       sylvostation::write_types_gpkg_real(w$fichier[basename(w$fichier) == "types.gpkg"], type_table_sortie)
       # couches de la carte hydrique (Istress de la pente et du plat, k_sv, RU de la maille)
