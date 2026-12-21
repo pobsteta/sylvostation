@@ -75,6 +75,26 @@
 <p>Les sorties vont sous <code>data/sorties/&lt;ser_code&gt;/</code> (ignoré par git) : GeoTIFF (COG), GeoPackage des types, CSV et <code>rapport.html</code> (Quarto, tableau « état de preuve » et section « Limites »). Tout y est <strong>synthétique</strong> et les critères d’acceptation du § 7 du brief restent « non atteints ». Le mode réel (<code>demo: false</code>) existe (mission 016) : il tourne sans réseau sur les extraits réels de <code>inst/extdata</code> (<code>offline: true</code>), ou en ligne sur l’emprise test, la SER entière (<code>emprise: ser</code>) ou une commune (<code>emprise: commune</code>, code INSEE, SER déduite du contour ; mission 043, <code>config-couchey.yml</code> pour Couchey, <code>SYLVOSTATION_CONFIG=config-couchey.yml</code>). Rien n’y est validé : l’état de preuve du rapport dit ce qui reste synthétique ou non atteint. Détails : <code>docs/pipeline.md</code>.</p>
 </div>
 <div class="section level2">
+<h2 id="lancer-depuis-une-autre-application">Lancer depuis une autre application<a class="anchor" aria-label="anchor" href="#lancer-depuis-une-autre-application"></a>
+</h2>
+<p>Une application tierce (nemetonshiny, ADR 0007 de nemetonplateforme) lance le calcul par un seul appel, <strong>dans le dépôt cloné</strong> (<code>_targets.R</code> et les <code>config*.yml</code> ne sont pas dans le paquet installé) :</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>r <span class="ot">&lt;-</span> sylvostation<span class="sc">::</span><span class="fu">run_station</span>(<span class="st">"~/dev/sylvostation"</span>, <span class="st">"config.yml"</span>, <span class="at">store =</span> <span class="st">"data/_targets"</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>r<span class="sc">$</span>sortie    <span class="co"># dossier absolu out_dir/&lt;SER&gt;/</span></span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>r<span class="sc">$</span>ser       <span class="co"># SER portée par la sortie (lue dans le contrat, sinon déduite du dossier)</span></span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>r<span class="sc">$</span>contrat   <span class="co"># station-gradients.json, sinon NA (attr(, "raison") : ligne « 16 bis » de l'état de preuve)</span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>r<span class="sc">$</span>duree_s</span></code></pre></div>
+<ul>
+<li>
+<strong>Prérequis</strong> (<code><a href="reference/check_station_prereqs.html">check_station_prereqs()</a></code>, rien n’est téléchargé) : dépôt avec <code>_targets.R</code>, configuration lisible, <code>SYLVIGENESE_DIR</code> défini si la configuration s’en sert. Chaque manque est une erreur de classe <code>sylvostation_prerequis_&lt;cause&gt;</code> (<code>depot</code>, <code>script</code>, <code>config</code>, <code>sylvigenese</code>, <code>targets</code>). GRASS (facultatif) et le réseau (<code>offline: false</code>) sont dits dans <code>avertissements</code>, pas exigés.</li>
+<li>
+<strong>Sans bloquer</strong> : <code>p &lt;- callr::r_bg(function(...) sylvostation::run_station(...), args = list(...))</code>.</li>
+<li>
+<strong>Progression</strong>, lue depuis un autre processus sans rien lancer : <code>station_progress(store)</code> (cibles terminées / total connu du magasin, en cours, erreurs, dernière cible).</li>
+<li>
+<strong>Annulation</strong> : l’appelant arrête <strong>son</strong> processus (<code>p$kill()</code>) ; sylvostation n’envoie aucun signal. Le magasin interrompu reste relisable et un nouveau <code><a href="reference/run_station.html">run_station()</a></code> reprend (les cibles terminées ne sont pas refaites ; testé sur un pipeline jouet : chaque cible n’y tourne qu’une fois).</li>
+</ul>
+</div>
+<div class="section level2">
 <h2 id="dépendance-système-facultative--grass-mrvbf">Dépendance système facultative : GRASS (MRVBF)<a class="anchor" aria-label="anchor" href="#d%C3%A9pendance-syst%C3%A8me-facultative--grass-mrvbf"></a>
 </h2>
 <p>Le MRVBF (<code>derive_terrain(mrvbf = TRUE)</code>) demande GRASS GIS (&gt;= 8) et son extension <code>r.valley.bottom</code> (<code>grass --tmp-project EPSG:2154 --exec g.extension extension=r.valley.bottom</code>). Sans eux, la couche <code>mrvbf</code> reste à <code>NA</code> avec un avertissement.</p>
@@ -82,13 +102,13 @@
 <div class="section level2">
 <h2 id="tests">Tests<a class="anchor" aria-label="anchor" href="#tests"></a>
 </h2>
-<div class="sourceCode" id="cb2"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>Rscript <span class="sc">-</span>e <span class="st">'devtools::document(); devtools::test()'</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>Rscript <span class="sc">-</span>e <span class="st">'devtools::document(); devtools::test()'</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="versions-et-releases">Versions et releases<a class="anchor" aria-label="anchor" href="#versions-et-releases"></a>
 </h2>
 <p>Chaque fusion dans <code>main</code> est testée par la CI (<code>R CMD check</code>, tests des scripts shell). Si la CI est verte et que le paquet a changé, une release est publiée automatiquement, avec une <strong>version calendaire</strong> <code>vAAAA.MM.N</code> : <code>AAAA.MM</code> = année et mois (UTC), <code>N</code> = compteur du mois, sans zéro de remplissage, qui repart à 1 chaque mois (<code>v2026.11.1</code>, <code>v2026.11.2</code>, puis <code>v2026.12.1</code>). Le tag annoté est posé sur le commit testé ; la release joint le tarball <code>sylvostation_AAAA.MM.N.tar.gz</code> (<code>R CMD build</code>) et le changelog des commits depuis le tag précédent. Rien ne part si seuls <code>pilotage/</code>, <code>docs/</code>, les <code>*.md</code>, le badge ou <code>tests/</code> ont changé. Dans le dépôt, <code>DESCRIPTION</code> porte <code>Version: AAAA.MM.0</code> (valeur de développement) ; la version publiée est réécrite à la construction du tarball. Installer une version :</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"pobsteta/sylvostation@v2026.11.1"</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"pobsteta/sylvostation@v2026.11.1"</span>)</span></code></pre></div>
 <p>Décision : <code>docs/adr/0005-version-calendaire-release-automatique.md</code>.</p>
 <p>Licence : GPL-3.</p>
 </div>

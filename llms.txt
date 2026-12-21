@@ -51,6 +51,40 @@ déduite du contour ; mission 043, `config-couchey.yml` pour Couchey,
 de preuve du rapport dit ce qui reste synthétique ou non atteint.
 Détails : `docs/pipeline.md`.
 
+## Lancer depuis une autre application
+
+Une application tierce (nemetonshiny, ADR 0007 de nemetonplateforme)
+lance le calcul par un seul appel, **dans le dépôt cloné** (`_targets.R`
+et les `config*.yml` ne sont pas dans le paquet installé) :
+
+``` R
+r <- sylvostation::run_station("~/dev/sylvostation", "config.yml", store = "data/_targets")
+r$sortie    # dossier absolu out_dir/<SER>/
+r$ser       # SER portée par la sortie (lue dans le contrat, sinon déduite du dossier)
+r$contrat   # station-gradients.json, sinon NA (attr(, "raison") : ligne « 16 bis » de l'état de preuve)
+r$duree_s
+```
+
+- **Prérequis**
+  ([`check_station_prereqs()`](https://pobsteta.github.io/sylvostation/reference/check_station_prereqs.md),
+  rien n’est téléchargé) : dépôt avec `_targets.R`, configuration
+  lisible, `SYLVIGENESE_DIR` défini si la configuration s’en sert.
+  Chaque manque est une erreur de classe
+  `sylvostation_prerequis_<cause>` (`depot`, `script`, `config`,
+  `sylvigenese`, `targets`). GRASS (facultatif) et le réseau
+  (`offline: false`) sont dits dans `avertissements`, pas exigés.
+- **Sans bloquer** :
+  `p <- callr::r_bg(function(...) sylvostation::run_station(...), args = list(...))`.
+- **Progression**, lue depuis un autre processus sans rien lancer :
+  `station_progress(store)` (cibles terminées / total connu du magasin,
+  en cours, erreurs, dernière cible).
+- **Annulation** : l’appelant arrête **son** processus (`p$kill()`) ;
+  sylvostation n’envoie aucun signal. Le magasin interrompu reste
+  relisable et un nouveau
+  [`run_station()`](https://pobsteta.github.io/sylvostation/reference/run_station.md)
+  reprend (les cibles terminées ne sont pas refaites ; testé sur un
+  pipeline jouet : chaque cible n’y tourne qu’une fois).
+
 ## Dépendance système facultative : GRASS (MRVBF)
 
 Le MRVBF (`derive_terrain(mrvbf = TRUE)`) demande GRASS GIS (\>= 8) et
@@ -115,6 +149,17 @@ règle bloquante des 700 m.
 - [`fetch_cached()`](https://pobsteta.github.io/sylvostation/reference/fetch_cached.md)
   : Télécharger un fichier une seule fois (cache local), ou refuser hors
   ligne
+
+## Lancer depuis une autre application
+
+Point d’entrée de lancement, prérequis et progression (mission 316).
+
+- [`run_station()`](https://pobsteta.github.io/sylvostation/reference/run_station.md)
+  : Lancer le calcul de station depuis une autre application
+- [`check_station_prereqs()`](https://pobsteta.github.io/sylvostation/reference/check_station_prereqs.md)
+  : Vérifier les prérequis d'un lancement du pipeline
+- [`station_progress()`](https://pobsteta.github.io/sylvostation/reference/station_progress.md)
+  : Lire la progression d'un calcul, sans lancer de calcul
 
 ## 
 

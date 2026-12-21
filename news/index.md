@@ -9,6 +9,20 @@ releases ») et
 écrit le compteur du mois dans le tarball. Le changelog de chaque
 release est généré à partir des commits depuis le tag précédent.
 
+### Mission 316 : point d’entrée de lancement (ADR 0007 de nemetonplateforme)
+
+- **Nouveau :** `run_station(depot, config, store)` lance le pipeline
+  dans le dossier du dépôt (dossier courant et `SYLVOSTATION_CONFIG` de
+  l’appelant rétablis) et rend `sortie`, `ser`, `contrat` (sinon `NA` et
+  la raison de la ligne « 16 bis »), `duree_s` ;
+  [`check_station_prereqs()`](https://pobsteta.github.io/sylvostation/reference/check_station_prereqs.md)
+  (erreurs de classe `sylvostation_prerequis_*`) ;
+  `station_progress(store)` (lecture seule du magasin). Les options
+  `targets` sont remises à zéro avant et après le calcul (des options
+  héritées d’un appel précédent faisaient refaire les cibles).
+  Annulation : à la charge de l’appelant, sur son propre processus. Voir
+  le README, « Lancer depuis une autre application ».
+
 ### Mission 311 : contrat `station-gradients.json` (ADR 0007 de nemetonplateforme)
 
 - **Nouveau :** `write_outputs(contrat = )` écrit

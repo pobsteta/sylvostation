@@ -38,6 +38,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/carhab_spearman.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/carhab_wfs_url.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/check_geol_joins.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/check_station_prereqs.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/clean_occ.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/clip_raster.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/clip_type_table.html</loc></url>
@@ -163,6 +164,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/ru_soilgrids.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/ru_soilgrids_diagnostic.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/run_lasr.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/run_station.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/run_tile_block.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/safran_cell_altitude.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/safran_climate.html</loc></url>
@@ -179,6 +181,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/spatial_cv.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/species_optima.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/stack_soil_layers.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/station_progress.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/sylvostation-package.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/synth_demo_biotic.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/synth_demo_climat.html</loc></url>

@@ -27,6 +27,17 @@ règle bloquante des 700 m.
   : Télécharger un fichier une seule fois (cache local), ou refuser hors
   ligne
 
+## Lancer depuis une autre application
+
+Point d’entrée de lancement, prérequis et progression (mission 316).
+
+- [`run_station()`](https://pobsteta.github.io/sylvostation/reference/run_station.md)
+  : Lancer le calcul de station depuis une autre application
+- [`check_station_prereqs()`](https://pobsteta.github.io/sylvostation/reference/check_station_prereqs.md)
+  : Vérifier les prérequis d'un lancement du pipeline
+- [`station_progress()`](https://pobsteta.github.io/sylvostation/reference/station_progress.md)
+  : Lire la progression d'un calcul, sans lancer de calcul
+
 ## 
 
 Emprise, grille et dalles LiDAR
