@@ -3,17 +3,27 @@
 # (>= 2026.12.23), jamais copie ici. nemeton reste en Suggests : les tests valident avec
 # nemeton::valider_station_gradients().
 
-# Description des bandes connues : sens, unite, avant_traitement. Choix prudents (mission 311) :
-# hydric et bioclim sont d'avant le traitement sylvicole (ADR 0007, decision 10) ; trophic
-# est declaree mais reste hors covariables (decision 2), donc avant_traitement = "non" ;
-# bioclim n'a pas d'unite (decision 12) ; trophic et hydric sont des indices sans dimension.
+# Description des bandes connues : sens, unite, avant_traitement. Choix (mission 311, reprise 1) :
+# trophic et hydric sont d'avant le traitement (ADR 0008 de sylvostation : le trophique ne
+# depend pas du peuplement actuel) ; que trophic ne soit pas une covariable est une decision
+# de l'import (ADR 0007, decision 2), pas du contrat ; bioclim n'a pas d'unite (decision 12).
+# hydric : sens et unite viennent de la methode de la carte (R/hydrique.R), jamais codes en dur.
 .bandes_contrat <- list(
   trophic = list(sens = "plus haut = plus riche (gradient trophique pr\u00e9dit)",
-                 unite = "indice sans dimension", avant_traitement = "non"),
-  hydric = list(sens = "plus haut = plus humide (-Istress, ADR 0006)",
-                unite = "indice sans dimension", avant_traitement = "oui"),
+                 unite = "indice sans dimension", avant_traitement = "oui"),
+  hydric = NULL,
   bioclim = list(sens = NULL, unite = NA_character_, avant_traitement = "oui")
 )
+
+.bande_hydrique <- function(methode) {
+  if (is.null(methode) || length(methode) != 1L || is.na(methode)) {
+    stop("`methode_hydrique` est requise pour la bande hydric (m\u00e9thode de la carte hydrique, ",
+         "jamais invent\u00e9e).", call. = FALSE)
+  }
+  unite <- if (identical(methode, "repli_ru")) "mm (r\u00e9serve utile, repli)" else
+    "sans dimension (-Istress)"
+  list(sens = .SENS_HYDRIQUE, unite = unite, avant_traitement = "oui")
+}
 
 #' Empreinte SHA-256 d'un masque
 #'
@@ -44,9 +54,11 @@ mask_fingerprint <- function(masque) {
 
 #' Commit du producteur
 #'
-#' `git rev-parse HEAD` du dossier du paquet quand c'est un dépôt git ; sinon le
+#' `git rev-parse HEAD` du dossier du paquet quand ce dossier est la **racine** d'un dépôt git
+#' (un dépôt englobant étranger est ignoré) ; sinon le
 #' `RemoteSha` du paquet installé (`DESCRIPTION`). Sans l'un ni l'autre : erreur, jamais un
-#' faux hash.
+#' faux hash. Si l'arbre a des modifications non commitées, le hash est gardé et l'attribut
+#' `modifie` vaut `TRUE` ([write_station_contract()] écrit alors `producteur.modifie = true`).
 #'
 #' @param dir Dossier du paquet (par défaut celui de sylvostation).
 #' @return Une chaîne hexadécimale de 7 à 40 caractères.
@@ -57,15 +69,26 @@ mask_fingerprint <- function(masque) {
 #' @export
 producer_commit <- function(dir = find.package("sylvostation")) {
   ok <- function(x) length(x) == 1L && !is.na(x) && grepl("^[0-9a-f]{7,40}$", x)
-  h <- tryCatch(suppressWarnings(system2("git", c("-C", shQuote(dir), "rev-parse", "HEAD"),
-                                         stdout = TRUE, stderr = FALSE)),
-                error = function(e) NA_character_)
-  if (ok(h) && is.null(attr(h, "status"))) return(h)
+  git <- function(...) tryCatch(suppressWarnings(system2("git", c("-C", shQuote(dir), ...),
+                                                         stdout = TRUE, stderr = FALSE)),
+                                error = function(e) NA_character_)
+  # le HEAD n'est accepte que si `dir` est la racine du depot : un depot englobant etranger
+  # (renv, bibliotheque dans un autre depot) ne decrit pas le paquet
+  top <- git("rev-parse", "--show-toplevel")
+  if (length(top) == 1L && !is.na(top) && is.null(attr(top, "status")) &&
+      identical(normalizePath(top, mustWork = FALSE), normalizePath(dir, mustWork = FALSE))) {
+    h <- git("rev-parse", "HEAD")
+    if (ok(h) && is.null(attr(h, "status"))) {
+      st <- git("status", "--porcelain")
+      attr(h, "modifie") <- length(st) > 0L && is.null(attr(st, "status"))
+      return(h)
+    }
+  }
   d <- file.path(dir, "DESCRIPTION")
   sha <- if (file.exists(d)) tryCatch(read.dcf(d, fields = "RemoteSha")[1, 1],
                                       error = function(e) NA_character_) else NA_character_
   if (ok(sha)) return(unname(sha))
-  stop("Commit du producteur introuvable (ni d\u00e9p\u00f4t git, ni RemoteSha) : ",
+  stop("Commit du producteur introuvable (ni d\u00e9p\u00f4t git \u00e0 la racine du paquet, ni RemoteSha) : ",
        "passer `commit` explicitement.", call. = FALSE)
 }
 
@@ -87,7 +110,7 @@ producer_commit <- function(dir = find.package("sylvostation")) {
 #' résolution, dimensions, origine `xmin`/`ymax`), producteur (nom, version, commit), date de
 #' calcul UTC, validation et bandes (avec l'axe de `bioclim`). Le schéma fait foi : celui du
 #' paquet `nemeton` (>= 2026.12.23), non copié ici. Toute valeur absente est refusée, jamais
-#' inventée. Le statut est `non_valide` sauf si l'accord de clé atteint le critère **et** que
+#' inventée. Les balises GDAL sont en ASCII (« NON VALIDE », sans accent). Le statut est `non_valide` sauf si l'accord de clé atteint le critère **et** que
 #' la sortie n'est pas synthétique.
 #'
 #' @param path Chemin du JSON à écrire.
@@ -96,13 +119,19 @@ producer_commit <- function(dir = find.package("sylvostation")) {
 #' @param ser_code Code SER (une lettre, deux chiffres).
 #' @param masque Chemin du fichier du masque forestier, ou `SpatRaster` du masque.
 #' @param accord_cle,critere Accord de clé (validation croisée) et critère, entre 0 et 1.
-#' @param part_extrapolee Part des cellules extrapolées, entre 0 et 1.
+#' @param part_extrapolee Part des cellules extrapolées, entre 0 et 1. Lecture **large** (choix
+#'   prudent) : cellules du polygone hors du masque d'apprentissage **ou** avec un gradient hors
+#'   de l'étendue apprise, rapportées aux cellules du polygone.
 #' @param axe_bioclim Axe de [bioclim_axis()] ; obligatoire si `bioclim` est une bande.
-#' @param fichier Nom du GeoTIFF décrit (défaut : `basename` de `gradients`, sinon
-#'   `gradients.tif`).
+#' @param methode_hydrique Méthode de la carte hydrique (`hydric_grid$methode`, p. ex. `"biljou_topo"`,
+#'   `"repli_ru"`) ; obligatoire si `hydric` est une bande : elle donne l'unité (-Istress sans
+#'   dimension, ou mm de réserve utile en repli `repli_ru`) et le sens.
+#' @param fichier Nom du GeoTIFF décrit, écrit dans le champ `fichier` (défaut :
+#'   `gradients.tif` ; `write_outputs()` passe le nom réel, avec le préfixe `synth_`).
 #' @param synthetic `TRUE` : sortie synthétique, jamais `valide`.
 #' @param commit Commit du producteur ([producer_commit()] par défaut).
-#' @param date_calcul Date de calcul (`POSIXct`), maintenant par défaut ; écrite en UTC.
+#' @param date_calcul `POSIXct`, maintenant par défaut ; écrite en UTC. C'est la **date d'écriture
+#'   du livrable**, pas celle du premier calcul des cibles `targets`.
 #' @return Le chemin du JSON, de façon invisible.
 #' @examples
 #' \dontrun{
@@ -113,7 +142,7 @@ producer_commit <- function(dir = find.package("sylvostation")) {
 #' @export
 write_station_contract <- function(path, gradients, ser_code, masque, accord_cle, critere,
                                    part_extrapolee, axe_bioclim = NULL,
-                                   fichier = "gradients.tif", synthetic = TRUE,
+                                   methode_hydrique = NULL, fichier = "gradients.tif", synthetic = TRUE,
                                    commit = producer_commit(), date_calcul = Sys.time()) {
   if (!requireNamespace("jsonlite", quietly = TRUE)) stop("Le paquet jsonlite est requis.", call. = FALSE)
   if (!inherits(gradients, "SpatRaster")) stop("`gradients` doit \u00eatre un SpatRaster.", call. = FALSE)
@@ -130,14 +159,14 @@ write_station_contract <- function(path, gradients, ser_code, masque, accord_cle
   }
   accord_cle <- unit(accord_cle, "accord_cle"); critere <- unit(critere, "critere")
   part_extrapolee <- unit(part_extrapolee, "part_extrapolee")
-  if (!grepl("^[0-9a-f]{7,40}$", commit)) stop("`commit` doit \u00eatre un hash hexad\u00e9cimal.", call. = FALSE)
+  if (!grepl("^[0-9a-f]{7,40}$", as.character(commit))) stop("`commit` doit \u00eatre un hash hexad\u00e9cimal.", call. = FALSE)
   noms <- names(gradients)
   inconnues <- setdiff(noms, names(.bandes_contrat))
   if (length(inconnues)) {
     stop("Bande(s) sans description dans le contrat : ", paste(inconnues, collapse = ", "), call. = FALSE)
   }
   bandes <- lapply(noms, function(n) {
-    b <- .bandes_contrat[[n]]
+    b <- if (n == "hydric") .bande_hydrique(methode_hydrique) else .bandes_contrat[[n]]
     out <- list(nom = n, sens = b$sens, unite = b$unite, avant_traitement = b$avant_traitement)
     if (n == "bioclim") {
       axe <- .liste_axe(axe_bioclim)
@@ -156,13 +185,14 @@ write_station_contract <- function(path, gradients, ser_code, masque, accord_cle
                   xmin = e$xmin, ymax = e$ymax),
     producteur = list(nom = "sylvostation",
                       version = as.character(utils::packageVersion("sylvostation")),
-                      commit = commit),
+                      commit = as.character(commit)),
     date_calcul = format(as.POSIXct(date_calcul), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
     validation = list(
       statut = .statut_contrat(accord_cle, critere, synthetic),
       accord_cle = list(valeur = accord_cle, critere = critere),
       part_extrapolee = part_extrapolee),
     bandes = bandes)
+  if (isTRUE(attr(commit, "modifie"))) x$producteur$modifie <- TRUE
   if (is.character(masque)) x$masque$fichier <- basename(masque)
   writeLines(jsonlite::toJSON(x, auto_unbox = TRUE, na = "null", digits = NA, pretty = TRUE),
              path, useBytes = TRUE)

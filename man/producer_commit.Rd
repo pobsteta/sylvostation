@@ -13,9 +13,11 @@ producer_commit(dir = find.package("sylvostation"))
 Une chaîne hexadécimale de 7 à 40 caractères.
 }
 \description{
-\verb{git rev-parse HEAD} du dossier du paquet quand c'est un dépôt git ; sinon le
+\verb{git rev-parse HEAD} du dossier du paquet quand ce dossier est la \strong{racine} d'un dépôt git
+(un dépôt englobant étranger est ignoré) ; sinon le
 \code{RemoteSha} du paquet installé (\code{DESCRIPTION}). Sans l'un ni l'autre : erreur, jamais un
-faux hash.
+faux hash. Si l'arbre a des modifications non commitées, le hash est gardé et l'attribut
+\code{modifie} vaut \code{TRUE} (\code{\link[=write_station_contract]{write_station_contract()}} écrit alors \code{producteur.modifie = true}).
 }
 \examples{
 \dontrun{

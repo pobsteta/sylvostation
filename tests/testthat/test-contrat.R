@@ -15,6 +15,7 @@ fabrique_contrat <- function() {
   list(types = ty, legend = data.frame(id = 1:2, type = c("A", "B")), gradients = gr,
        contrat = list(masque = masque, accord_cle = 0.432, critere = 0.7,
                       part_extrapolee = 0.296, axe_bioclim = axe,
+                      methode_hydrique = "biljou_topo",
                       commit = "0123456789abcdef0123456789abcdef01234567"))
 }
 
@@ -56,7 +57,7 @@ test_that("le contrat porte les clés de premier niveau et les valeurs du pipeli
   expect_null(b$unite)
   expect_equal(unlist(b$axe$loadings), c(-0.7, 0.7))
   expect_equal(b$axe$statut, "provisoire")
-  expect_equal(vapply(x$bandes, `[[`, "", "avant_traitement"), c("non", "oui", "oui"))
+  expect_equal(vapply(x$bandes, `[[`, "", "avant_traitement"), c("oui", "oui", "oui"))
 })
 
 test_that("grille du contrat : origine, résolution, dimensions = GeoTIFF écrit (COG ou GTiff)", {
@@ -130,27 +131,100 @@ test_that("valeur absente ou hors [0, 1], bande inconnue, axe manquant : refus, 
                "sans description")
 })
 
-test_that("contre-épreuve : origine décalée ou bande manquante, nemeton refuse", {
+test_that("contre-épreuve : aller-retour intact passe ; origine, bande, version : classes exactes", {
   skip_if_not_installed("nemeton", "2026.12.23")
   s <- fabrique_contrat()
   e <- ecrire_contrat(s)
   json <- file.path(e$dir, "synth_station-gradients.json")
   tif <- file.path(e$dir, "synth_gradients.tif")
   expect_no_error(nemeton::valider_station_gradients(json, tif))
+  ecrire <- function(x, nom) {
+    f <- file.path(e$dir, nom)
+    jsonlite::write_json(x, f, null = "null", auto_unbox = TRUE, digits = NA)
+    f
+  }
   x <- jsonlite::read_json(json)
-  # origine décalée de 100 m (5 cellules)
-  y <- x; y$grille$xmin <- y$grille$xmin + 100
-  f1 <- file.path(e$dir, "decale.json")
-  jsonlite::write_json(y, f1, auto_unbox = TRUE, digits = NA)
-  expect_error(nemeton::valider_station_gradients(f1, tif))
-  # bande déclarée absente du GeoTIFF
+  # aller-retour SANS modification : doit passer (null conservé)
+  expect_no_error(nemeton::valider_station_gradients(ecrire(x, "retour.json"), tif))
+  y <- x; y$grille$xmin <- y$grille$xmin + 100  # 5 cellules
+  expect_error(nemeton::valider_station_gradients(ecrire(y, "decale.json"), tif),
+               class = "nemeton_station_grille")
   z <- x; z$bandes[[2]]$nom <- "absente"
-  f2 <- file.path(e$dir, "bande.json")
-  jsonlite::write_json(z, f2, auto_unbox = TRUE, digits = NA)
-  expect_error(nemeton::valider_station_gradients(f2, tif))
-  # version inconnue
+  expect_error(nemeton::valider_station_gradients(ecrire(z, "bande.json"), tif),
+               class = "nemeton_station_bande")
   v <- x; v$version_schema <- 2L
-  f3 <- file.path(e$dir, "v2.json")
-  jsonlite::write_json(v, f3, auto_unbox = TRUE, digits = NA)
-  expect_error(nemeton::valider_station_gradients(f3, tif))
+  expect_error(nemeton::valider_station_gradients(ecrire(v, "v2.json"), tif),
+               class = "nemeton_station_version")
+})
+
+test_that("hydric : sens et unité suivent la méthode de la carte, jamais codés en dur", {
+  s <- fabrique_contrat()
+  lire <- function(methode) {
+    s$contrat$methode_hydrique <- methode
+    e <- ecrire_contrat(s)
+    x <- jsonlite::read_json(file.path(e$dir, "synth_station-gradients.json"))
+    x$bandes[[2]]
+  }
+  b <- lire("biljou_topo")
+  expect_equal(b$unite, "sans dimension (-Istress)")
+  expect_equal(b$sens, sylvostation:::.SENS_HYDRIQUE)
+  b2 <- lire("repli_ru")
+  expect_match(b2$unite, "^mm ")
+  s$contrat$methode_hydrique <- NULL
+  expect_error(ecrire_contrat(s), "methode_hydrique")
+})
+
+test_that("balises GDAL : PRODUCTEUR et SCHEMA_VERSION, en ASCII", {
+  s <- fabrique_contrat()
+  e <- ecrire_contrat(s)
+  m <- terra::metags(terra::rast(file.path(e$dir, "synth_gradients.tif")))
+  v <- stats::setNames(m$value, m$name)
+  expect_equal(v[["PRODUCTEUR"]], "sylvostation")
+  expect_equal(v[["SCHEMA_VERSION"]], "1")
+  expect_false(grepl("[^ -~]", v[["VALIDATION_STATUT"]]))
+})
+
+test_that("producer_commit refuse le HEAD d'un dépôt englobant étranger et signale l'arbre modifié", {
+  skip_if(Sys.which("git") == "", "git absent")
+  git <- function(d, ...) system2("git", c("-C", shQuote(d), "-c", "user.name=t", "-c", "user.email=t@t", ...),
+                                  stdout = TRUE, stderr = TRUE)
+  depot <- tempfile("depot"); dir.create(depot)
+  git(depot, "init", "-q")
+  writeLines("a", file.path(depot, "a.txt"))
+  git(depot, "add", "."); git(depot, "commit", "-q", "-m", "x")
+  # dossier de paquet DANS le dépôt étranger : HEAD refusé
+  pkg <- file.path(depot, "lib", "pkg"); dir.create(pkg, recursive = TRUE)
+  writeLines(c("Package: x", "Version: 1"), file.path(pkg, "DESCRIPTION"))
+  expect_error(producer_commit(pkg), "introuvable")
+  writeLines(c("Package: x", "Version: 1", "RemoteSha: abcdef0123456789abcdef0123456789abcdef01"),
+             file.path(pkg, "DESCRIPTION"))
+  expect_equal(producer_commit(pkg), "abcdef0123456789abcdef0123456789abcdef01")
+  # racine du dépôt : HEAD accepté, propre puis modifié
+  git(depot, "add", "."); git(depot, "commit", "-q", "-m", "y")
+  h <- git(depot, "rev-parse", "HEAD")
+  expect_equal(as.character(producer_commit(depot)), h)
+  expect_false(attr(producer_commit(depot), "modifie"))
+  writeLines("b", file.path(depot, "a.txt"))
+  c1 <- producer_commit(depot)
+  expect_equal(as.character(c1), h)
+  expect_true(attr(c1, "modifie"))
+  # le contrat porte producteur.modifie = true
+  s <- fabrique_contrat()
+  f <- tempfile(fileext = ".json")
+  write_station_contract(f, s$gradients, "C20", s$contrat$masque, 0.4, 0.7, 0.3,
+                         s$contrat$axe_bioclim, "biljou_topo", commit = c1)
+  expect_true(jsonlite::read_json(f)$producteur$modifie)
+})
+
+test_that("état de preuve : ligne visible quand le contrat n'est pas écrit", {
+  base <- list(resolution_m = 20)
+  e0 <- evidence_table_real(base)
+  expect_false(any(grepl("station-gradients", e0$etape)))
+  e1 <- evidence_table_real(c(base, list(contrat_ecrit = FALSE,
+                                         contrat_raison = "valeur absente du pipeline : masque")))
+  l <- e1[grepl("station-gradients", e1$etape), ]
+  expect_equal(nrow(l), 1L)
+  expect_match(l$detail, "contrat non \u00e9crit : valeur absente du pipeline : masque ; ce livrable sera refus\u00e9 \u00e0 l'import")
+  e2 <- evidence_table_real(c(base, list(contrat_ecrit = TRUE)))
+  expect_match(e2$detail[grepl("station-gradients", e2$etape)], "Contrat station-gradients-v1")
 })

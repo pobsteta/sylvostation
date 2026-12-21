@@ -101,7 +101,8 @@ evidence_table <- function(n_ifn = NA_integer_, resolution_m = NA_real_) {
 #' @param cog Demander un COG (par défaut oui, si GDAL le permet).
 #' @param contrat `NULL` (aucun contrat écrit) ou une liste décrivant le contrat
 #'   `station-gradients-v1` ([write_station_contract()]) : `masque` (fichier ou `SpatRaster`),
-#'   `accord_cle`, `critere`, `part_extrapolee`, `axe_bioclim` et, facultatif, `commit`.
+#'   `accord_cle`, `critere`, `part_extrapolee`, `axe_bioclim`, `methode_hydrique` et,
+#'   facultatif, `commit`.
 #'   Écrit alors `station-gradients.json` (`synth_station-gradients.json` si `synthetic`) à
 #'   côté de `gradients.tif`, et pose dans les trois GeoTIFF les balises GDAL
 #'   `VALIDATION_STATUT` (« NON VALIDE » ou « VALIDE »), `COMMIT`, `PRODUCTEUR`, `SCHEMA` et
@@ -168,6 +169,7 @@ write_outputs <- function(out_dir, ser_code, types, type_legend, gradients,
     f <- chemin("station-gradients.json")
     write_station_contract(f, gradients, ser_code, contrat$masque, contrat$accord_cle,
                            contrat$critere, contrat$part_extrapolee, contrat$axe_bioclim,
+                           methode_hydrique = contrat$methode_hydrique,
                            fichier = basename(chemin("gradients.tif")), synthetic = synthetic,
                            commit = commit)
     noter(f, "JSON")

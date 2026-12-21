@@ -1409,7 +1409,7 @@ real_type_legend <- function(legend) {
 #'   `n_foret` (cellules du masque forestier, dans le polygone), `interp_bord_foret`, `departements`, `n_foret_boite`, `decoupe_polygone`, `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, `n_dep` (départements BD Charm-50 lus), et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_origine` (texte), `ecart_moyen_abs`,
-#'   `ecart_max_abs`, `n_controle`, `interp_noeuds`, `interp_bord`, `node_res`, `dem_marge_m`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
+#'   `ecart_max_abs`, `n_controle`, `contrat_ecrit` (logique) et `contrat_raison` (texte, ligne « 16 bis »), `interp_noeuds`, `interp_bord`, `node_res`, `dem_marge_m`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
 #'   que la carte n'a pas été calculée.
 #' @return Un `data.frame` : `etape`, `etat`, `dans_ce_run`, `detail`.
 #' @examples
@@ -1529,6 +1529,16 @@ evidence_table_real <- function(f) {
       e("16. Comparaison \u00e0 la r\u00e9f\u00e9rence AgroParisTech (\u00a7 9)", "saut\u00e9e (entr\u00e9e absente)",
         "Rasters de la r\u00e9f\u00e9rence non fournis (cl\u00e9 reference_path absente) : \u00e9tape saut\u00e9e.",
         dans = "non")
+    },
+    if (!is.null(f$contrat_ecrit)) {
+      if (isTRUE(f$contrat_ecrit)) {
+        e("16 bis. Contrat station-gradients.json", reel,
+          "Contrat station-gradients-v1 \u00e9crit \u00e0 c\u00f4t\u00e9 de gradients.tif ; statut de validation : voir le fichier.")
+      } else {
+        e("16 bis. Contrat station-gradients.json", "non \u00e9crit",
+          paste0("contrat non \u00e9crit : ", g("contrat_raison", "raison inconnue"),
+                 " ; ce livrable sera refus\u00e9 \u00e0 l'import."), dans = "non")
+      }
     },
     e("17. Sorties et rapport", reel, "Fichiers sans pr\u00e9fixe synth_ (aucun jeu fabriqu\u00e9).")
   )

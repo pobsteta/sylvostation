@@ -15,7 +15,8 @@ changelog de chaque release est généré à partir des commits depuis le tag pr
   Fonctions : `write_station_contract()`, `mask_fingerprint()`, `producer_commit()`.
 - Le pipeline réel passe `contrat_station` (accord de clé et critère de `build_key()`, part extrapolée,
   masque, axe de `bioclim_axis()`) ; une valeur absente donne un avertissement et pas de contrat.
-- Dépendances : `jsonlite` en `Imports` ; `nemeton (>= 2026.12.23)` en `Suggests` (tests de validation).
+- Reprise 1 : `hydric` prend son sens et son unité de la méthode de la carte (`-Istress` sans dimension, ou mm de réserve utile en repli `repli_ru`) ; `trophic` est `avant_traitement = "oui"` (ADR 0008 ; « non covariable » est décidé à l'import) ; `producer_commit()` n'accepte le HEAD que si le dossier est la racine du dépôt (sinon `RemoteSha`, sinon erreur) et, si l'arbre est modifié (fichiers non suivis compris), le contrat porte `producteur.modifie = true` (champ facultatif) ; part extrapolée = lecture large (hors masque d'apprentissage **ou** hors étendue apprise) ; `date_calcul` = date d'écriture du livrable ; balises GDAL en ASCII ; contrat non écrit (masque, clé, axe ou méthode absents) : pas d'erreur, ligne « 16 bis » de l'état de preuve « contrat non écrit : … ; ce livrable sera refusé à l'import ».
+- Dépendances : `Depends: R (>= 4.5.0)` (`tools::sha256sum()`), `jsonlite` en `Imports` ; `nemeton (>= 2026.12.23)` en `Suggests` (tests de validation).
 
 ## Mission 201 : deux masques, seuils appris sur le MHC > 5 m (ADR 0009)
 

@@ -43,7 +43,8 @@ le nom du fichier).}
 
 \item{contrat}{\code{NULL} (aucun contrat écrit) ou une liste décrivant le contrat
 \code{station-gradients-v1} (\code{\link[=write_station_contract]{write_station_contract()}}) : \code{masque} (fichier ou \code{SpatRaster}),
-\code{accord_cle}, \code{critere}, \code{part_extrapolee}, \code{axe_bioclim} et, facultatif, \code{commit}.
+\code{accord_cle}, \code{critere}, \code{part_extrapolee}, \code{axe_bioclim}, \code{methode_hydrique} et,
+facultatif, \code{commit}.
 Écrit alors \code{station-gradients.json} (\code{synth_station-gradients.json} si \code{synthetic}) à
 côté de \code{gradients.tif}, et pose dans les trois GeoTIFF les balises GDAL
 \code{VALIDATION_STATUT} (« NON VALIDE » ou « VALIDE »), \code{COMMIT}, \code{PRODUCTEUR}, \code{SCHEMA} et

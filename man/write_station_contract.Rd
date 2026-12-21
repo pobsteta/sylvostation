@@ -13,6 +13,7 @@ write_station_contract(
   critere,
   part_extrapolee,
   axe_bioclim = NULL,
+  methode_hydrique = NULL,
   fichier = "gradients.tif",
   synthetic = TRUE,
   commit = producer_commit(),
@@ -31,18 +32,25 @@ write_station_contract(
 
 \item{accord_cle, critere}{Accord de clé (validation croisée) et critère, entre 0 et 1.}
 
-\item{part_extrapolee}{Part des cellules extrapolées, entre 0 et 1.}
+\item{part_extrapolee}{Part des cellules extrapolées, entre 0 et 1. Lecture \strong{large} (choix
+prudent) : cellules du polygone hors du masque d'apprentissage \strong{ou} avec un gradient hors
+de l'étendue apprise, rapportées aux cellules du polygone.}
 
 \item{axe_bioclim}{Axe de \code{\link[=bioclim_axis]{bioclim_axis()}} ; obligatoire si \code{bioclim} est une bande.}
 
-\item{fichier}{Nom du GeoTIFF décrit (défaut : \code{basename} de \code{gradients}, sinon
-\code{gradients.tif}).}
+\item{methode_hydrique}{Méthode de la carte hydrique (\code{hydric_grid$methode}, p. ex. \code{"biljou_topo"},
+\code{"repli_ru"}) ; obligatoire si \code{hydric} est une bande : elle donne l'unité (-Istress sans
+dimension, ou mm de réserve utile en repli \code{repli_ru}) et le sens.}
+
+\item{fichier}{Nom du GeoTIFF décrit, écrit dans le champ \code{fichier} (défaut :
+\code{gradients.tif} ; \code{write_outputs()} passe le nom réel, avec le préfixe \code{synth_}).}
 
 \item{synthetic}{\code{TRUE} : sortie synthétique, jamais \code{valide}.}
 
 \item{commit}{Commit du producteur (\code{\link[=producer_commit]{producer_commit()}} par défaut).}
 
-\item{date_calcul}{Date de calcul (\code{POSIXct}), maintenant par défaut ; écrite en UTC.}
+\item{date_calcul}{\code{POSIXct}, maintenant par défaut ; écrite en UTC. C'est la \strong{date d'écriture
+du livrable}, pas celle du premier calcul des cibles \code{targets}.}
 }
 \value{
 Le chemin du JSON, de façon invisible.
@@ -53,7 +61,7 @@ nemetonplateforme) : SER, emprise, masque et son empreinte SHA-256, grille (CRS,
 résolution, dimensions, origine \code{xmin}/\code{ymax}), producteur (nom, version, commit), date de
 calcul UTC, validation et bandes (avec l'axe de \code{bioclim}). Le schéma fait foi : celui du
 paquet \code{nemeton} (>= 2026.12.23), non copié ici. Toute valeur absente est refusée, jamais
-inventée. Le statut est \code{non_valide} sauf si l'accord de clé atteint le critère \strong{et} que
+inventée. Les balises GDAL sont en ASCII (« NON VALIDE », sans accent). Le statut est \code{non_valide} sauf si l'accord de clé atteint le critère \strong{et} que
 la sortie n'est pas synthétique.
 }
 \examples{
