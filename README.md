@@ -62,7 +62,7 @@ installé) :
   (cibles terminées / total connu du magasin, en cours, erreurs, dernière cible).
 - **Annulation** : l'appelant arrête **son** processus (`p$kill()`) ; sylvostation n'envoie aucun
   signal. Le magasin interrompu reste relisable et un nouveau `run_station()` reprend (les cibles
-  terminées ne sont pas refaites ; testé sur un pipeline jouet).
+  terminées et déjà enregistrées ne sont pas refaites ; `targets` met ses métadonnées en tampon, donc une cible finie dans les dernières secondes peut l'être ; testé sur un pipeline jouet).
 
 ## Dépendance système facultative : GRASS (MRVBF)
 

@@ -43,7 +43,7 @@ dans un processus à part, par exemple \code{callr::r_bg()}.
 processus. \strong{Annulation} : c'est l'appelant qui arrête \strong{son} processus par son identifiant
 (\code{p <- callr::r_bg(...)} puis \code{p$kill()}) ; sylvostation n'envoie aucun signal. Un magasin
 interrompu reste relisable, et un nouveau \code{\link[=run_station]{run_station()}} reprend : les cibles déjà
-terminées ne sont pas refaites.
+terminées (et déjà enregistrées par \code{targets}, qui met ses métadonnées en tampon quelques secondes) ne sont pas refaites.
 }
 \examples{
 \dontrun{

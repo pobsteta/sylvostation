@@ -95,7 +95,7 @@ check_station_prereqs <- function(depot, config = "config.yml", script = "_targe
 #' processus. **Annulation** : c'est l'appelant qui arrête **son** processus par son identifiant
 #' (`p <- callr::r_bg(...)` puis `p$kill()`) ; sylvostation n'envoie aucun signal. Un magasin
 #' interrompu reste relisable, et un nouveau [run_station()] reprend : les cibles déjà
-#' terminées ne sont pas refaites.
+#' terminées (et déjà enregistrées par `targets`, qui met ses métadonnées en tampon quelques secondes) ne sont pas refaites.
 #'
 #' @param depot Dossier du dépôt cloné de sylvostation.
 #' @param config Fichier de configuration (relatif au dépôt, ou absolu).
