@@ -25,7 +25,8 @@ run_station(
 }
 \value{
 Une liste (invisible) : \code{sortie} (chemin absolu du dossier \verb{out_dir/<SER>/}, \code{NA} si
-introuvable), \code{ser} (code de la SER portée par la sortie, lu dans le contrat sinon déduit
+introuvable ; après une relance à l'identique, où rien n'est réécrit, le dossier de la SER de la
+configuration), \code{ser} (code de la SER portée par la sortie, lu dans le contrat sinon déduit
 du dossier ; \code{NA} si inconnue), \code{contrat} (chemin du \code{station-gradients.json} écrit, sinon
 \code{NA} avec, dans l'attribut \code{raison}, la raison lue dans la ligne « 16 bis » de l'état de
 preuve), \code{duree_s}, \code{prerequis} (résultat de \code{\link[=check_station_prereqs]{check_station_prereqs()}} sans \code{cfg}).
@@ -36,14 +37,15 @@ Un seul appel : vérifie les prérequis (\code{\link[=check_station_prereqs]{che
 donnés, puis dit où est la sortie. Le dossier courant et la variable \code{SYLVOSTATION_CONFIG}
 de l'appelant sont rétablis à la sortie. Le calcul s'exécute dans le processus appelant
 (\code{callr_function = NULL}, comme \code{README.md}) : pour ne pas bloquer une application, la lancer
-dans un processus à part, par exemple \code{callr::r_bg()}.
+dans un processus à part, par exemple \code{callr::r_bg()}. Les options de \code{targets}
+(\code{tar_option_set()}) sont remises à zéro avant et après le calcul.
 }
 \details{
 \strong{Progression} : \code{\link[=station_progress]{station_progress()}} lit le magasin sans lancer de calcul, depuis un autre
 processus. \strong{Annulation} : c'est l'appelant qui arrête \strong{son} processus par son identifiant
 (\code{p <- callr::r_bg(...)} puis \code{p$kill()}) ; sylvostation n'envoie aucun signal. Un magasin
 interrompu reste relisable, et un nouveau \code{\link[=run_station]{run_station()}} reprend : les cibles déjà
-terminées (et déjà enregistrées par \code{targets}, qui met ses métadonnées en tampon quelques secondes) ne sont pas refaites.
+terminées ne sont pas refaites.
 }
 \examples{
 \dontrun{

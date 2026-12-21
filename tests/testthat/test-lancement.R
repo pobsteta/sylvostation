@@ -109,15 +109,39 @@ test_that("annulation : un magasin interrompu reste relisable et le relancement 
   expect_true(pi$terminees >= 2L)
   expect_false(pi$etat == "termine")
   expect_no_error(targets::tar_meta(store = s))
-  avant <- targets::tar_meta(names = c("a", "b"), fields = c("time", "data"), store = s)
+  # a et b ont tourne une fois et ne sont pas perimees avant le relancement
+  expect_identical(readLines(file.path(d, "executions.txt")), c("a", "b"))
+  perimees <- withr::with_dir(d, withr::with_envvar(c(SYLVOSTATION_CONFIG = file.path(d, "config.yml")),
+    targets::tar_outdated(script = file.path(d, "_targets.R"), store = s, callr_function = NULL)))
+  expect_false(any(c("a", "b") %in% perimees))
+  expect_true("c_lente" %in% perimees)
   # relancement sans `lent` : reprend, a et b ne sont pas refaites
   writeLines(sub("lent: true", "lent: false", readLines(file.path(d, "config.yml"))),
              file.path(d, "config.yml"))
   r <- run_station(d, store = s, reporter = "silent")
   expect_identical(r$ser, "C20")
   expect_identical(station_progress(s)$etat, "termine")
-  # `targets` met ses metadonnees en tampon : une cible finie dans les dernieres secondes avant
-  # l'interruption peut etre refaite (observe en CI). On verifie donc le resultat, pas l'economie.
-  apres <- targets::tar_meta(names = c("a", "b"), fields = c("time", "data"), store = s)
-  expect_identical(apres$data[order(apres$name)], avant$data[order(avant$name)])
+  # reprise prouvee : a et b n'ont tourne qu'une fois en tout
+  expect_identical(readLines(file.path(d, "executions.txt")), c("a", "b"))
+})
+
+test_that("run_station : un deuxieme lancement a l'identique rend encore la sortie", {
+  d <- faire_depot_jouet(); s <- tempfile("magasin_")
+  r1 <- run_station(d, store = s, reporter = "silent")
+  Sys.sleep(1.2)
+  r2 <- run_station(d, store = s, reporter = "silent")
+  expect_identical(readLines(file.path(d, "executions.txt")), c("a", "b"))  # rien refait
+  expect_identical(r2$sortie, r1$sortie)
+  expect_identical(r2$ser, "C20")
+  expect_true(file.exists(r2$contrat))
+})
+
+test_that("run_station : des options targets laissees par ailleurs ne font pas refaire les cibles", {
+  d <- faire_depot_jouet(); s <- tempfile("magasin_")
+  run_station(d, store = s, reporter = "silent")
+  targets::tar_option_set(format = targets::tar_format(
+    read = function(path) readRDS(path), write = function(object, path) saveRDS(object, path)))
+  withr::defer(targets::tar_option_reset())
+  run_station(d, store = s, reporter = "silent")
+  expect_identical(readLines(file.path(d, "executions.txt")), c("a", "b"))
 })

@@ -89,13 +89,14 @@ check_station_prereqs <- function(depot, config = "config.yml", script = "_targe
 #' donnés, puis dit où est la sortie. Le dossier courant et la variable `SYLVOSTATION_CONFIG`
 #' de l'appelant sont rétablis à la sortie. Le calcul s'exécute dans le processus appelant
 #' (`callr_function = NULL`, comme `README.md`) : pour ne pas bloquer une application, la lancer
-#' dans un processus à part, par exemple `callr::r_bg()`.
+#' dans un processus à part, par exemple `callr::r_bg()`. Les options de `targets`
+#' (`tar_option_set()`) sont remises à zéro avant et après le calcul.
 #'
 #' **Progression** : [station_progress()] lit le magasin sans lancer de calcul, depuis un autre
 #' processus. **Annulation** : c'est l'appelant qui arrête **son** processus par son identifiant
 #' (`p <- callr::r_bg(...)` puis `p$kill()`) ; sylvostation n'envoie aucun signal. Un magasin
 #' interrompu reste relisable, et un nouveau [run_station()] reprend : les cibles déjà
-#' terminées (et déjà enregistrées par `targets`, qui met ses métadonnées en tampon quelques secondes) ne sont pas refaites.
+#' terminées ne sont pas refaites.
 #'
 #' @param depot Dossier du dépôt cloné de sylvostation.
 #' @param config Fichier de configuration (relatif au dépôt, ou absolu).
@@ -103,7 +104,8 @@ check_station_prereqs <- function(depot, config = "config.yml", script = "_targe
 #' @param script Script du pipeline dans `depot`. Par défaut `"_targets.R"`.
 #' @param ... Arguments passés à `targets::tar_make()` (par exemple `names`, `reporter`).
 #' @return Une liste (invisible) : `sortie` (chemin absolu du dossier `out_dir/<SER>/`, `NA` si
-#'   introuvable), `ser` (code de la SER portée par la sortie, lu dans le contrat sinon déduit
+#'   introuvable ; après une relance à l'identique, où rien n'est réécrit, le dossier de la SER de la
+#'   configuration), `ser` (code de la SER portée par la sortie, lu dans le contrat sinon déduit
 #'   du dossier ; `NA` si inconnue), `contrat` (chemin du `station-gradients.json` écrit, sinon
 #'   `NA` avec, dans l'attribut `raison`, la raison lue dans la ligne « 16 bis » de l'état de
 #'   preuve), `duree_s`, `prerequis` (résultat de [check_station_prereqs()] sans `cfg`).
@@ -119,9 +121,17 @@ run_station <- function(depot, config = "config.yml", store = "_targets", script
   pre <- check_station_prereqs(depot, config, script)
   debut <- Sys.time()
   store_abs <- if (grepl("^(/|[A-Za-z]:)", store)) store else file.path(pre$depot, store)
+  # Le calcul tourne dans ce processus (`callr_function = NULL`) : les options `targets` laissees
+  # par un appel precedent (format, envir...) changeraient les reglages des cibles, qui seraient
+  # jugees perimees et refaites (essai rouge puis vert, mission 316 reprise 1). On part donc d'options
+  # neuves, et on les remet a zero ensuite pour ne rien laisser a l'appelant.
+  targets::tar_option_reset()
+  on.exit(targets::tar_option_reset(), add = TRUE)
   withr::with_dir(pre$depot, withr::with_envvar(c(SYLVOSTATION_CONFIG = pre$config), {
-    targets::tar_make(script = file.path(pre$depot, script), store = store_abs,
-                      callr_function = NULL, ...)
+    # environnement vierge (enfant de l'environnement global) : sinon `targets` voit les variables
+    # locales de cette fonction (`pre`, `debut`...) comme des objets globaux du pipeline
+    args <- list(script = file.path(pre$depot, script), store = store_abs, callr_function = NULL, ...)
+    eval(as.call(c(list(quote(targets::tar_make)), args)), envir = new.env(parent = globalenv()))
   }))
   res <- .localiser_sortie(pre$cfg, pre$depot, debut)
   pre$cfg <- NULL
@@ -141,11 +151,18 @@ run_station <- function(depot, config = "config.yml", store = "_targets", script
     f <- file.path(d, noms); f <- f[file.exists(f)]
     if (length(f)) max(as.numeric(file.mtime(f))) else NA_real_
   }, numeric(1))
-  cand <- cand[!is.na(mt) & mt >= as.numeric(debut) - 1]
-  mt <- mt[!is.na(mt) & mt >= as.numeric(debut) - 1]
+  tous <- cand[!is.na(mt)]; mt_tous <- mt[!is.na(mt)]
+  recent <- mt_tous >= as.numeric(debut) - 1
+  # relance a l'identique (tout « skipped ») : rien n'est reecrit, on se rabat sur out_dir/<SER> de
+  # la configuration, sinon (SER deduite du contour) sur le dossier le plus recemment ecrit.
+  cand <- if (any(recent)) tous[recent] else {
+    dc <- tous[basename(tous) %in% cfg$ser_code]
+    if (length(dc)) dc else tous
+  }
+  mt <- if (any(recent)) mt_tous[recent] else mt_tous[match(cand, tous)]
   if (!length(cand)) {
     return(list(sortie = NA_character_, ser = NA_character_, contrat = structure(NA_character_,
-                raison = "aucun fichier de sortie \u00e9crit pendant ce lancement")))
+                raison = "aucun fichier de sortie dans out_dir")))
   }
   sortie <- normalizePath(cand[which.max(mt)], winslash = "/")
   jf <- file.path(sortie, c("station-gradients.json", "synth_station-gradients.json"))
