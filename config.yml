@@ -81,11 +81,10 @@ etp_carte: safran_rapport
 # son nœud de 1 km, qui faisait des marches de 1 km. RETOUR ARRIÈRE : false (carte d'avant 058 :
 # même altitude, donc même correction, pour toutes les cellules d'un nœud).
 hydric_dt_cellule: true
-# Mission 058 : l'Istress de chaque cellule est la moyenne, pondérée par sa position, des valeurs que lui
-# donnent les tables des 4 nœuds les plus proches (météo du centre de chaque nœud) : la pluie, le
-# rayonnement et la température de base varient alors sans marche d'un nœud à l'autre. Coût : classes
-# de k et RU des nœuds élargies aux 4 carrés voisins. RETOUR ARRIÈRE : false (météo constante par nœud).
-hydric_interp_noeuds: true
+# Interpolation entre nœuds de 1 km. bilineaire (mission 043, règle la plus récente, fusion 341) :
+# l'Istress du plat est interpolé entre les centres des nœuds, l'effet de k de la cellule s'ajoute.
+# tables (mission 058) : moyenne des tables des 4 nœuds les plus proches. aucune : constant par nœud.
+hydric_interp_noeuds: bilineaire
 # Mission 056 (décision de Pascal du 2026-11-22, « B ») : la RU apprise n'a pas de compétence locale ;
 # la carte donne la loi de la RU (quantiles des résidus de la validation croisée par blocs), la
 # probabilité de chaque classe H et la classe la plus probable, avec une carte de fiabilité.
@@ -201,3 +200,6 @@ mnt_large_path: null
 # Textures et cailloux SoilGrids locaux (mode hors ligne, mission 039b) : un GeoTIFF à 24 couches
 # nommées <propriété>_<horizon>_mean ; absent en ligne : SoilGrids lu sur files.isric.org.
 soilgrids_texture_path: null
+# Marge de MNT (m) autour de l'emprise pour le relief de r.sun (mission 043) : PROVISOIRE, sans source, a
+# verifier. Lue par _targets.R puis retiree de `cfg` pour ne pas invalider les cibles deja calculees.
+dem_marge_m: 200

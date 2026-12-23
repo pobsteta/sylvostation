@@ -83,6 +83,10 @@ fetch_cached <- function(url, dir, offline = FALSE, downloader = utils::download
 
 # Tente `downloader(url, tmp)` jusqu'a `retries` fois ; supprime `tmp` avant chaque reprise.
 .retry_download <- function(url, tmp, downloader, retries, wait, sleeper) {
+  # Mission 043 : le delai par defaut de download.file() est de 60 s ; l'archive IFN (71 Mo) et
+  # les annees SAFRAN (138 Mo) le depassent, et chaque reprise recommencait au meme point.
+  old <- options(timeout = max(3600, getOption("timeout")))
+  on.exit(options(old), add = TRUE)
   cause <- ""
   for (k in seq_len(retries)) {
     unlink(tmp)
@@ -147,6 +151,7 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
   if (off) {
     s <- list(
       ser = list(source = "file", path = x("ser_extrait.gpkg")),
+      commune = NULL,
       laz = x("LHD_FXX_1015_6794_extrait.laz"),
       hydro = list(source = "file", path = x("topage_troncons_extrait.gpkg")),
       geol = list(paths = x("bdcharm50_emprise_test.gpkg")),
@@ -170,6 +175,8 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
     }
     s <- list(
       ser = list(source = "download", path = NULL),
+      commune = if (is.null(cfg$commune$fichier)) list(source = "wfs", path = NULL) else
+        list(source = "file", path = cfg$commune$fichier),
       laz = NULL,
       hydro = list(source = "wfs", path = NULL),
       geol = list(urls = sprintf(.URL_BDCHARM, cfg$bdcharm_departements)),
@@ -259,10 +266,14 @@ assert_not_synthetic <- function(paths, entree = "entr\u00e9e") {
 #' Emprise de travail du mode réel
 #'
 #' `cfg$emprise = "test"` (défaut, phase 0) : le carré `emprise_test` recoupé avec la
-#' SER tamponnée ; `"ser"` : la SER tamponnée entière.
+#' SER tamponnée ; `"ser"` : la SER tamponnée entière ; `"commune"` (mission 043) : le
+#' contour de la commune avec le tampon `cfg$commune$buffer_m` (**provisoire**, sans source, à
+#' vérifier ; valeur par défaut dans `R/commune.R`), **sans recoupement avec la
+#' SER** (une commune peut déborder de sa SER déduite, et le tampon aussi).
 #'
 #' @param ser `sf` de [get_ser()] (déjà tamponné).
 #' @param cfg Configuration de [read_config()].
+#' @param commune `sf` de [get_commune()], requis avec `emprise: commune`.
 #' @return Un `sfc` (polygone) en EPSG:2154.
 #' @examples
 #' ser <- get_ser("D11", source = "file",
@@ -271,11 +282,16 @@ assert_not_synthetic <- function(paths, entree = "entr\u00e9e") {
 #'             xmax = 1022000, ymax = 6805000))
 #' sf::st_bbox(real_extent(ser, cfg))
 #' @export
-real_extent <- function(ser, cfg) {
+real_extent <- function(ser, cfg, commune = NULL) {
   assert_crs_2154(ser)
   g <- sf::st_union(sf::st_geometry(ser))
   mode <- if (is.null(cfg[["emprise"]])) "test" else cfg[["emprise"]]
   if (identical(mode, "ser")) return(g)
+  if (identical(mode, "commune")) {
+    if (is.null(commune)) stop("`emprise: commune` exige le contour de la commune.", call. = FALSE)
+    b <- if (is.null(cfg$commune$buffer_m)) .COMMUNE_TAMPON_DEFAUT_M else cfg$commune$buffer_m  # provisoire
+    return(commune_extent(commune, b))
+  }
   e <- cfg$emprise_test
   box <- sf::st_as_sfc(sf::st_bbox(c(xmin = e$xmin, ymin = e$ymin, xmax = e$xmax,
                                      ymax = e$ymax), crs = sf::st_crs(2154)))
@@ -507,7 +523,102 @@ mosaic_tiles <- function(files, kind = c("mnt", "mhc"), fact = 5, tile_ids = NUL
   }
   r <- terra::trim(r)
   names(r) <- kind
-  terra::toMemory(r)
+  .en_memoire(r)
+}
+
+# Raster charge en memoire. terra::toMemory() n'existe pas avant terra 1.8 (mission 043 : 1.7-65
+# installee dans le conteneur) : repli par les valeurs, memes cellules, memes noms.
+.en_memoire <- function(r, natif = exists("toMemory", envir = asNamespace("terra"), inherits = FALSE)) {
+  # `natif = FALSE` force le repli (test)
+  if (natif) {
+    return(get("toMemory", envir = asNamespace("terra"))(r))
+  }
+  out <- terra::rast(r)
+  terra::values(out) <- terra::values(r)
+  names(out) <- names(r)
+  out
+}
+
+# Marge (m) de MNT autour de l'emprise pour le calcul du relief (pente de r.sun) : PROVISOIRE, sans
+# source, a verifier (choix du dev, mission 043 ; la fenetre de pente de 20 m est le minimum, les
+# ombres de r.sun demanderaient davantage). Seule definition de la valeur par defaut.
+.DEM_MARGE_DEFAUT_M <- 200
+
+#' Marge de MNT (m) : valeur donnée ou valeur par défaut
+#'
+#' @param marge Marge en mètres ou `NULL`.
+#' @return `marge` si elle est donnée, sinon la valeur par défaut (provisoire, sans source, à vérifier ;
+#'   seule définition, `.DEM_MARGE_DEFAUT_M`).
+#' @examples
+#' dem_margin_value(NULL)
+#' dem_margin_value(300)
+#' @export
+dem_margin_value <- function(marge = NULL) {
+  if (is.null(marge)) .DEM_MARGE_DEFAUT_M else marge
+}
+
+#' MNT élargi pour le calcul du relief
+#'
+#' Le facteur `k` de `r.sun` (pente, exposition) est `NA` sur le pourtour d'un MNT (fenêtre de
+#' pente) : calculé sur la seule emprise, il laissait des cellules forestières du bord sans
+#' valeur (mission 043 : 750 cellules). Cette fonction rend le MNT à la maille de `grid`, sur
+#' l'emprise de `grid` élargie de `marge` m (dans la limite de la couverture de `dtm`), avec les
+#' mêmes valeurs que la couche `altitude` de [real_terrain()] dans `grid`. On lui applique
+#' [solar_factor()] puis on découpe sur `grid` ([real_solar_factor()]).
+#'
+#' @param dtm `SpatRaster` du MNT (EPSG:2154), par exemple de [mosaic_tiles()].
+#' @param grid `SpatRaster` de [real_grid()] (la maille de sortie).
+#' @param marge Marge en mètres, ou `NULL` : valeur de `dem_marge_m` de `config.yml` si elle est lue,
+#'   sinon la valeur par défaut de [dem_margin_value()] (provisoire).
+#' @return Un `SpatRaster` à une couche `altitude`, aligné sur `grid`, couvrant `grid` et sa marge.
+#' @examples
+#' d <- terra::rast(xmin = 850000, xmax = 850600, ymin = 6686000, ymax = 6686600, resolution = 5,
+#'                  crs = "EPSG:2154", vals = 1)
+#' g <- build_grid(c(xmin = 850200, ymin = 6686200, xmax = 850400, ymax = 6686400), 20)
+#' terra::ext(real_dem_margin(d, g, 100))
+#' @export
+real_dem_margin <- function(dtm, grid, marge = NULL) {
+  marge <- dem_margin_value(marge)
+  assert_crs_2154(dtm)
+  assert_crs_2154(grid)
+  if (!is.numeric(marge) || length(marge) != 1L || is.na(marge) || marge < 0) {
+    stop("`marge` doit \u00eatre un nombre positif ou nul (m\u00e8tres).", call. = FALSE)
+  }
+  res <- terra::res(grid)[1]
+  m <- ceiling(marge / res) * res                       # multiple de la maille : reste aligne
+  eg <- terra::ext(grid)
+  ed <- terra::ext(dtm)
+  ex <- terra::ext(max(eg$xmin - m, floor((ed$xmin - terra::xmin(grid)) / res) * res + terra::xmin(grid)),
+                   min(eg$xmax + m, terra::xmin(grid) + floor((ed$xmax - terra::xmin(grid)) / res) * res),
+                   max(eg$ymin - m, terra::ymax(grid) - ceiling((terra::ymax(grid) - ed$ymin) / res) * res),
+                   min(eg$ymax + m, terra::ymax(grid) - ceiling((terra::ymax(grid) - ed$ymax) / res) * res))
+  gabarit <- terra::rast(ex, resolution = res, crs = "EPSG:2154")
+  alt <- dtm[[1]]
+  names(alt) <- "altitude"
+  terra::resample(alt, gabarit, method = "average")
+}
+
+#' Facteur de rayonnement `k` sur un MNT élargi, découpé sur la grille
+#'
+#' [solar_factor()] sur `dem_large` ([real_dem_margin()]) puis découpe sur `grid` : les cellules du
+#' bord de l'emprise ont un `k` fini (la fenêtre de pente voit le terrain au-delà). Un trou interne
+#' du MNT laisse des `NA` : ils sont gardés, jamais comblés. Les attributs de [solar_factor()]
+#' (`methode`, `repli`, `parametres`) sont conservés.
+#'
+#' @param dem_large `SpatRaster` de [real_dem_margin()].
+#' @param grid `SpatRaster` de [real_grid()].
+#' @param ... Arguments de [solar_factor()].
+#' @return `SpatRaster` à 12 couches `k_01` à `k_12` sur `grid`.
+#' @examples
+#' \dontrun{
+#' k <- real_solar_factor(real_dem_margin(dtm, grid), grid)
+#' }
+#' @export
+real_solar_factor <- function(dem_large, grid, ...) {
+  k <- solar_factor(dem_large, ...)
+  out <- terra::crop(k, terra::ext(grid))
+  for (a in c("methode", "repli", "parametres")) attr(out, a) <- attr(k, a)
+  out
 }
 
 #' Part de couvert forestier (MHC > `height` m) par cellule de la grille
@@ -545,6 +656,40 @@ forest_mask <- function(files, grid, height = 5, min_share = 0.5) {
   part <- terra::resample(part, grid, method = "near")
   rens <- terra::resample(rens, grid, method = "near")
   foret <- terra::ifel(!is.na(part) & part >= min_share & rens >= 0.5, 1, NA)
+  out <- c(foret, part)
+  names(out) <- c("foret", "part_couvert")
+  out
+}
+
+#' Masque forestier lu dans un fichier de polygones
+#'
+#' Variante de [forest_mask()] (mission 195) pour une zone dont le masque forestier est fourni
+#' (polygones, EPSG:2154) : une cellule de `grid` est forestière si les polygones en couvrent au
+#' moins `min_share`. Ne lit aucune hauteur : le masque fourni prime sur le MHC. Le fichier est
+#' lu, jamais écrit.
+#'
+#' @param path Fichier de polygones (GeoPackage).
+#' @param grid `SpatRaster` modèle (EPSG:2154).
+#' @param layer Couche à lire (`NULL` : la première).
+#' @param min_share Part minimale de la cellule couverte (0,5, provisoire).
+#' @return Un `SpatRaster` sur `grid` : `foret` (1 ou `NA`) et `part_couvert` (0 à 1).
+#' @examples
+#' f <- tempfile(fileext = ".gpkg")
+#' p <- sf::st_sfc(sf::st_polygon(list(rbind(c(846000, 6686000), c(846100, 6686000), c(846100, 6686100),
+#'                                           c(846000, 6686100), c(846000, 6686000)))),
+#'                 crs = 2154)
+#' sf::st_write(sf::st_sf(synthetic = TRUE, geometry = p), f, quiet = TRUE)
+#' forest_mask_file(f, build_grid(c(846000, 6686000, 846200, 6686100), 20))
+#' @export
+forest_mask_file <- function(path, grid, layer = NULL, min_share = 0.5) {
+  assert_crs_2154(grid)
+  if (!file.exists(path)) stop("Masque forestier introuvable : ", path, call. = FALSE)
+  v <- if (is.null(layer)) terra::vect(path) else terra::vect(path, layer = layer)
+  if (terra::crs(v) == "" || !isTRUE(sf::st_crs(terra::crs(v)) == sf::st_crs(2154))) {
+    stop("Le masque forestier doit \u00eatre en EPSG:2154.", call. = FALSE)
+  }
+  part <- terra::rasterize(v, grid, cover = TRUE, background = 0)
+  foret <- terra::ifel(part >= min_share, 1, NA)
   out <- c(foret, part)
   names(out) <- c("foret", "part_couvert")
   out
@@ -678,8 +823,16 @@ read_safran <- function(paths) {
     stop("`paths` doit d\u00e9signer des fichiers SAFRAN existants.", call. = FALSE)
   }
   lire <- function(p) {
-    d <- utils::read.csv2(p, dec = ".", stringsAsFactors = FALSE, check.names = FALSE,
-                          colClasses = "character")
+    # Mission 043 : tout lire en texte coutait plusieurs Go sur 30 annees de la GRECO C
+    # (processus tue par le noyau, code 137). Colonnes numeriques lues en numerique ; en cas
+    # de valeur illisible, repli sur la lecture en texte (conversion en NA, comme avant).
+    entete <- strsplit(readLines(p, n = 1L), ";", fixed = TRUE)[[1]]
+    cc <- ifelse(entete == "DATE", "character", "numeric")
+    d <- tryCatch(
+      utils::read.csv2(p, dec = ".", stringsAsFactors = FALSE, check.names = FALSE,
+                       colClasses = cc),
+      error = function(e) utils::read.csv2(p, dec = ".", stringsAsFactors = FALSE,
+                                           check.names = FALSE, colClasses = "character"))
     req <- c("LAMBX", "LAMBY", "DATE", "PRENEI", "PRELIQ", "ETP")
     if (!all(req %in% names(d))) {
       stop("Colonnes SAFRAN absentes de ", basename(p), " : ",
@@ -1247,6 +1400,13 @@ real_type_legend <- function(legend, labels = NULL) {
   legend
 }
 
+# Entier exact en texte (jamais arrondi ni en notation scientifique).
+.entier <- function(x) format(as.numeric(x), scientific = FALSE, big.mark = "", trim = TRUE)
+
+# Entier avec espace insécable des milliers (19 128) et pourcentage à virgule décimale (29,6 %).
+.entier_fr <- function(x) format(as.numeric(x), scientific = FALSE, big.mark = "\u00a0", trim = TRUE)
+.pct_fr <- function(p) paste0(formatC(100 * p, format = "f", digits = 1, decimal.mark = ","), "\u00a0%")
+
 #' Tableau « état de preuve » du mode réel
 #'
 #' Une ligne par étape : `etat` vaut `réel`, `réel réduit` (extrait réel de
@@ -1258,7 +1418,9 @@ real_type_legend <- function(legend, labels = NULL) {
 #' @param f Liste de faits du run : `offline`, `ser_code`, `n_tiles`, `n_ifn`,
 #'   `greco`, `mrvbf` (couche calculée ?), `empty_layers`, `hydro_n`, `methode_hydrique`, `n_gbif`
 #'   (`NA` hors ligne), `soils` (logique), `forest_mask` (logique), `n_cells`,
-#'   `n_types`, `azonal` (logique, mission 055), `azonal_resume` (texte) et `zdh_hors_couverture` (logique), `key` (logique), `gnss` (logique), `reference` (logique),
+#'   `n_foret` (cellules du masque forestier, dans le polygone), `interp_bord_foret`, `departements`,
+#'   `n_foret_boite`, `decoupe_polygone`, `contrat_ecrit` et `contrat_raison` (ligne « 16 bis »),
+#'   `interp_noeuds`, `interp_bord`, `node_res`, `dem_marge_m`, `n_dep`, `n_types`, `azonal` (logique, mission 055), `azonal_resume` (texte) et `zdh_hors_couverture` (logique), `key` (logique), `gnss` (logique), `reference` (logique),
 #'   `taxref_version`, `safran_annees`, et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
 #'   `methode_hydrique_carte`, `k_methode`, `ru_carte` (`"apprise"` ou `"maille"` : la RU réellement utilisée par la carte), `ru_origine` (texte), `ecart_moyen_abs`,
 #'   `ecart_max_abs`, `n_controle`, `etp_carte` (mission 054 : `"penman"` ou `"safran_rapport"`), `hydrique_classe` (mission 056 :
@@ -1292,13 +1454,16 @@ evidence_table_real <- function(f) {
                paste0(" ; couches vides (retir\u00e9es) : ", paste(g("empty_layers"), collapse = ", ")) else "",
              ". Non utilis\u00e9s par les mod\u00e8les r\u00e9gionaux (r\u00e8gle des 700 m).")),
     e("4. G\u00e9ologie (BD Charm-50)", reel,
-      paste0("Formations", src, " ; recodage lithologique provisoire, non valid\u00e9.")),
+      paste0("Formations", src, if (!is.na(g("n_dep"))) paste0(" ; ", g("n_dep"),
+             " d\u00e9partement(s) lus : ", paste(g("departements", character(0)), collapse = ", "),
+             " (liste `bdcharm_departements` de config.yml, **choix provisoire**)") else "",
+             " ; recodage lithologique provisoire, non valid\u00e9.")),
     e("5. Placettes IFN (lecture, filtres)", reel,
       paste0(g("n_ifn"), " placettes de la GRECO ", g("greco"), src, ", localis\u00e9es \u00e0 700 m.")),
     e("6. Gradients des placettes", reel,
       paste0("Trophique : valeurs indicatrices de Tich\u00fd et al. 2023 (TAXREF v", g("taxref_version"),
              ") ; hydrique : BILJOU sur SAFRAN (m\u00e9thode ", g("methode_hydrique"),
-             ", ann\u00e9es ", g("safran_annees"), ") ; bioclimat : axe 1 de P - ETP (avril-septembre) et T.")),
+             ", ann\u00e9es ", g("safran_annees"), ", p\u00e9riode provisoire : `safran_annees` de config.yml) ; bioclimat : axe 1 de P - ETP (avril-septembre) et T.")),
     .evidence_hydric_grid(f, reel, e),
     if (off || is.na(n_gbif)) {
       e("7. Points d'ancrage (GBIF)", "non ex\u00e9cut\u00e9",
@@ -1315,9 +1480,39 @@ evidence_table_real <- function(f) {
       if (isTRUE(g("soils"))) "Couches de soil_paths empil\u00e9es sur la grille." else
         "Aucune couche de sols fournie (cl\u00e9 soil_paths absente) ; GlobalSoilMap introuvable (r\u00e9f\u00e9rentiels \u00a7 18).",
       dans = if (isTRUE(g("soils"))) "oui" else "non"),
-    e("9. Masque forestier (MHC > 5 m)", if (isTRUE(g("forest_mask"))) reel else "non ex\u00e9cut\u00e9",
-      paste0("Cellule ", maille, " foresti\u00e8re si au moins la moiti\u00e9 de ses pixels du MHC d\u00e9passe 5 m ",
-             "(seuil provisoire) ; BD For\u00eat non branch\u00e9e. ", g("n_cells"), " cellule(s) foresti\u00e8re(s)."),
+    e(paste0("9. Masque forestier (", if (is.null(g("forest_fichier", NULL))) "MHC > 5 m" else
+               paste0("fichier ", g("forest_fichier"), if (!is.null(g("forest_couche", NULL))) paste0(", couche ", g("forest_couche")) else ""), ")"),
+      if (isTRUE(g("forest_mask"))) reel else "non ex\u00e9cut\u00e9",
+      paste0(if (is.null(g("forest_fichier", NULL)))
+               paste0("Cellule ", maille, " foresti\u00e8re si au moins la moiti\u00e9 de ses pixels du MHC d\u00e9passe 5 m ",
+                      "(seuil provisoire) ; BD For\u00eat non branch\u00e9e. ")
+             else paste0("Masque fourni en fichier (", g("forest_fichier"),
+                         if (!is.null(g("forest_couche", NULL))) paste0(", couche ", g("forest_couche")) else "",
+                         ") : cellule ", maille, " foresti\u00e8re si ses polygones la couvrent \u00e0 moiti\u00e9 ou plus ",
+                         "(seuil provisoire), c'est le masque d'APPLICATION (carte, gradients, incertitude). ",
+                         "Les seuils viennent des placettes IFN de la GRECO (mission 048) ; le domaine d'apprentissage est le ",
+                         "RECOUVREMENT du MHC > 5 m (masque d'APPRENTISSAGE) et de ce masque ",
+                         "(d\u00e9cision de Pascal, 2026-12-07, ADR 0009) : les arbres hors for\u00eat (haies, parcs, jardins) en ",
+                         "sont \u00e9cart\u00e9s volontairement",
+                         if (!is.null(g("n_apprentissage", NULL))) paste0(
+                           " (", .entier_fr(g("n_apprentissage")), " cellule(s) d'apprentissage dans la bo\u00eete",
+                           if (!is.null(g("n_mhc_hors_masque", NULL))) paste0(
+                             ", ", .entier_fr(g("n_mhc_hors_masque")), " cellule(s) au MHC > 5 m hors du masque, \u00e9cart\u00e9es"
+                           ) else "",
+                           "). Cellules du polygone hors du masque d'apprentissage : ",
+                           .entier_fr(g("n_hors_apprentissage")), " sur ", .entier_fr(g("n_cells")),
+                           " cartographi\u00e9es (", .pct_fr(g("n_hors_apprentissage") / g("n_cells")), "), dont ",
+                           .entier_fr(g("n_extrapolees")), if (as.numeric(g("n_extrapolees")) == 1) " a" else " ont", " un gradient hors de l'\u00e9tendue apprise ",
+                           "(extrapol\u00e9es : typ\u00e9es par les seuils, signal\u00e9es dans incertitude.tif, jamais ",
+                           "combl\u00e9es). ") else ". "),
+             if (!is.na(g("n_foret"))) paste0(.entier_fr(g("n_foret")), " cellule(s) dans le masque, ", .entier_fr(g("n_cells")),
+               " cart", "ographi\u00e9e(s)", if (g("n_foret") > g("n_cells")) paste0(" (", .entier_fr(g("n_foret") - g("n_cells")),
+               " sans valeur de gradient : k de r.sun absent sur les bords du MNT ou pr\u00e8s d'un trou, hors de la carte et des surfaces)") else "", ".")
+             else paste0(.entier_fr(g("n_cells")), " cellule(s) foresti\u00e8re(s)."),
+             if (isTRUE(g("decoupe_polygone"))) paste0(
+               " Livrables d\u00e9coup\u00e9s sur le polygone de l'emprise (commune et tampon) : les cellules hors du ",
+               "polygone (", .entier_fr(g("n_foret_boite")), " cellule(s) du masque dans la bo\u00eete englobante) servent au calcul ",
+               "(voisinage, interpolation entre n\u0153uds, relief) mais sortent des cartes, des surfaces et des tables.") else ""),
       dans = if (isTRUE(g("forest_mask"))) "oui" else "non"),
     e("10. Mod\u00e8les, validation crois\u00e9e spatiale, zone d'applicabilit\u00e9", reel,
       paste0("Composante r\u00e9gionale seulement : placettes IFN et pr\u00e9dicteurs \u00e0 maille large (climat SAFRAN). ",
@@ -1358,6 +1553,16 @@ evidence_table_real <- function(f) {
       e("16. Comparaison \u00e0 la r\u00e9f\u00e9rence AgroParisTech (\u00a7 9)", "saut\u00e9e (entr\u00e9e absente)",
         "Rasters de la r\u00e9f\u00e9rence non fournis (cl\u00e9 reference_path absente) : \u00e9tape saut\u00e9e.",
         dans = "non")
+    },
+    if (!is.null(f$contrat_ecrit)) {
+      if (isTRUE(f$contrat_ecrit)) {
+        e("16 bis. Contrat station-gradients.json", reel,
+          "Contrat station-gradients-v1 \u00e9crit \u00e0 c\u00f4t\u00e9 de gradients.tif ; statut de validation : voir le fichier.")
+      } else {
+        e("16 bis. Contrat station-gradients.json", "non \u00e9crit",
+          paste0("contrat non \u00e9crit : ", g("contrat_raison", "raison inconnue"),
+                 " ; ce livrable sera refus\u00e9 \u00e0 l'import."), dans = "non")
+      }
     },
     e("17. Sorties et rapport", reel, "Fichiers sans pr\u00e9fixe synth_ (aucun jeu fabriqu\u00e9).")
   )
@@ -1428,10 +1633,25 @@ evidence_table_real <- function(f) {
     "Istress ", maille, " = BILJOU(ETP, P et ", .ru_entree_txt(f$ru_carte), ") ; m\u00e9thode ", m, " (", quoi,
     ") ; k : ", if (is.null(f$k_methode)) "NA" else f$k_methode,
     ". Plat de r\u00e9f\u00e9rence par la m\u00eame formule (k = 1). ",
+    if (identical(f$interp_noeuds, "bilineaire")) paste0(
+      "Istress du plat interpol\u00e9 de fa\u00e7on bilin\u00e9aire entre les centres des n\u0153uds de ",
+      chiffre(f$node_res), " m (d\u00e9cision de Pascal, 2026-11-30), l'effet de k propre \u00e0 la cellule s'y ajoute ; ",
+      "poids renormalis\u00e9s : le poids d'un n\u0153ud voisin manquant (bord du r\u00e9seau ou n\u0153ud sans cellule valide) ",
+      "est r\u00e9parti sur les n\u0153uds pr\u00e9sents, la rampe reste continue",
+      if (!is.null(f$interp_bord)) paste0(" (", .entier(f$interp_bord), " cellule(s) ",
+        if (isTRUE(f$decoupe_polygone)) "du polygone " else "",
+        "ont au moins un n\u0153ud voisin manquant", if (!is.null(f$interp_bord_foret))
+          paste0(", dont ", .entier(f$interp_bord_foret), " dans le masque forestier") else "", ")") else "", ". ") else
+      if (identical(f$interp_noeuds, "tables")) paste0(
+        "tables d'Istress des quatre n\u0153uds les plus proches interpol\u00e9es de fa\u00e7on bilin\u00e9aire ",
+        "(interp_noeuds = tables, mission 058). ") else
+      if (identical(f$interp_noeuds, "aucune")) "Istress constant par n\u0153ud, sans interpolation. " else "",
+    if (!is.null(f$dem_marge_m)) paste0("k de r.sun calcul\u00e9 sur un MNT \u00e9largi de ", chiffre(f$dem_marge_m),
+      " m (provisoire) autour de l'emprise, puis d\u00e9coup\u00e9 : k est inconnu au-del\u00e0 de cette marge de ", chiffre(f$dem_marge_m), " m (fen\u00eatre de pente) et pr\u00e8s d'un trou interne du MNT, non combl\u00e9. ") else "",
     .ru_carte_txt(f$ru_carte, f$ru_origine),
-    " \u00c9cart de la table au calcul direct (",
+    " \u00c9cart de la table par classes de k au calcul direct BILJOU, avant l'interpolation entre n\u0153uds et sur des cellules tir\u00e9es dans la bo\u00eete de calcul, hors polygone compris (",
     chiffre(f$n_controle), " cellule(s) de contr\u00f4le) : moyen ", chiffre(f$ecart_moyen_abs),
-    ", maximal ", chiffre(f$ecart_max_abs), " (unit\u00e9s d'Istress). ",
+    ", maximal ", chiffre(f$ecart_max_abs), " (unit\u00e9s d'Istress) : la carte interpole une table, ce n'est pas le calcul direct. ",
     "La couche hydric de la carte est -Istress ", maille, ". Placettes IFN : Istress sans k, sur la ",
     "RU de la placette (r\u00e8gle des 700 m) ; carte et placettes ne sont pas \u00e0 la m\u00eame ",
     "\u00e9chelle (", .ru_comparaison_txt(f$ru_carte), "). ",
@@ -1478,7 +1698,7 @@ evidence_table_real <- function(f) {
     "hauteur_reseau sont des pr\u00e9dicteurs du seul mod\u00e8le local trophique (ancrages GBIF) ; la ",
     "composante hydrique locale passe par Istress seul. Limites : (a) k en ciel clair appliqu\u00e9 au ",
     "rayonnement nuageux, contraste d'exposition surestim\u00e9 ; (b) ombres du relief hors de ",
-    "l'emprise non vues au bord ; (c) le Penman de biljouR plafonne rg/rso \u00e0 1 : au-del\u00e0, le ",
+    "la marge de MNT non vues au bord ; (c) le Penman de biljouR plafonne rg/rso \u00e0 1 : au-del\u00e0, le ",
     "terme de grandes ondes ne suit plus k ; (d) ", .ru_limite_txt(f$ru_carte), " ; (e) aucune ",
     "validation fran\u00e7aise \u00e0 cette r\u00e9solution (adaptation non valid\u00e9e de Dyer 2009) ; apports lat\u00e9raux et ",
     "engorgement non capt\u00e9s. Valeurs provisoires : r\u00e9f\u00e9rentiels \u00a7 25.5."))

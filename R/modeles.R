@@ -153,6 +153,11 @@ print.sylvo_gradient <- function(x, ...) {
 .predict_df <- function(model, newdata) {
   nd <- newdata[, model$predictors, drop = FALSE]
   if (model$method == "ranger") {
+    # Un modele relu (readRDS, reprise d'un run targets) ne charge pas ranger : sans son espace de
+    # noms, predict() ne trouve pas sa methode (mission 043, comme soilgrids_cu pour euptf2).
+    if (!requireNamespace("ranger", quietly = TRUE)) {
+      stop("Le paquet 'ranger' est requis pour pr\u00e9dire avec un mod\u00e8le ranger.", call. = FALSE)
+    }
     q <- stats::predict(model$fit, data = nd, type = "quantiles",
                         quantiles = c(0.1587, 0.8413), num.threads = 1L)$predictions
     m <- stats::predict(model$fit, data = nd, num.threads = 1L)$predictions

@@ -4,13 +4,16 @@
 \alias{soilgrids_cu}
 \title{Capacité en eau par horizon tirée des textures SoilGrids (euptf2)}
 \usage{
-soilgrids_cu(files)
+soilgrids_cu(files, .bloc = 200000L)
 }
 \arguments{
 \item{files}{Chemins de \code{\link[=fetch_soilgrids_texture]{fetch_soilgrids_texture()}} (ou \code{SpatRaster} à 24 couches nommées
 \verb{clay_0-5cm_mean}, ...), en \%, EPSG:2154 ; ou un seul GeoTIFF à 24 couches nommées
 (\code{soilgrids_texture_path}, mode hors ligne), divisé par 10 s'il porte la balise
 \code{echelle = 10} (unités natives de SoilGrids).}
+
+\item{.bloc}{Nombre de cellules prédites à la fois (interne, 200 000 ; mission 043) : ne change
+pas le résultat, seulement la mémoire ; réduit dans les tests pour exercer plusieurs blocs.}
 }
 \value{
 \code{SpatRaster} à six couches \code{cu_0_5}, \code{cu_5_15}, ..., \code{cu_100_200} (mm/cm).

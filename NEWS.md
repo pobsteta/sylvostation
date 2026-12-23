@@ -5,6 +5,15 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Fusion des missions 045 à 060 avec `main` (mission 341)
+
+* Les seuils des types viennent des quartiles des placettes de la GRECO ; le masque d'apprentissage
+  (mission 201) définit toujours le domaine et les cellules extrapolées.
+* `hydric_interp_noeuds` vaut désormais `bilineaire` (mission 043) par défaut ; `tables` (ou `true`)
+  donne l'interpolation de la mission 058, `aucune` (ou `false`) la retire. Ceci remplace ce que la
+  section de la mission 058 ci-dessous dit du défaut.
+* Les classes azonales sont découpées sur le polygone de l'emprise comme les autres livrables.
+
 ## Mission 058 : plus de marches de 1 km dans la carte hydrique
 
 Deux clés de `config.yml`, vraies, qui effacent les carrés de 1 km (classe la plus probable, fiabilité,
@@ -228,6 +237,77 @@ Règle validée par Pascal le 2026-11-22 (`docs/referentiels.md`, § 43).
   dans le dossier de sortie.
 - Le rapport (HTML et PDF) trace sur chaque carte raster le contour rouge, sans remplissage,
   des mailles, légende « mailles SAFRAN (8 km) » ; sans SAFRAN (mode démo), pas de contour.
+
+## Mission 316 : point d'entrée de lancement (ADR 0007 de nemetonplateforme)
+
+- **Nouveau :** `run_station(depot, config, store)` lance le pipeline dans le dossier du dépôt
+  (dossier courant et `SYLVOSTATION_CONFIG` de l'appelant rétablis) et rend `sortie`, `ser`,
+  `contrat` (sinon `NA` et la raison de la ligne « 16 bis »), `duree_s` ; `check_station_prereqs()`
+  (erreurs de classe `sylvostation_prerequis_*`) ; `station_progress(store)` (lecture seule du
+  magasin). Les options `targets` sont remises à zéro avant et après le calcul (des options héritées d'un appel précédent faisaient refaire les cibles). Annulation : à la charge de l'appelant, sur son propre processus. Voir le README,
+  « Lancer depuis une autre application ».
+
+## Mission 311 : contrat `station-gradients.json` (ADR 0007 de nemetonplateforme)
+
+- **Nouveau :** `write_outputs(contrat = )` écrit `station-gradients.json` (`synth_` si synthétique)
+  à côté de `gradients.tif` (schéma `station-gradients-v1` du cœur nemeton >= 2026.12.23 : SER, emprise,
+  masque et empreinte SHA-256, grille avec origine, producteur, date UTC, validation, bandes, axe de
+  `bioclim`) et pose dans les trois GeoTIFF les balises GDAL `VALIDATION_STATUT` (« NON VALIDE »),
+  `COMMIT`, `PRODUCTEUR`, `SCHEMA`, `SCHEMA_VERSION` ; les noms de bandes sont les descriptions de bandes.
+  Fonctions : `write_station_contract()`, `mask_fingerprint()`, `producer_commit()`.
+- Le pipeline réel passe `contrat_station` (accord de clé et critère de `build_key()`, part extrapolée,
+  masque, axe de `bioclim_axis()`) ; une valeur absente donne un avertissement et pas de contrat.
+- Reprise 1 : `hydric` prend son sens et son unité de la méthode de la carte (`-Istress` sans dimension, ou mm de réserve utile en repli `repli_ru`) ; `trophic` est `avant_traitement = "oui"` (ADR 0008 ; « non covariable » est décidé à l'import) ; `producer_commit()` n'accepte le HEAD que si le dossier est la racine du dépôt (sinon `RemoteSha`, sinon erreur) et, si l'arbre est modifié (fichiers non suivis compris), le contrat porte `producteur.modifie = true` (champ facultatif) ; part extrapolée = lecture large (hors masque d'apprentissage **ou** hors étendue apprise) ; `date_calcul` = date d'écriture du livrable ; balises GDAL en ASCII ; contrat non écrit (masque, clé, axe ou méthode absents) : pas d'erreur, ligne « 16 bis » de l'état de preuve « contrat non écrit : … ; ce livrable sera refusé à l'import ».
+- Dépendances : `Depends: R (>= 4.5.0)` (`tools::sha256sum()`), `jsonlite` en `Imports` ; `nemeton (>= 2026.12.23)` en `Suggests` (tests de validation).
+
+## Mission 201 : deux masques, seuils appris sur le MHC > 5 m (ADR 0009)
+
+- **Nouveau :** masque d'**apprentissage** (MHC > 5 m, cible `forest_apprentissage`) pour les
+  seuils, masque d'**application** (`forest_mask_fichier` s'il existe, sinon le MHC) pour la carte,
+  les gradients et l'incertitude. `learning_cells()`, `learned_range()`, `flag_out_of_domain()` ;
+  couches `extrapole` et `hors_masque_apprentissage` dans `incertitude.tif` ; ligne 9 de l'état de
+  preuve : les deux masques et la part des cellules hors apprentissage.
+- **Inchangé :** sans `forest_mask_fichier`, résultat identique (test de non-régression).
+
+## Mission 195 : carte de station de Marsannay-la-Côte
+
+- **Nouveau :** emprise lue dans un fichier (`commune: {insee, buffer_m, fichier, couche}` ;
+  `get_commune(layer =)`), masque forestier fourni en fichier (`forest_mask_fichier`,
+  `forest_mask_couche`, `forest_mask_file()`) qui prime sur le MHC > 5 m, `config-marsannay.yml`,
+  `tests/testthat/setup.R` (`TAR_ASK = "false"`).
+- **Résultat (non validé) :** SER C20 (99,6 % de l'emprise), 20 types ; 175 cellules de forêt sur
+  17 335 (1,0 %) sans type, contre 5 141 (29,7 %) avec le seul masque MHC > 5 m.
+
+## Mission 043 : emprise par commune, mode réel sur la GRECO C
+
+- **Nouveau :** `emprise: commune` dans `config.yml` (`commune: {insee, buffer_m}`) : contour Admin
+  Express par `get_commune()`, SER **déduite** du contour par `deduce_ser()` (un contour sur
+  plusieurs SER est signalé), `commune_extent()`, `commune_context()`, `write_commune_summary()`
+  (`commune.csv` à côté des sorties). `config-couchey.yml` ; clé `base:` de `read_config()` ;
+  variable `SYLVOSTATION_CONFIG` pour `_targets.R`.
+- **Corrections de mémoire et de réseau** (le mode réel n'avait jamais tourné sur une GRECO
+  entière autre que la D) : délai de téléchargement relevé à 3 600 s, reprise des lectures
+  SoilGrids, `read_safran()` en numérique, `.climat_mailles()`, `.t_mailles()`,
+  `.mailles_safran()`, interpolation bilinéaire du climat par poids creux, BILJOU aux placettes
+  par blocs, `soilgrids_cu()` par blocs (paramètre interne `.bloc`) ; mêmes valeurs, verrouillées
+  par `tests/testthat/test-equivalence-043.R` (anciennes versions gardées dans
+  `helper-ancien-043.R`) ; rapport : commune, SER déduite, GRECO non calibrée. Repli de `terra::toMemory()`
+  (terra < 1.8) ; tolérance de 1e-6 m sur la maille minimale du climat ; compatibilité GRASS 8.3
+  (`--tmp-location` au lieu de `--tmp-project`, `.grass_tmp_flag()`) ; `.predict_df()` charge `ranger`
+  (un modèle relu par `readRDS` ne trouvait pas `predict.ranger`).
+
+- **Amendement 2 (décisions de Pascal du 2026-11-30) :** `hydric_stress_grid(interp_noeuds = "bilineaire")`
+  (défaut ; `"aucune"` garde l'ancien comportement) interpole entre les centres des nœuds de `node_res`
+  l'Istress du plat (k = 1) du nœud ; l'effet de k propre à la cellule s'y ajoute. `real_dem_margin()` et
+  `real_solar_factor()` : `r.sun` sur un MNT élargi (200 m, provisoire) puis découpé, pour que les
+  cellules du bord aient un k. Poids renormalisés quand un nœud voisin manque. Ces deux changements
+  (interpolation entre nœuds par défaut, MNT élargi) s'appliquent aussi en mode SER, pas seulement
+  en mode commune. Tests : `test-interpolation-noeuds-043.R`.
+
+- **Livrables découpés sur le polygone de l'emprise** (décision de Pascal, 2026-11-30) : `polygon_mask()`,
+  `clip_raster()`, `clip_type_table()` ; les cellules hors du polygone servent au calcul (voisinage,
+  interpolation entre nœuds, relief) mais sortent des rasters, des surfaces et des tables. Mode SER :
+  rien n'est découpé (masque `NULL`). Tests : `test-decoupe-polygone-043.R`.
 
 ## Mission 039 : bioclimat et RU plus fins
 

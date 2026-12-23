@@ -2763,3 +2763,18 @@ qu'en 039), pas un thermomètre : aucun gain de justesse sous couvert ou à 20 m
   `hydric_stress_grid()` (une série météo, une correction d'altitude moyenne et des poids mensuels de k communs à toutes les cellules
   d'un nœud de 1 km).
 - Décision de l'orchestrateur, acceptée par Pascal (« oui », 2026-11-24). Pipeline inchangé.
+## 42. Emprise par commune : contour Admin Express et SER déduite (mission 043, 2026-11-29)
+
+| Point | État | Source / commande | Résultat |
+|---|---|---|---|
+| Contour de commune | **vérifié (exécuté)** | WFS `https://data.geopf.fr/wfs/ows`, couche `ADMINEXPRESS-COG.LATEST:commune`, `CQL_FILTER=nom_officiel='Couchey'` puis `code_insee='21200'`, `SRSNAME=EPSG:2154`, `OUTPUTFORMAT=application/json` | Champs de la couche (message d'erreur du serveur) : `cleabs, nom_officiel, nom_officiel_en_majuscules, statut, code_insee, population, date_du_recensement, organisme_recenseur, code_insee_du_canton, code_insee_de_l_arrondissement, code_insee_du_departement, code_insee_de_la_region, code_siren, codes_siren_des_epci, code_postal, superficie_cadastrale, geometrie`. **Le champ n'est pas `insee_com`** (nom de l'ancienne API) : c'est `code_insee`. |
+| Code INSEE de Couchey | **vérifié** | requête ci-dessus | **21200**, département 21, `population` 1 103, `superficie_cadastrale` 1 270 (ha) ; contour de 12 668 513 m² (1 266,9 ha), boîte x 843 662 à 853 303, y 6 684 136 à 6 688 423 (EPSG:2154). |
+| API géo de l'État (`geo.api.gouv.fr`) | **non joignable** depuis le conteneur | `curl https://geo.api.gouv.fr/communes?...` : tunnel du proxy fermé (3 essais) | Hôte refusé par le réseau du conteneur : non utilisé, non contourné. Le WFS de la Géoplateforme suffit. |
+| SER de Couchey | **vérifié (exécuté)** | `ser_l93.zip` (§ 1) recoupé avec le contour | **Couchey est sur deux SER** : `C20` « Plateaux calcaires du Nord-Est » 1 124 ha (**89 %**), `C51` « Saône, Bresse et Dombes » 143 ha (11 %). SER retenue : **C20** (la plus couverte). GRECO : `C` « Grand Est semi-continental » (§ 1). Avec un tampon de 5 km, le recoupement serait C20 13 672 ha (67 %), C51 6 730 ha (33 %) : le tampon n'entre pas dans la déduction (contour seul). |
+| Seuil de signalement | **provisoire, sans source, à vérifier** | `deduce_ser(min_part = 0.01)` | Une SER compte dans le signalement si elle couvre au moins 1 % du contour (en dessous : artefact de géométrie entre deux couches de dates différentes). |
+| Licence Admin Express | **à vérifier** (tentée le 2026-11-30, sans résultat) | `geoservices.ign.fr/adminexpress` (301) vers `cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_ADMIN-EXPRESS` (200, 115 Ko, page JavaScript sans texte de licence) ; GetCapabilities WFS sans licence ; `www.data.gouv.fr` refusé par le proxy (code 000) | Aucune source lue ne donne la licence : la Licence Ouverte (Etalab) reste une supposition. |
+
+**Pour les dev :** `get_commune()` lit le WFS (cache `data/cache/commune_<insee>.json`), `deduce_ser()`
+recoupe avec `ser_l93.zip`, `commune_extent()` applique le tampon (`commune.buffer_m`, 1 000 m par
+défaut, **provisoire**). Avec `emprise: commune`, `ser_code` du fichier de configuration n'est pas lu :
+la SER déduite le remplace partout (dossier de sortie, GRECO du modèle régional).

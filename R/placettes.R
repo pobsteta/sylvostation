@@ -575,7 +575,7 @@ compute_gradients <- function(ifn, indicateurs = NULL, climat = NULL,
     assert_no_fine_extract_on_ifn(pts, fines)  # leve l'erreur de la regle bloquante
   }
   assert_no_fine_extract_on_ifn(pts, paste0("coarse_", noms))
-  if (any(terra::res(climat) < min_res_ifn_m)) {
+  if (any(terra::res(climat) < min_res_ifn_m - 1e-6)) {
     stop("`climat` doit \u00eatre de maille >= ", min_res_ifn_m, " m pour \u00eatre crois\u00e9e avec des placettes IFN (agr\u00e9ger : aggregate_to_km()) : ",
          "r\u00e9solution ", paste(terra::res(climat), collapse = " x "), " m.", call. = FALSE)
   }

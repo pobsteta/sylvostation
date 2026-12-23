@@ -126,3 +126,17 @@ test_that("download_retries : défaut 3, contrôles de config", {
   skip_if_not(file.exists(f), "config.yml absent du paquet installé")
   expect_identical(yaml::read_yaml(f)$download_retries, 3L)
 })
+
+test_that("mission 043 : le delai de telechargement est releve pendant la reprise, puis restitue", {
+  avant <- getOption("timeout")
+  vu <- NULL
+  dl <- function(url, destfile, ...) {
+    vu <<- getOption("timeout")
+    writeLines("x", destfile)
+    0L
+  }
+  d <- withr::local_tempdir()
+  fetch_cached("https://exemple.invalid/gros.zip", d, downloader = dl, sleeper = function(s) NULL)
+  expect_gte(vu, 3600)
+  expect_equal(getOption("timeout"), avant)
+})

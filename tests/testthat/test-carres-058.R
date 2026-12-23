@@ -50,7 +50,7 @@ test_that("dt_cellule : la marche artificielle au bord d'un noeud disparait (rap
   g <- grille_058()
   alt <- rampe_058(g$k)
   args <- list(g$k, g$ru, g$s, altitude = alt, n_controle = 0, t_lapse = -0.0055,
-               alt_mailles = g$am, node_res = 1000)
+               alt_mailles = g$am, node_res = 1000, interp_noeuds = "aucune")
   h0 <- do.call(hydric_stress_grid, args)
   h1 <- do.call(hydric_stress_grid, c(args, list(dt_cellule = TRUE)))
   r0 <- rapport_marche(h0)
@@ -109,11 +109,11 @@ test_that("interp_noeuds : meteo non uniforme, la marche de la meteo du noeud di
   alt <- rampe_058(g$k)
   args <- list(g$k, g$ru, g$s, altitude = alt, n_controle = 0, t_lapse = -0.0055,
                alt_mailles = g$am, node_res = 1000, dt_cellule = TRUE)
-  h1 <- do.call(hydric_stress_grid, args)
+  h1 <- do.call(hydric_stress_grid, c(args, list(interp_noeuds = "aucune")))
   h2 <- do.call(hydric_stress_grid, c(args, list(interp_noeuds = TRUE)))
   expect_gt(rapport_marche(h1), 2)       # la meteo du noeud laisse une marche
   expect_lt(rapport_marche(h2), 1.5)     # interpolee entre noeuds : plus de marche
-  expect_true(attr(h2, "parametres")$interp_noeuds)
+  expect_identical(attr(h2, "parametres")$interp_noeuds, "tables")
   # un point connu (centre de la grille, x = est, y = nord, Lambert-93) tombe dans la grille
   xy <- cbind(mean(c(terra::xmin(g$k), terra::xmax(g$k))), mean(c(terra::ymin(g$k), terra::ymax(g$k))))
   v <- terra::extract(h2[["is_topo"]], xy)[, 1]
@@ -186,7 +186,7 @@ test_that("grille de 3 x 3 noeuds, rampe en x et en y : plus de marche sur les d
   g <- grille3_058()
   args <- list(g$k, g$ru, g$s, altitude = g$alt, n_controle = 0, t_lapse = -0.0055,
                alt_mailles = g$am, node_res = 1000)
-  h0 <- do.call(hydric_stress_grid, args)
+  h0 <- do.call(hydric_stress_grid, c(args, list(interp_noeuds = "aucune")))
   h1 <- do.call(hydric_stress_grid, c(args, list(dt_cellule = TRUE, interp_noeuds = TRUE)))
   expect_gt(rapport_axe(h0, "x"), 2)
   expect_gt(rapport_axe(h0, "y"), 2)
@@ -211,4 +211,29 @@ test_that("interp_noeuds : un noeud voisin hors foret (k absent) ne laisse aucun
   z <- terra::values(h[["is_topo"]], mat = FALSE)
   expect_true(all(is.na(z[trou])))
   expect_false(anyNA(z[!trou]))
+})
+
+# fusion 341 : l'interpolation de la mission 043 ("bilineaire") garde la loi de la RU (mission 056)
+# et la correction de temperature par cellule (mission 058)
+test_that("bilineaire : sans ecart entre noeuds, quantiles et dt_cellule sont gardes", {
+  skip_if_not_installed("biljouR")
+  g <- grille_058()
+  args <- list(g$k, g$ru, g$s, altitude = g$k[[1]] * 0 + 650, n_controle = 0, t_lapse = -0.0055,
+               alt_mailles = g$am, ru_decalages = c(-20, 0, 20), dt_cellule = TRUE)
+  h0 <- do.call(hydric_stress_grid, c(args, list(interp_noeuds = "aucune")))
+  h1 <- do.call(hydric_stress_grid, c(args, list(interp_noeuds = "bilineaire")))
+  expect_equal(terra::values(h1), terra::values(h0), tolerance = 1e-6)
+  expect_equal(terra::values(attr(h1, "grad_quantiles")), terra::values(attr(h0, "grad_quantiles")),
+               tolerance = 1e-6)
+})
+
+test_that("bilineaire : le quantile de decalage nul suit la carte interpolee", {
+  skip_if_not_installed("biljouR")
+  g <- grille_058(uniforme = FALSE)
+  h <- hydric_stress_grid(g$k, g$ru, g$s, altitude = rampe_058(g$k), n_controle = 0,
+                          t_lapse = -0.0055, alt_mailles = g$am, node_res = 1000,
+                          ru_decalages = c(-20, 0, 20), dt_cellule = TRUE,
+                          interp_noeuds = "bilineaire")
+  q <- terra::values(attr(h, "grad_quantiles"))
+  expect_equal(unname(q[, 2]), -unname(terra::values(h[["is_topo"]])[, 1]), tolerance = 1e-6)
 })

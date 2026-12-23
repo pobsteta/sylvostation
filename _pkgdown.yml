@@ -44,12 +44,30 @@ reference:
       - COARSE_VARIABLES
       - FINE_VARIABLES
       - fetch_cached
+  - title: "Lancer depuis une autre application"
+    desc: "Point d'entrée de lancement, prérequis et progression (mission 316)."
+    contents:
+      - run_station
+      - check_station_prereqs
+      - station_progress
+
   - title: "1. Emprise, grille et dalles LiDAR"
     contents:
       - get_ser
+      - get_commune
+      - deduce_ser
+      - commune_context
+      - commune_extent
+      - write_commune_summary
+      - polygon_mask
+      - clip_raster
+      - clip_type_table
       - build_grid
       - real_extent
       - real_grid
+      - dem_margin_value
+      - real_dem_margin
+      - real_solar_factor
       - list_tiles
       - local_tiles
       - fetch_mnt_large
@@ -67,6 +85,7 @@ reference:
       - get_hydro_network
       - height_above_network
       - forest_mask
+      - forest_mask_file
       - solar_factor
       - lateral_balance
   - title: "3. Géologie et sols"
@@ -128,6 +147,7 @@ reference:
       - ru_by_safran_cell
       - hydric_stress
       - hydric_stress_grid
+      - mesh_cell_counts
       - write_hydric_grid
       - bioclim_axis
       - apply_bioclim
@@ -176,6 +196,9 @@ reference:
       - greco_thresholds
       - greco_plot_values
       - thresholds_table
+      - learning_cells
+      - learned_range
+      - flag_out_of_domain
       - discretise
       - merge_rare
       - apply_merges
@@ -210,6 +233,9 @@ reference:
       - real_sources
       - empty_layers
       - write_outputs
+      - write_station_contract
+      - mask_fingerprint
+      - producer_commit
       - write_types_gpkg_real
       - validation_table
       - calibration_counts

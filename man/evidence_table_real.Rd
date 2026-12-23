@@ -10,7 +10,9 @@ evidence_table_real(f)
 \item{f}{Liste de faits du run : \code{offline}, \code{ser_code}, \code{n_tiles}, \code{n_ifn},
 \code{greco}, \code{mrvbf} (couche calculée ?), \code{empty_layers}, \code{hydro_n}, \code{methode_hydrique}, \code{n_gbif}
 (\code{NA} hors ligne), \code{soils} (logique), \code{forest_mask} (logique), \code{n_cells},
-\code{n_types}, \code{azonal} (logique, mission 055), \code{azonal_resume} (texte) et \code{zdh_hors_couverture} (logique), \code{key} (logique), \code{gnss} (logique), \code{reference} (logique),
+\code{n_foret} (cellules du masque forestier, dans le polygone), \code{interp_bord_foret}, \code{departements},
+\code{n_foret_boite}, \code{decoupe_polygone}, \code{contrat_ecrit} et \code{contrat_raison} (ligne « 16 bis »),
+\code{interp_noeuds}, \code{interp_bord}, \code{node_res}, \code{dem_marge_m}, \code{n_dep}, \code{n_types}, \code{azonal} (logique, mission 055), \code{azonal_resume} (texte) et \code{zdh_hors_couverture} (logique), \code{key} (logique), \code{gnss} (logique), \code{reference} (logique),
 \code{taxref_version}, \code{safran_annees}, et pour la carte hydrique (mission 021) et \code{resolution_m} (m, \code{config.yml})
 \code{methode_hydrique_carte}, \code{k_methode}, \code{ru_carte} (\code{"apprise"} ou \code{"maille"} : la RU réellement utilisée par la carte), \code{ru_origine} (texte), \code{ecart_moyen_abs},
 \code{ecart_max_abs}, \code{n_controle}, \code{etp_carte} (mission 054 : \code{"penman"} ou \code{"safran_rapport"}), \code{hydrique_classe} (mission 056 :

@@ -29,7 +29,7 @@ hydric_stress_grid(
   ru_plancher = 10,
   dt_cellule = FALSE,
   n_k_dt = 5L,
-  interp_noeuds = FALSE
+  interp_noeuds = c("bilineaire", "aucune", "tables")
 )
 }
 \arguments{
@@ -61,9 +61,7 @@ ou \code{SpatRaster} (mm) sur la grille de \code{k}.}
 
 \item{interpolation}{\code{"bilineaire"} (défaut, mission 033) ou \code{"proche"}.}
 
-\item{node_res}{Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).
-L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
-provisoires : à vérifier.}
+\item{node_res}{Pas (m) du réseau des nœuds de calcul de la météo interpolée (1000).}
 
 \item{t_lapse}{\code{NULL} (aucune correction, comportement d'avant 039) ou gradient
 altitudinal de la température (°C/m, ou liste de \code{\link[=safran_lapse_rate]{safran_lapse_rate()}}). Mission 039 :
@@ -102,17 +100,26 @@ mieux espacées et au plat), puis l'Istress de la cellule reçoit la correction 
 \item{n_k_dt}{Nombre de classes de k où sont calculées les tables d'écart de \code{dt_cellule}
 (au moins 2 ; provisoire, à vérifier par l'écart aux cellules de contrôle).}
 
-\item{interp_noeuds}{\code{FALSE} (défaut) ou \code{TRUE} (mission 058) : l'Istress de chaque cellule
+\item{interp_noeuds}{\code{"bilineaire"} (défaut, mission 043, décision de Pascal du 2026-11-30) : l'Istress
+du plat de chaque nœud (base climatique, avant l'effet de \code{k}) est interpolé entre les centres
+des nœuds voisins, l'effet de \code{k} propre à la cellule s'y ajoute ; le poids d'un coin sans nœud voisin
+est réparti sur les coins présents, poids renormalisés (nombre de cellules concernées :
+\code{parametres$interp_bord}). \code{"aucune"} : un
+(ou \code{FALSE}) : Istress constant par nœud (comportement d'avant). \code{"bilineaire"} est sans effet si \code{interpolation = "proche"} ou
+pour des \code{points}.
+\code{"tables"} (ou \code{TRUE}, mission 058) : l'Istress de chaque cellule
 est la moyenne, pondérée bilinéairement par la position de la cellule, des valeurs que lui
 donnent les tables des \strong{quatre nœuds les plus proches} (chacune évaluée au k, à la RU et à
 la température de la cellule, avec la météo du centre de son nœud) : la météo varie alors
 de façon continue d'une cellule à l'autre. Les classes de k, les RU et les décalages de
 température de la table d'un nœud sont ceux des cellules qui l'utilisent (les quatre carrés
 voisins), donc plus de classes et de passes BILJOU. Grille avec \code{interpolation = "bilineaire"}.
-Avec \code{interp_noeuds}, l'attribut \code{ecart} compare la table du nœud \strong{propre} de chaque
+Avec \code{"tables"}, l'attribut \code{ecart} compare la table du nœud \strong{propre} de chaque
 cellule de contrôle au calcul direct : il ne couvre pas l'erreur de l'interpolation spatiale
 entre nœuds ; et \code{n_noeuds_k} (attribut \code{mailles}) compte les classes de k des tables
-élargies aux carrés voisins, non celles des seules cellules du nœud.}
+élargies aux carrés voisins, non celles des seules cellules du nœud.
+L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
+provisoires : à vérifier.}
 }
 \value{
 Grille : \code{SpatRaster} \code{is_topo}, \code{nj_topo}, \code{is_plat}, \code{k_sv}, \code{ru_maille},
@@ -148,7 +155,7 @@ Avec \code{dt_cellule = TRUE}, chaque cellule reçoit sa propre correction (voir
 météo du nœud (pluie, rayonnement, température de base) reste constante par nœud : sa part dans
 la marche, faible sur un terrain humide (2,02 contre 2,13), atteint la moitié sur un terrain
 sec (extrait sud-est de D11 : 2,34 avec \code{dt_cellule}, 1,30 en plus d'une météo commune).
-Avec \code{interp_noeuds = TRUE}, la valeur de chaque cellule est interpolée entre les quatre nœuds
+Avec \code{interp_noeuds = "tables"} (ou \code{TRUE}), la valeur de chaque cellule est interpolée entre les quatre nœuds
 les plus proches (voir \code{interp_noeuds}), et la météo varie sans marche.
 
 Pour chaque cellule \code{x} de la grille, avec la météo de son nœud (ou de sa maille) :

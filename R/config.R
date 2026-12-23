@@ -3,14 +3,17 @@
 #' Lit un fichier `config.yml` (paquet `yaml`) et vérifie les types, le système de
 #' coordonnées (EPSG:2154 uniquement) et la cohérence de l'emprise.
 #'
-#' @param path Chemin du fichier YAML. Par défaut `"config.yml"`.
+#' @param path Chemin du fichier YAML. Par défaut `"config.yml"`. Une clé `base` (chemin
+#'   relatif au fichier) reprend un autre fichier complet et ne surcharge que les clés écrites.
 #' @return Une liste nommée : `ser_code`, `emprise_test` (xmin, ymin, xmax, ymax,
 #'   crs), `buffer_m`, `resolution_m`, `crs`, `data_dir`, `laz_dir`, `out_dir`,
 #'   `ifn_precision_m`, `demo` (booléen, `FALSE` si la clé est absente : en mode démo,
 #'   le pipeline tourne sans réseau sur les jeux d'essai synthétiques de `inst/extdata`),
 #'   et les clés du mode réel (mission 016, valeurs par défaut si absentes) : `offline`
 #'   (`FALSE` ; `TRUE` = mode réel sans réseau sur les extraits réels de `inst/extdata`),
-#'   `max_tiles` (`NULL` = toutes les dalles), `emprise` (`"test"` ou `"ser"`),
+#'   `max_tiles` (`NULL` = toutes les dalles), `emprise` (`"test"`, `"ser"` ou `"commune"`),
+#'   `commune` (`insee`, `buffer_m` ; mission 043, requis avec `emprise: commune`, la SER est alors
+#'   déduite du contour et `ser_code` n'est pas lu),
 #'   `mrvbf_res_m` (maille en m du MNT sur lequel le MRVBF est calculé, multiple de 5 ;
 #'   défaut `resolution_m` ; provisoire, à vérifier, mission 027), `lidar_block_size` (3), `lidar_buffer_m` (20), `lidar_ncores` (3),
 #'   `taxref_version` (`"18"`, figée), `indicator_source` (`"tichy"`), `ru_source`
@@ -27,8 +30,8 @@
 #'   `FALSE` par défaut, comportement d'avant ; `TRUE` : la température corrigée du relief et
 #'   l'altitude de Penman sont celles de chaque cellule, non de l'altitude moyenne du nœud de
 #'   1 km : efface les marches de 1 km de la carte), `hydric_interp_noeuds` (mission 058 :
-#'   `FALSE` par défaut ; `TRUE` : l'Istress de chaque cellule est interpolé entre les quatre nœuds
-#'   les plus proches, la météo variant alors de façon continue), `hydrique_classe` (mission 056 :
+#'   `"bilineaire"` par défaut (mission 043 : Istress du plat interpolé entre les centres des
+#'   nœuds) ; `"tables"` ou `TRUE` : tables des quatre nœuds les plus proches ; `"aucune"` ou `FALSE`), `hydrique_classe` (mission 056 :
 #'   `"ponctuelle"` par défaut, comportement d'avant ; `"probabiliste"` : la classe hydrique est
 #'   la plus probable d'après la loi de la RU, avec une carte de fiabilité) et `hydrique_k` (19,
 #'   nombre de quantiles de la RU), `hydrique_egalite` (`"seche"` par défaut, `"humide"` ou
@@ -67,6 +70,22 @@ read_config <- function(path = "config.yml") {
   cfg <- yaml::read_yaml(path)
   if (!is.list(cfg)) {
     stop("Configuration illisible : une liste YAML est attendue.", call. = FALSE)
+  }
+  # Mission 043 : `base: config.yml` (chemin relatif au fichier) reprend un autre fichier et
+  # ne surcharge que les cles ecrites ici (un lien plutot qu'une copie). Un seul niveau.
+  if (!is.null(cfg$base)) {
+    b <- file.path(dirname(path), cfg$base)
+    if (!is.character(cfg$base) || length(cfg$base) != 1L || !file.exists(b)) {
+      stop("`base` doit d\u00e9signer un fichier de configuration existant : ",
+           paste(cfg$base, collapse = ", "), call. = FALSE)
+    }
+    socle <- yaml::read_yaml(b)
+    if (!is.list(socle) || !is.null(socle$base)) {
+      stop("Le fichier `base` doit \u00eatre une configuration compl\u00e8te, sans `base` lui-m\u00eame.",
+           call. = FALSE)
+    }
+    cfg$base <- NULL
+    cfg <- utils::modifyList(socle, cfg)
   }
 
   requis <- c("ser_code", "emprise_test", "buffer_m", "resolution_m", "crs",
@@ -138,7 +157,7 @@ read_config <- function(path = "config.yml") {
   # temperature et altitude de Penman de chaque cellule, non du noeud de 1 km (mission 058)
   hydric_dt_cellule = FALSE,
   # Istress de chaque cellule interpole entre les 4 noeuds les plus proches (mission 058)
-  hydric_interp_noeuds = FALSE,
+  hydric_interp_noeuds = "bilineaire",
   # classe hydrique de la carte (mission 056) : ponctuelle (comportement d'avant) ou probabiliste
   # (loi de la RU, probabilite de chaque classe) ; k = nombre de quantiles de la RU
   hydrique_classe = "ponctuelle", hydrique_k = 19L, hydrique_egalite = "seche",
@@ -204,6 +223,18 @@ read_config <- function(path = "config.yml") {
   if (!is.numeric(cfg$lidar_buffer_m) || length(cfg$lidar_buffer_m) != 1L || cfg$lidar_buffer_m < 0) {
     stop("`lidar_buffer_m` doit \u00eatre un nombre >= 0.", call. = FALSE)
   }
+  if (!is.null(cfg$forest_mask_fichier)) cfg$forest_mask_fichier <- .expand_env(cfg$forest_mask_fichier)
+  if (!is.null(cfg$forest_mask_couche) &&
+      (!is.character(cfg$forest_mask_couche) || length(cfg$forest_mask_couche) != 1L ||
+       is.na(cfg$forest_mask_couche))) {
+    stop("`forest_mask_couche` doit \u00eatre un nom de couche (texte).", call. = FALSE)
+  }
+  if (!is.null(cfg$forest_mask_fichier) &&
+      (!is.character(cfg$forest_mask_fichier) || length(cfg$forest_mask_fichier) != 1L ||
+       !file.exists(cfg$forest_mask_fichier))) {
+    stop("`forest_mask_fichier` doit d\u00e9signer un fichier existant (masque forestier, polygones).",
+         call. = FALSE)
+  }
   if (!is.numeric(cfg$forest_height_m) || length(cfg$forest_height_m) != 1L ||
       cfg$forest_height_m <= 0) {
     stop("`forest_height_m` doit \u00eatre un nombre > 0.", call. = FALSE)
@@ -226,9 +257,11 @@ read_config <- function(path = "config.yml") {
   if (!est_chaine_cfg(cfg$etp_carte) || !cfg$etp_carte %in% c("safran_rapport", "penman")) {
     stop("`etp_carte` doit valoir safran_rapport ou penman.", call. = FALSE)
   }
-  if (!is.logical(cfg$hydric_interp_noeuds) || length(cfg$hydric_interp_noeuds) != 1L ||
-      is.na(cfg$hydric_interp_noeuds)) {
-    stop("`hydric_interp_noeuds` doit valoir true ou false.", call. = FALSE)
+  hin <- cfg$hydric_interp_noeuds
+  if (!(length(hin) == 1L && !is.na(hin) &&
+        (is.logical(hin) || hin %in% c("bilineaire", "tables", "aucune")))) {
+    stop("`hydric_interp_noeuds` doit valoir bilineaire, tables, aucune, true (= tables) ou false (= aucune).",
+         call. = FALSE)
   }
   if (!is.logical(cfg$hydric_dt_cellule) || length(cfg$hydric_dt_cellule) != 1L ||
       is.na(cfg$hydric_dt_cellule)) {
@@ -337,8 +370,37 @@ read_config <- function(path = "config.yml") {
       stop("`", k, "` doit \u00eatre un chemin ou absent.", call. = FALSE)
     }
   }
-  if (!cfg$emprise %in% c("test", "ser")) {
-    stop("`emprise` doit valoir test ou ser.", call. = FALSE)
+  if (!cfg$emprise %in% c("test", "ser", "commune")) {
+    stop("`emprise` doit valoir test, ser ou commune.", call. = FALSE)
+  }
+  # Emprise par commune (mission 043) : code INSEE a cinq caracteres, tampon en metres.
+  # Tampon par defaut : .COMMUNE_TAMPON_DEFAUT_M (provisoire, sans source, a verifier).
+  if (!is.null(cfg$commune)) {
+    if (!is.list(cfg$commune) || !.est_insee(cfg$commune$insee)) {
+      stop("`commune$insee` doit \u00eatre un code INSEE \u00e0 cinq caract\u00e8res (texte entre guillemets).",
+           call. = FALSE)
+    }
+    if (is.null(cfg$commune$buffer_m)) cfg$commune$buffer_m <- .COMMUNE_TAMPON_DEFAUT_M
+    b <- cfg$commune$buffer_m
+    if (!is.numeric(b) || length(b) != 1L || !is.finite(b) || b < 0) {
+      stop("`commune$buffer_m` doit \u00eatre un nombre positif ou nul (m\u00e8tres).", call. = FALSE)
+    }
+  }
+  # Chemins avec variable d'environnement (mission 195) : `${SYLVIGENESE_DIR}/data/...`
+  if (!is.null(cfg$commune$fichier)) cfg$commune$fichier <- .expand_env(cfg$commune$fichier)
+  # Emprise fournie en fichier (mission 195) : `commune$fichier` (GeoPackage, EPSG:2154) et
+  # `commune$couche`, a la place du contour Admin Express (WFS).
+  if (!is.null(cfg$commune$fichier)) {
+    f <- cfg$commune$fichier
+    if (!is.character(f) || length(f) != 1L || !file.exists(f)) {
+      stop("`commune$fichier` doit d\u00e9signer un fichier existant : ", format(f), call. = FALSE)
+    }
+    if (!is.null(cfg$commune$couche) && (!is.character(cfg$commune$couche) || length(cfg$commune$couche) != 1L)) {
+      stop("`commune$couche` doit \u00eatre un nom de couche (texte).", call. = FALSE)
+    }
+  }
+  if (identical(cfg$emprise, "commune") && is.null(cfg$commune)) {
+    stop("`emprise: commune` exige la cl\u00e9 `commune` (insee, buffer_m).", call. = FALSE)
   }
   cfg$taxref_version <- as.character(cfg$taxref_version)
   if (length(cfg$taxref_version) != 1L || !grepl("^[0-9]+(\\.[0-9]+)?$", cfg$taxref_version)) {
@@ -373,4 +435,21 @@ read_config <- function(path = "config.yml") {
     stop("`soil_paths` doit \u00eatre une liste de chemins ou absent.", call. = FALSE)
   }
   cfg
+}
+
+# Remplace ${VAR} par la variable d'environnement VAR (mission 195) ; erreur si elle est absente.
+# Les chemins des fichiers fournis (emprise, masque forestier) ne sont pas ecrits en dur.
+.expand_env <- function(x) {
+  if (!is.character(x) || length(x) != 1L || is.na(x)) return(x)
+  m <- regmatches(x, gregexpr("\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}", x))[[1]]
+  for (v in unique(m)) {
+    nom <- substr(v, 3L, nchar(v) - 1L)
+    val <- Sys.getenv(nom, unset = NA)
+    if (is.na(val) || !nzchar(val)) {
+      stop("La variable d'environnement `", nom, "` (utilis\u00e9e dans config) n'est pas d\u00e9finie.",
+           call. = FALSE)
+    }
+    x <- gsub(v, val, x, fixed = TRUE)
+  }
+  x
 }

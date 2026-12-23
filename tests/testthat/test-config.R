@@ -183,12 +183,12 @@ test_that("hydric_dt_cellule (mission 058) : faux par defaut, vrai dans config.y
   if (file.exists(f)) expect_true(read_config(f)$hydric_dt_cellule)
 })
 
-test_that("hydric_interp_noeuds (mission 058) : faux par defaut, vrai dans config.yml, booleen exige", {
-  expect_false(read_config(ecrire_config())$hydric_interp_noeuds)
+test_that("hydric_interp_noeuds : bilineaire par defaut et dans config.yml (fusion 341), booleens gardes", {
+  expect_identical(read_config(ecrire_config())$hydric_interp_noeuds, "bilineaire")
   expect_true(read_config(ecrire_config(list(hydric_interp_noeuds = TRUE)))$hydric_interp_noeuds)
   expect_error(read_config(ecrire_config(list(hydric_interp_noeuds = 1))), "hydric_interp_noeuds")
   f <- testthat::test_path("..", "..", "config.yml")
-  if (file.exists(f)) expect_true(read_config(f)$hydric_interp_noeuds)
+  if (file.exists(f)) expect_identical(read_config(f)$hydric_interp_noeuds, "bilineaire")
 })
 
 test_that("hydrique_egalite (mission 056) : seche par defaut, humide et mediane acceptees, autre refuse", {

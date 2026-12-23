@@ -7,6 +7,7 @@
 [![Site](https://img.shields.io/badge/site-pkgdown-blue)](https://pobsteta.github.io/sylvostation/)
 [![R](https://img.shields.io/badge/R-%E2%89%A5%204.1-276DC3)](https://www.r-project.org/)
 [![Licence : GPL-3](https://img.shields.io/badge/licence-GPL--3-blue)](LICENSE.md)
+![Méthode](https://img.shields.io/badge/m%C3%A9thode-Imp%C3%A9ratrice-8d6e63)
 
 Package R et pipeline `targets` qui produisent, pour une sylvoécorégion (SER) donnée
 par son seul code, un catalogue de stations forestières.
@@ -32,7 +33,36 @@ dépôt, avec le paquet chargé (`devtools::load_all()`) :
 Les sorties vont sous `data/sorties/<ser_code>/` (ignoré par git) : GeoTIFF (COG), GeoPackage
 des types, CSV et `rapport.html` (Quarto, tableau « état de preuve » et section « Limites »).
 Tout y est **synthétique** et les critères d'acceptation du § 7 du brief restent « non
-atteints ». Le mode réel (`demo: false`) n'est pas branché. Détails : `docs/pipeline.md`.
+atteints ». Le mode réel (`demo: false`) existe (mission 016) : il tourne sans réseau sur les
+extraits réels de `inst/extdata` (`offline: true`), ou en ligne sur l'emprise test, la SER entière
+(`emprise: ser`) ou une commune (`emprise: commune`, code INSEE, SER déduite du contour ; mission
+043, `config-couchey.yml` pour Couchey, `SYLVOSTATION_CONFIG=config-couchey.yml`). Rien n'y est
+validé : l'état de preuve du rapport dit ce qui reste synthétique ou non atteint. Détails :
+`docs/pipeline.md`.
+
+## Lancer depuis une autre application
+
+Une application tierce (nemetonshiny, ADR 0007 de nemetonplateforme) lance le calcul par un seul
+appel, **dans le dépôt cloné** (`_targets.R` et les `config*.yml` ne sont pas dans le paquet
+installé) :
+
+    r <- sylvostation::run_station("~/dev/sylvostation", "config.yml", store = "data/_targets")
+    r$sortie    # dossier absolu out_dir/<SER>/
+    r$ser       # SER portée par la sortie (lue dans le contrat, sinon déduite du dossier)
+    r$contrat   # station-gradients.json, sinon NA (attr(, "raison") : ligne « 16 bis » de l'état de preuve)
+    r$duree_s
+
+- **Prérequis** (`check_station_prereqs()`, rien n'est téléchargé) : dépôt avec `_targets.R`,
+  configuration lisible, `SYLVIGENESE_DIR` défini si la configuration s'en sert. Chaque manque est
+  une erreur de classe `sylvostation_prerequis_<cause>` (`depot`, `script`, `config`,
+  `sylvigenese`, `targets`). GRASS (facultatif) et le réseau (`offline: false`) sont dits dans
+  `avertissements`, pas exigés.
+- **Sans bloquer** : `p <- callr::r_bg(function(...) sylvostation::run_station(...), args = list(...))`.
+- **Progression**, lue depuis un autre processus sans rien lancer : `station_progress(store)`
+  (cibles terminées / total connu du magasin, en cours, erreurs, dernière cible).
+- **Annulation** : l'appelant arrête **son** processus (`p$kill()`) ; sylvostation n'envoie aucun
+  signal. Le magasin interrompu reste relisable et un nouveau `run_station()` reprend (les cibles
+  terminées ne sont pas refaites ; testé sur un pipeline jouet : chaque cible n'y tourne qu'une fois).
 
 ## Dépendance système facultative : GRASS (MRVBF)
 

@@ -31,7 +31,7 @@ test_that("les valeurs recopiées dans rapport.qmd existent encore dans leurs so
       "https://inventaire-forestier.ign.fr/IMG/zip/ser_l93.zip"),
     c("https://inventaire-forestier.ign.fr/dataifn/data/export_dataifn_2005_2025.zip",
       "https://inventaire-forestier.ign.fr/dataifn/data/export_dataifn_2005_2025.zip"),
-    c("GEO050K_HARM_088.zip", "GEO050K_HARM_067.zip"),
+    c("GEO050K_HARM_NNN.zip", "GEO050K_HARM_067.zip"),
     c("https://services.sandre.eaufrance.fr/geo/topage2025",
       "https://services.sandre.eaufrance.fr/geo/topage2025"),
     c("https://assets.patrinat.fr/files/referentiel/TAXREF_v18_2025.zip",
