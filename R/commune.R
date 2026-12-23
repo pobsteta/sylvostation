@@ -322,12 +322,15 @@ clip_raster <- function(r, masque) {
 #' @param cell_types Type de chaque ligne de `cells`.
 #' @param grad Noms des colonnes de gradient.
 #' @param masque `SpatRaster` de [polygon_mask()] ou `NULL`.
+#' @param raster_avant `SpatRaster` des identifiants avant le retrait azonal (mission 055) ou `NULL` :
+#'   les surfaces `*_avant_retrait` sont alors recomptées dans le polygone.
 #' @return La table des types (inchangée si `masque` est `NULL`).
 #' @examples
 #' tt <- data.frame(type = c("A", "B"), id = 1:2, area_ha = c(1, 1), part_surface = c(.5, .5))
 #' clip_type_table(tt, terra::rast(nrows = 1, ncols = 2, vals = 1:2), NULL, NULL, character(), NULL)
 #' @export
-clip_type_table <- function(type_table, type_raster, cells, cell_types, grad, masque) {
+clip_type_table <- function(type_table, type_raster, cells, cell_types, grad, masque,
+                            raster_avant = NULL) {
   if (is.null(masque)) return(type_table)
   id <- clip_raster(type_raster, masque)
   f <- terra::freq(id)
@@ -335,6 +338,15 @@ clip_type_table <- function(type_table, type_raster, cells, cell_types, grad, ma
   out$area_ha <- as.numeric(f[, "count"])[match(out$id, f[, "value"])] * prod(terra::res(id)) / 1e4
   out <- out[!is.na(out$area_ha) & out$area_ha > 0, , drop = FALSE]
   out$part_surface <- out$area_ha / sum(out$area_ha)
+  # surfaces avant le retrait azonal (mission 055), recomptees dans le meme polygone
+  if (!is.null(raster_avant) && "area_ha_avant_retrait" %in% names(out)) {
+    av <- clip_raster(raster_avant, masque)
+    f0 <- terra::freq(av)
+    a0 <- as.numeric(f0[, "count"])[match(out$id, f0[, "value"])] * prod(terra::res(av)) / 1e4
+    a0[is.na(a0)] <- 0
+    out$area_ha_avant_retrait <- a0
+    out$part_surface_avant_retrait <- a0 / sum(a0)
+  }
   dans <- !is.na(terra::values(masque, mat = FALSE)[cells$cell])
   if (length(grad) && any(dans)) {
     moy <- stats::aggregate(cells[dans, grad, drop = FALSE], list(type = cell_types[dans]), mean)

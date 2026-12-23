@@ -79,6 +79,14 @@ Extraits le 2026-11-16, mission 001 (voir `docs/referentiels.md`, § 5 et § 7).
   `non_classe`, `validated = FALSE` jusqu'à relecture de Pascal). Les classes ne sont pas
   une nomenclature du BRGM.
 
+## `vocabulaire_types.csv` (mission 047)
+
+- **Nature :** travail de l'équipe (pas une donnée tierce). Mots provisoires et neutres des
+  libellés de types (`gradient`, `nom` du gradient pour le forestier, `n` classes, `rang`,
+  `mot`), lus par `read_type_vocabulary()` : on change un mot sans toucher au code. Ce ne
+  sont pas des noms écologiques. Mots du bioclimat (axe avec température) choisis par Pascal le 2026-11-21 ; les autres restent à régler avec lui.
+- **Licence :** celle du dépôt.
+
 ## `synth_indicateurs.csv` (SYNTHÉTIQUE)
 
 - **Nature :** valeurs indicatrices **fabriquées** (tirage uniforme, graine 2026), colonne
@@ -301,6 +309,27 @@ respecter : aucune donnee reelle. Ne dit rien sur la vraie carte.
   (`soilgrids_texture_path`) : RU apprise de la carte.
 - **Licence :** CC BY 4.0 (ISRIC) ; attribution ci-dessus obligatoire.
 
+## `zdh_cigal_emprise_test.gpkg` (couche `zdh`, mission 055, RÉEL)
+
+- **Source :** DDT du Haut-Rhin / CIGAL (Coopération pour l'Information Géographique en
+  Alsace), « BdZDH2008-CIGAL », zones à dominante humide (photo-interprétation de la BD Ortho
+  IGN et de SPOT5, images de 2001 à 2008 ; échelle de restitution 1/10 000, unité minimale
+  0,2 ha ; fichiers mis à jour le 2025-01-21), fiche geo-ide
+  `8a70cc31-d121-42fd-ade3-40804142879e`, WFS 2.0.0 couche `ms:L_CIGAL_ZDH_068`
+  (`https://ogc.geo-ide.developpement-durable.gouv.fr/wxs`), lu le 2026-11-22
+  (`get_zdh()`, docs/referentiels.md § 43.3).
+- **Traitement :** GML (MULTISURFACE) converti en MULTIPOLYGON par GDAL, CRS EPSG:2154,
+  seules les classes `1.1` « Forêts et fourrés humides » (267 polygones) et `3.1`
+  « Tourbières à sphaignes » (aucun polygone dans l'emprise) gardées, `st_make_valid`,
+  découpe à l'emprise de test élargie de 1 km (x 1 006 000 à 1 023 000, y 6 789 000 à
+  6 806 000), `st_simplify(dTolerance = 2)`. Champs : `ID`, `CODE_CLASS`, `CLASS_N3`, `SURF`
+  (surface en m² du polygone **entier** avant découpe). 267 polygones, 7,06 km² dans la boîte.
+  Le contrôle du 2026-11-22 donne le même nombre de polygones 1.1 par le WFS.
+- **Licence :** **Licence Ouverte 2.0 (Etalab)**, fiche de la DDT 68 ; mention « Source : DDT
+  du Haut-Rhin, CIGAL, BdZDH2008-CIGAL (mise à jour du 2025-01-21) ». Écart noté : la copie
+  régionale DataGrandEst (`67e3454d072f32777a388bdc`) est marquée `notspecified` sur
+  data.gouv.fr, mais publie le PDF de la Licence Ouverte Etalab ; la licence retenue reste celle
+  de la fiche DDT 68. Donnée non confirmée sur le terrain, vieille de 18 à 25 ans.
 ## `commune_couchey_extrait.gpkg` (mission 043, RÉEL)
 
 - **Source :** IGN, Admin Express (COG), couche `ADMINEXPRESS-COG.LATEST:commune` du WFS de la

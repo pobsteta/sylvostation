@@ -121,7 +121,7 @@ fetch_cached <- function(url, dir, offline = FALSE, downloader = utils::download
 #'
 #' @param cfg Configuration de [read_config()] (mode réel).
 #' @param extdata Dossier des extraits (`inst/extdata` du paquet).
-#' @return Une liste nommée de sources : `offline`, `ser`, `laz`, `hydro`, `geol`,
+#' @return Une liste nommée de sources : `offline`, `ser`, `laz`, `hydro`, `geol`, `zdh` (mission 055),
 #'   `ifn_dir`, `taxref`, `tichy`, `safran`, `gnss`, `reference`, `soils`.
 #' @examples
 #' f <- tempfile(fileext = ".yml")
@@ -155,6 +155,7 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
       laz = x("LHD_FXX_1015_6794_extrait.laz"),
       hydro = list(source = "file", path = x("topage_troncons_extrait.gpkg")),
       geol = list(paths = x("bdcharm50_emprise_test.gpkg")),
+      zdh = list(source = "file", path = x("zdh_cigal_emprise_test.gpkg")),
       ifn_dir = extdata,
       taxref = x("taxref_v18_extrait.csv"),
       tichy = x("tichy_2023_extrait.csv"),
@@ -179,6 +180,7 @@ real_sources <- function(cfg, extdata = system.file("extdata", package = "sylvos
       laz = NULL,
       hydro = list(source = "wfs", path = NULL),
       geol = list(urls = sprintf(.URL_BDCHARM, cfg$bdcharm_departements)),
+      zdh = list(source = "wfs", path = NULL),
       ifn_dir = NULL,
       ifn_url = cfg$ifn_archive_url,
       taxref = cfg$taxref_url,
@@ -1370,21 +1372,31 @@ gnss_field_gradients <- function(gnss, indicateurs, predictors, axis) {
 
 #' Légende des types du mode réel
 #'
-#' Ajoute à la légende de [type_raster()] la colonne logique `azonal`. Aucune station
-#' azonale n'est reconnue par le pipeline à ce jour : `azonal = FALSE` partout (déclaré
-#' dans les limites du rapport) ; tout type de moins de 1 % est donc fusionné par
-#' [merge_rare()].
+#' Ajoute à la légende de [type_raster()] la colonne logique `azonal`. Les types issus des
+#' gradients sont `azonal = FALSE` ; les classes azonales (alluviale, tourbeuse) sont ajoutées
+#' ensuite par [apply_azonal()] (mission 055). Tout type de moins de 1 % est fusionné par
+#' [merge_rare()] avant ce retrait.
 #'
 #' @param legend `data.frame` (`id`, `type`).
-#' @return `legend` avec `azonal`.
+#' @param labels Libellés de [type_labels()] (`type`, `libelle_court`, `libelle_long`,
+#'   `libelle_statut`), joints par `type` ; `NULL` : sans libellé.
+#' @return `legend` avec `azonal` et, si `labels` est donné, les colonnes de libellé.
 #' @examples
 #' real_type_legend(data.frame(id = 1:2, type = c("T1-H1-B1", "T2-H1-B1")))
 #' @export
-real_type_legend <- function(legend) {
+real_type_legend <- function(legend, labels = NULL) {
   if (!is.data.frame(legend) || !all(c("id", "type") %in% names(legend))) {
     stop("`legend` doit avoir les colonnes id et type.", call. = FALSE)
   }
   legend$azonal <- FALSE
+  if (!is.null(labels)) {
+    cols <- c("libelle_court", "libelle_long", "libelle_statut")
+    if (!is.data.frame(labels) || !all(c("type", cols) %in% names(labels))) {
+      stop("`labels` doit venir de type_labels().", call. = FALSE)
+    }
+    legend <- cbind(legend, labels[match(legend$type, labels$type), cols, drop = FALSE])
+    rownames(legend) <- NULL
+  }
   legend
 }
 
@@ -1406,10 +1418,13 @@ real_type_legend <- function(legend) {
 #' @param f Liste de faits du run : `offline`, `ser_code`, `n_tiles`, `n_ifn`,
 #'   `greco`, `mrvbf` (couche calculée ?), `empty_layers`, `hydro_n`, `methode_hydrique`, `n_gbif`
 #'   (`NA` hors ligne), `soils` (logique), `forest_mask` (logique), `n_cells`,
-#'   `n_foret` (cellules du masque forestier, dans le polygone), `interp_bord_foret`, `departements`, `n_foret_boite`, `decoupe_polygone`, `n_types`, `key` (logique), `gnss` (logique), `reference` (logique),
-#'   `taxref_version`, `safran_annees`, `n_dep` (départements BD Charm-50 lus), et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
-#'   `methode_hydrique_carte`, `k_methode`, `ru_origine` (texte), `ecart_moyen_abs`,
-#'   `ecart_max_abs`, `n_controle`, `contrat_ecrit` (logique) et `contrat_raison` (texte, ligne « 16 bis »), `interp_noeuds`, `interp_bord`, `node_res`, `dem_marge_m`. Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
+#'   `n_foret` (cellules du masque forestier, dans le polygone), `interp_bord_foret`, `departements`,
+#'   `n_foret_boite`, `decoupe_polygone`, `contrat_ecrit` et `contrat_raison` (ligne « 16 bis »),
+#'   `interp_noeuds`, `interp_bord`, `node_res`, `dem_marge_m`, `n_dep`, `n_types`, `azonal` (logique, mission 055), `azonal_resume` (texte) et `zdh_hors_couverture` (logique), `key` (logique), `gnss` (logique), `reference` (logique),
+#'   `taxref_version`, `safran_annees`, et pour la carte hydrique (mission 021) et `resolution_m` (m, `config.yml`)
+#'   `methode_hydrique_carte`, `k_methode`, `ru_carte` (`"apprise"` ou `"maille"` : la RU réellement utilisée par la carte), `ru_origine` (texte), `ecart_moyen_abs`,
+#'   `ecart_max_abs`, `n_controle`, `etp_carte` (mission 054 : `"penman"` ou `"safran_rapport"`), `hydrique_classe` (mission 056 :
+#'   `"probabiliste"` si la carte a la loi de la RU), `hydrique_classe_demandee`, `hydrique_k` et `ru_loi_couverture` (calage de l'intervalle à 80 %). Sans `methode_hydrique_carte`, la ligne « 6 bis » dit
 #'   que la carte n'a pas été calculée.
 #' @return Un `data.frame` : `etape`, `etat`, `dans_ce_run`, `detail`.
 #' @examples
@@ -1475,7 +1490,8 @@ evidence_table_real <- function(f) {
                          if (!is.null(g("forest_couche", NULL))) paste0(", couche ", g("forest_couche")) else "",
                          ") : cellule ", maille, " foresti\u00e8re si ses polygones la couvrent \u00e0 moiti\u00e9 ou plus ",
                          "(seuil provisoire), c'est le masque d'APPLICATION (carte, gradients, incertitude). ",
-                         "Les seuils sont appris sur le RECOUVREMENT du MHC > 5 m (masque d'APPRENTISSAGE) et de ce masque ",
+                         "Les seuils viennent des placettes IFN de la GRECO (mission 048) ; le domaine d'apprentissage est le ",
+                         "RECOUVREMENT du MHC > 5 m (masque d'APPRENTISSAGE) et de ce masque ",
                          "(d\u00e9cision de Pascal, 2026-12-07, ADR 0009) : les arbres hors for\u00eat (haies, parcs, jardins) en ",
                          "sont \u00e9cart\u00e9s volontairement",
                          if (!is.null(g("n_apprentissage", NULL))) paste0(
@@ -1506,7 +1522,15 @@ evidence_table_real <- function(f) {
              if (off || is.na(n_gbif) || n_gbif == 0) "Composante locale (pr\u00e9dicteurs fins, ancrages GBIF) non ex\u00e9cut\u00e9e." else
                "Composante locale trophique sur les ancrages GBIF.")),
     e("11. Typologie (seuils, fusion des types rares)", reel,
-      paste0(g("n_types"), " type(s) ; seuils provisoires par quantiles ; aucun type azonal reconnu (azonal = FALSE).")),
+      paste0(g("n_types"), " type(s) ; 4 classes par gradient, bornes = quartiles des placettes IFN de la GRECO (seuils_types.csv, libell\u00e9s provisoires ; bornes du mod\u00e8le r\u00e9gional, gard\u00e9es m\u00eame si la carte trophique locale est retenue ; trophique : pr\u00e9diction hors sac, non tout \u00e0 fait \u00e9tanche car l'encodage de la lithologie est fait sans mise \u00e0 l'\u00e9cart des placettes) ; placettes class\u00e9es avec ces bornes sur leur valeur trophique observ\u00e9e (flore), plus dispers\u00e9e que la pr\u00e9diction : classes extr\u00eames plus peupl\u00e9es en placettes qu'en surface ; stations azonales : ligne 11 bis.")),
+    e("11 bis. Stations azonales (alluviale, tourbeuse, annotations)",
+      if (isTRUE(g("azonal"))) reel else "non ex\u00e9cut\u00e9",
+      if (isTRUE(g("azonal"))) paste0(
+        "R\u00e8gle de Pascal du 2026-11-22 : BD Charm-50 (alluvions, tourbes, \u00e9boulis) et ZDH CIGAL (for\u00eats ",
+        "humides, tourbi\u00e8res)", src, ". Surfaces appliqu\u00e9es : ", g("azonal_resume", "non calcul\u00e9es"), ".",
+        if (isTRUE(g("zdh_hors_couverture"))) " ZDH CIGAL : hors couverture (Alsace seulement), couche vide ; ni for\u00eat humide ni tourbe ZDH." else "") else
+        "`azonal: false` : aucune station azonale ; chaque type est issu des seuls gradients.",
+      dans = if (isTRUE(g("azonal"))) "oui" else "non"),
     e("12. Caract\u00e9risation des types", reel, "Flore et arbres des placettes IFN de la GRECO."),
     e("13. Cl\u00e9 de d\u00e9termination terrain", if (isTRUE(g("key"))) reel else "non ex\u00e9cut\u00e9",
       if (isTRUE(g("key"))) "Observables not\u00e9s par l'IFN (pente, position, humus)." else
@@ -1544,6 +1568,41 @@ evidence_table_real <- function(f) {
   )
 }
 
+# Texte de l'etat de preuve sur la RU de la carte hydrique (missions 049). `ru_carte` : "apprise"
+# (RU apprise, completee par la RU de maille la ou elle manque), "maille" (RU de maille seule) ;
+# fait absent ou autre : formule neutre, on ne suppose rien.
+.ru_mode <- function(ru_carte) {
+  if (identical(ru_carte, "apprise")) "apprise" else if (identical(ru_carte, "maille")) "maille" else "inconnu"
+}
+.ru_entree_txt <- function(ru_carte) {
+  switch(.ru_mode(ru_carte), apprise = "RU de la carte (RU apprise, compl\u00e9t\u00e9e par la RU de maille)",
+         maille = "RU de la maille SAFRAN", inconnu = "RU de la carte")
+}
+.ru_comparaison_txt <- function(ru_carte) {
+  switch(.ru_mode(ru_carte),
+         apprise = "RU de la placette contre RU apprise de la cellule, plat contre pente",
+         maille = "RU de la placette contre m\u00e9diane de la maille, plat contre pente",
+         inconnu = "RU de la placette contre RU de la carte, plat contre pente")
+}
+.ru_carte_txt <- function(ru_carte, ru_origine) {
+  maille <- paste0("RU de la maille SAFRAN, provisoire : m\u00e9diane euptf2 des placettes IFN de la ",
+                   "maille (", if (is.null(ru_origine)) "NA" else ru_origine, ")")
+  switch(.ru_mode(ru_carte),
+    apprise = paste0("RU de la carte : RU apprise (for\u00eat al\u00e9atoire sur la g\u00e9ologie et SoilGrids ",
+           "dans un rayon de 700 m, mission 039), compl\u00e9t\u00e9e par la ", maille,
+           " l\u00e0 o\u00f9 elle manque (ru_fill_by_cell). Elle varie avec la g\u00e9ologie et les sols, ",
+           "jamais avec la topographie fine."),
+    maille = paste0("RU de la carte : ", maille, ", uniforme par maille, jamais modul\u00e9e par la ",
+           "topographie (RU apprise non utilis\u00e9e : ru_carte = maille, ou SoilGrids absent)."),
+    inconnu = "RU de la carte non renseign\u00e9e (fait ru_carte absent).")
+}
+.ru_limite_txt <- function(ru_carte) {
+  switch(.ru_mode(ru_carte),
+    apprise = "RU apprise (mod\u00e8le r\u00e9gional, provisoire), compl\u00e9t\u00e9e par la RU de maille l\u00e0 o\u00f9 elle manque",
+    maille = "RU uniforme par maille, provisoire",
+    inconnu = "RU de la carte non renseign\u00e9e (fait ru_carte absent)")
+}
+
 # Ligne « 6 bis » de l'etat de preuve : carte hydrique (mission 021).
 .evidence_hydric_grid <- function(f, reel, e) {
   maille <- .res_txt(f$resolution_m)
@@ -1553,9 +1612,15 @@ evidence_table_real <- function(f) {
     return(e(etape, "non ex\u00e9cut\u00e9", "Carte hydrique non calcul\u00e9e.", dans = "non"))
   }
   chiffre <- function(x) if (is.null(x) || !length(x) || is.na(x)) "NA" else format(signif(x, 3))
+  pc <- function(x) if (is.null(x) || !length(x) || is.na(x)) "NA" else
+    paste0(format(round(100 * x, 1), decimal.mark = ",", trim = TRUE), " %")
+  rapport <- identical(f$etp_carte, "safran_rapport")   # mission 054
   quoi <- switch(m,
-    biljou_topo = paste0("ETP de Penman (biljouR) sur le rayonnement SAFRAN (SSI, J/cm2) ",
-                         "multipli\u00e9 par k (r.sun, ciel clair)"),
+    biljou_topo = if (rapport) paste0(
+      "ETP SAFRAN interpol\u00e9e x rapport Penman(k, T corrig\u00e9e) / Penman(k = 1) ; k de r.sun ",
+      "(ciel clair) sur le rayonnement SAFRAN (SSI, J/cm2)") else paste0(
+      "ETP de Penman (biljouR) sur le rayonnement SAFRAN (SSI, J/cm2) ",
+      "multipli\u00e9 par k (r.sun, ciel clair)"),
     biljou_climatique = paste0("repli : k = 1 (GRASS absent), ETP de Penman (biljouR) sur le ",
                                "rayonnement SAFRAN, sans modulation topographique"),
     climatique_etp_safran = paste0("repli : colonnes SAFRAN T, FF, HU ou SSI absentes, BILJOU ",
@@ -1565,7 +1630,7 @@ evidence_table_real <- function(f) {
   # etat \u00ab repli \u00bb des que la carte n'est pas modulee par le rayonnement r.sun
   etat <- if (identical(m, "biljou_topo")) reel else "repli"
   e(etape, etat, paste0(
-    "Istress ", maille, " = BILJOU(ETP, P et RU apprise par cellule) ; m\u00e9thode ", m, " (", quoi,
+    "Istress ", maille, " = BILJOU(ETP, P et ", .ru_entree_txt(f$ru_carte), ") ; m\u00e9thode ", m, " (", quoi,
     ") ; k : ", if (is.null(f$k_methode)) "NA" else f$k_methode,
     ". Plat de r\u00e9f\u00e9rence par la m\u00eame formule (k = 1). ",
     if (identical(f$interp_noeuds, "bilineaire")) paste0(
@@ -1577,26 +1642,64 @@ evidence_table_real <- function(f) {
         if (isTRUE(f$decoupe_polygone)) "du polygone " else "",
         "ont au moins un n\u0153ud voisin manquant", if (!is.null(f$interp_bord_foret))
           paste0(", dont ", .entier(f$interp_bord_foret), " dans le masque forestier") else "", ")") else "", ". ") else
+      if (identical(f$interp_noeuds, "tables")) paste0(
+        "tables d'Istress des quatre n\u0153uds les plus proches interpol\u00e9es de fa\u00e7on bilin\u00e9aire ",
+        "(interp_noeuds = tables, mission 058). ") else
       if (identical(f$interp_noeuds, "aucune")) "Istress constant par n\u0153ud, sans interpolation. " else "",
     if (!is.null(f$dem_marge_m)) paste0("k de r.sun calcul\u00e9 sur un MNT \u00e9largi de ", chiffre(f$dem_marge_m),
       " m (provisoire) autour de l'emprise, puis d\u00e9coup\u00e9 : k est inconnu au-del\u00e0 de cette marge de ", chiffre(f$dem_marge_m), " m (fen\u00eatre de pente) et pr\u00e8s d'un trou interne du MNT, non combl\u00e9. ") else "",
-    "RU de r\u00e9f\u00e9rence par maille SAFRAN (m\u00e9diane euptf2 des placettes IFN de la maille, provisoire ; la carte utilise la RU apprise par cellule quand elle existe) (",
-    if (is.null(f$ru_origine)) "NA" else f$ru_origine,
-    "), non modul\u00e9e par la topographie. \u00c9cart de la table par classes de k au calcul direct BILJOU, avant l'interpolation entre n\u0153uds et sur des cellules tir\u00e9es dans la bo\u00eete de calcul, hors polygone compris (",
+    .ru_carte_txt(f$ru_carte, f$ru_origine),
+    " \u00c9cart de la table par classes de k au calcul direct BILJOU, avant l'interpolation entre n\u0153uds et sur des cellules tir\u00e9es dans la bo\u00eete de calcul, hors polygone compris (",
     chiffre(f$n_controle), " cellule(s) de contr\u00f4le) : moyen ", chiffre(f$ecart_moyen_abs),
     ", maximal ", chiffre(f$ecart_max_abs), " (unit\u00e9s d'Istress) : la carte interpole une table, ce n'est pas le calcul direct. ",
     "La couche hydric de la carte est -Istress ", maille, ". Placettes IFN : Istress sans k, sur la ",
     "RU de la placette (r\u00e8gle des 700 m) ; carte et placettes ne sont pas \u00e0 la m\u00eame ",
-    "\u00e9chelle (RU de la placette contre m\u00e9diane de la maille, plat contre pente). ",
-    "Les placettes IFN sont discr\u00e9tis\u00e9es avec les seuils de la carte hydrique alors que leur ",
-    "Istress est calcul\u00e9 sans k : cet \u00e9cart d'\u00e9chelle peut d\u00e9placer des placettes d'un type ",
-    "hydrique \u00e0 l'autre et changer les fusions de types rares (merge_rare) ; le calcul n'est ",
-    "pas corrig\u00e9. TWI, MRVBF et ",
+    "\u00e9chelle (", .ru_comparaison_txt(f$ru_carte), "). ",
+    if (rapport) paste0(
+      "ETP de la carte (mission 054) : ETP SAFRAN interpol\u00e9e x Penman(k, T corrig\u00e9e) / ",
+      "Penman(k = 1, T SAFRAN), jour par jour, donc sur la m\u00eame \u00e9chelle d'ETP que les bornes ",
+      "(calcul\u00e9es aux placettes avec l'ETP SAFRAN) ; ETP de ce run : `etp_carte: safran_rapport`. ",
+      "Les bornes hydriques sont les quartiles de l'Istress des placettes IFN de la GRECO (mission ",
+      "048), appliqu\u00e9s \u00e0 une carte dont l'Istress est calcul\u00e9 avec k. ",
+      if (identical(f$hydrique_classe_demandee, "probabiliste") &&
+          !identical(f$hydrique_classe, "probabiliste")) paste0(
+        "Classe hydrique probabiliste demand\u00e9e (mission 056) mais non appliqu\u00e9e : sans RU apprise ni ",
+        "validation crois\u00e9e de la RU (hors ligne), la loi de la RU n'existe pas ; classe hydrique ponctuelle. ",
+        "Reste un \u00e9cart de RU : la RU de la carte est trop uniforme, ce qui penche la carte vers ",
+        "l'humide ; le calcul n'est pas corrig\u00e9. ") else
+      if (identical(f$hydrique_classe, "probabiliste")) paste0(
+        "Classe hydrique probabiliste (mission 056) : la RU apprise est trop uniforme pour \u00eatre lue ",
+        "comme un nombre (r = 0,05 entre la RU de la carte et la RU de la placette, 63 placettes de ",
+        "l'emprise, mission 052 ; r = -0,09 entre la pr\u00e9diction hors pli et la RU observ\u00e9e, 64 ",
+        "placettes de l'emprise, et 0,35 sur toute la GRECO D, mission 056) ; sa loi dans chaque cellule est la ",
+        "pr\u00e9diction plus les r\u00e9sidus de la validation crois\u00e9e par blocs (", chiffre(f$hydrique_k),
+        " quantiles \u00e9quiprobables, intervalle \u00e0 80 % : ", pc(f$ru_loi_couverture),
+        " des placettes dedans, hors bloc, tous plis), l'Istress est calcul\u00e9 pour chaque quantile, la classe H ",
+        "d'une cellule est la plus probable et la carte de fiabilit\u00e9 donne sa probabilit\u00e9. ",
+        "L'incertitude de la RU est ainsi dite, non corrig\u00e9e : la loi est la m\u00eame partout ",
+        "(\u00e9cart constant, \u00e0 v\u00e9rifier hors de la GRECO D) et ne contient pas l'incertitude du climat ",
+        "ni du relief. ") else paste0(
+        "Reste un \u00e9cart ",
+        "de RU : la RU apprise est trop uniforme (r = 0,05 entre la RU de la carte et celle de la ",
+        "placette, 63 placettes, mission 052), ce qui ",
+        "penche la carte vers l'humide (H3 et H4 sur-repr\u00e9sent\u00e9es, H1 sous-repr\u00e9sent\u00e9e face aux placettes) ; cet ",
+        "\u00e9cart peut changer les fusions de types rares (merge_rare) ; le calcul n'est pas ",
+        "corrig\u00e9. ")) else paste0(
+      "ETP de la carte : Penman de biljouR (`etp_carte: penman`), environ 16 \u00e0 20 % au-dessus de ",
+      "l'ETP SAFRAN utilis\u00e9e pour les bornes, \u00e9cart compens\u00e9 par hasard par la RU trop ",
+      "uniforme (diagnostic 052) ; `etp_carte: safran_rapport` donnera la bonne \u00e9chelle, \u00e0 activer avec la ",
+      "correction de la RU. ",
+      "Les bornes hydriques sont les quartiles de l'Istress des placettes IFN de la GRECO (mission ",
+      "048), appliqu\u00e9s \u00e0 une carte dont l'Istress est calcul\u00e9 avec k : cet \u00e9cart d'\u00e9chelle ",
+      "d\u00e9place des cellules d'un type hydrique \u00e0 l'autre (classes extr\u00eames in\u00e9gales) et peut ",
+      "changer les fusions de types rares (merge_rare) ; le calcul n'est ",
+      "pas corrig\u00e9. "),
+    "TWI, MRVBF et ",
     "hauteur_reseau sont des pr\u00e9dicteurs du seul mod\u00e8le local trophique (ancrages GBIF) ; la ",
     "composante hydrique locale passe par Istress seul. Limites : (a) k en ciel clair appliqu\u00e9 au ",
     "rayonnement nuageux, contraste d'exposition surestim\u00e9 ; (b) ombres du relief hors de ",
     "la marge de MNT non vues au bord ; (c) le Penman de biljouR plafonne rg/rso \u00e0 1 : au-del\u00e0, le ",
-    "terme de grandes ondes ne suit plus k ; (d) RU apprise par cellule (ou, \u00e0 d\u00e9faut, uniforme par maille), provisoire ; (e) aucune ",
+    "terme de grandes ondes ne suit plus k ; (d) ", .ru_limite_txt(f$ru_carte), " ; (e) aucune ",
     "validation fran\u00e7aise \u00e0 cette r\u00e9solution (adaptation non valid\u00e9e de Dyer 2009) ; apports lat\u00e9raux et ",
     "engorgement non capt\u00e9s. Valeurs provisoires : r\u00e9f\u00e9rentiels \u00a7 25.5."))
 }

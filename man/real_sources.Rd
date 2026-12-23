@@ -12,7 +12,7 @@ real_sources(cfg, extdata = system.file("extdata", package = "sylvostation"))
 \item{extdata}{Dossier des extraits (\code{inst/extdata} du paquet).}
 }
 \value{
-Une liste nommée de sources : \code{offline}, \code{ser}, \code{laz}, \code{hydro}, \code{geol},
+Une liste nommée de sources : \code{offline}, \code{ser}, \code{laz}, \code{hydro}, \code{geol}, \code{zdh} (mission 055),
 \code{ifn_dir}, \code{taxref}, \code{tichy}, \code{safran}, \code{gnss}, \code{reference}, \code{soils}.
 }
 \description{

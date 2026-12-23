@@ -114,6 +114,10 @@ reference:
       - ru_soilgrids_diagnostic
       - ru_learned_data
       - ru_fill_by_cell
+      - ru_residual_law
+      - class_probabilities
+      - type_hydric_reliability
+      - hydric_class_shares
       - raster_at_points
       - layers_at_points
       - coarse_disk_mean
@@ -152,6 +156,9 @@ reference:
       - compare_gradients
       - comparison_res
       - safran_cell_altitude
+      - safran_cell_polygons
+      - safran_cells_touching
+      - write_safran_mailles
       - safran_lapse_rate
       - safran_weights
       - t_corrected
@@ -186,6 +193,9 @@ reference:
   - title: "8. Typologie, caractérisation et clé"
     contents:
       - default_thresholds
+      - greco_thresholds
+      - greco_plot_values
+      - thresholds_table
       - learning_cells
       - learned_range
       - flag_out_of_domain
@@ -194,14 +204,28 @@ reference:
       - apply_merges
       - type_raster
       - real_type_legend
+      - azonal_families
+      - classify_azonal_geology
+      - get_zdh
+      - azonal_layers
+      - apply_azonal
+      - azonal_key_lines
+      - azonal_annotations_table
+      - write_azonal_annotations
+      - read_type_vocabulary
+      - gradient_info
+      - type_labels
+      - type_colours
       - cluster_check
       - fertility_by_type
       - real_fertility
       - build_key
+      - key_type_lines
   - title: "9. Validation, état de preuve et sorties"
     contents:
       - validate_maps
       - validate_stats
+      - r2_block_ci
       - load_reference
       - recode_3digits
       - evidence_table

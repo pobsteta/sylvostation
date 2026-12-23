@@ -142,3 +142,71 @@ test_that("validation_table : sensibilite par gradient, NULL omis, ligne locale,
   # donnees synthetiques : balise reprise
   expect_true(all(validation_table(cvs, sens, synthetic = TRUE)$synthetic))
 })
+
+# --- Mission 046 : IC du R2 par bootstrap de blocs ---------------------------------------------
+# Coordonnees Lambert-93 (EPSG:2154), x = est, y = nord, en metres ; 20 blocs de 1 000 m en x.
+points_blocs <- function(n_par_bloc = 5L, nb = 20L) {
+  x <- rep(1007000 + 1000 * (seq_len(nb) - 1) + 500, each = n_par_bloc)   # centre de chaque bloc
+  y <- rep(6790500, nb * n_par_bloc)
+  cbind(x = x, y = y)
+}
+
+test_that("r2_block_ci : prediction parfaite -> IC [1 ; 1], bruit -> IC encadre le R2 observe", {
+  xy <- points_blocs()
+  set.seed(3)
+  o <- rnorm(nrow(xy))
+  ic0 <- r2_block_ci(o, o, xy, block_m = 1000, n_boot = 200)
+  expect_equal(unname(ic0), c(1, 1))
+  p <- o + rnorm(nrow(xy), sd = 0.8)
+  r2 <- 1 - sum((o - p)^2) / sum((o - mean(o))^2)
+  ic <- r2_block_ci(o, p, xy, block_m = 1000, n_boot = 500)
+  expect_named(ic, c("bas", "haut"))
+  expect_lt(ic[["bas"]], r2); expect_gt(ic[["haut"]], r2)
+  expect_lt(ic[["haut"]] - ic[["bas"]], 1)
+})
+
+test_that("r2_block_ci : les blocs sont ceux de la grille Lambert-93 (floor(x / cote), floor(y / cote))", {
+  # a 1 007 999 m (est) le bloc de 1 000 m est 1007, a 1 008 000 m c'est 1008.
+  # Un seul bloc -> pas d'IC ; deux blocs -> IC.
+  o <- c(1, 2, 3, 4); p <- c(1, 2, 3, 5)
+  xy1 <- cbind(c(1007100, 1007200, 1007300, 1007999), rep(6790500, 4))
+  expect_true(all(is.na(r2_block_ci(o, p, xy1, block_m = 1000, n_boot = 50))))
+  xy2 <- cbind(c(1007100, 1007200, 1008000, 1008100), rep(6790500, 4))
+  expect_false(anyNA(r2_block_ci(o, p, xy2, block_m = 1000, n_boot = 50)))
+  # x identique, y (nord) de part et d'autre de 6 791 000 : deux blocs aussi
+  xy3 <- cbind(rep(1007500, 4), c(6790100, 6790200, 6791000, 6791100))
+  expect_false(anyNA(r2_block_ci(o, p, xy3, block_m = 1000, n_boot = 50)))
+})
+
+test_that("r2_block_ci : graine fixe = resultat identique, generateur de l'appelant restitue ; entrees invalides", {
+  xy <- points_blocs(); set.seed(5); o <- rnorm(nrow(xy)); p <- o + rnorm(nrow(xy))
+  set.seed(99); a <- stats::runif(1)
+  set.seed(99)
+  r1 <- r2_block_ci(o, p, xy, 1000, n_boot = 100, seed = 7)
+  expect_equal(stats::runif(1), a)
+  expect_equal(r1, r2_block_ci(o, p, xy, 1000, n_boot = 100, seed = 7))
+  expect_error(r2_block_ci(o, p[-1], xy, 1000), "même longueur")
+  expect_error(r2_block_ci(o, p, xy, block_m = -1), "block_m")
+  expect_error(r2_block_ci(o, p, xy, 1000, level = 1.2), "level")
+})
+
+test_that("validate_stats et validation_table : colonnes d'IC avec donnees, NA sans, erreur si lignes differentes", {
+  xy <- points_blocs()
+  pts <- sf::st_as_sf(data.frame(x = xy[, 1], y = xy[, 2]), coords = c("x", "y"), crs = 2154)
+  set.seed(2); o <- rnorm(nrow(xy)); p <- o + rnorm(nrow(xy), sd = 0.9)
+  cv <- cv_factice(o, p); cv$block_size <- 1000
+  v <- validate_stats(list(trophic = cv), donnees = list(trophic = pts), n_boot = 200)
+  expect_true(all(c("r2_ic_bas", "r2_ic_haut", "niveau_ic") %in% names(v)))
+  expect_lt(v$r2_ic_bas, v$r2); expect_gt(v$r2_ic_haut, v$r2)
+  expect_equal(v$niveau_ic, 0.95)
+  sans <- validate_stats(list(trophic = cv))
+  expect_true(is.na(sans$r2_ic_bas) && is.na(sans$niveau_ic))
+  expect_error(validate_stats(list(trophic = cv), donnees = list(trophic = pts[1:10, ])),
+               "même nombre de lignes")
+  # validation_table : ligne principale, sensibilite et local ont chacune leur IC
+  cvs2 <- cv; cvs2$block_size <- 2000
+  vt <- validation_table(list(trophic = cv), list(trophic = cvs2), local = cv,
+                         donnees = list(trophic = pts), donnees_local = pts, n_boot = 100)
+  expect_equal(nrow(vt), 3)
+  expect_false(anyNA(vt$r2_ic_bas))
+})

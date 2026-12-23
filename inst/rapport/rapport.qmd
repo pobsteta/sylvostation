@@ -73,6 +73,14 @@ synth <- identical(pre, "synth_")
 hors_ligne <- isTRUE(params$hors_ligne)
 lignes <- function(x) if (is.null(x)) 0L else nrow(x)
 ep <- lire("etat_de_preuve")
+# Réserve utile (RU) de la carte hydrique (mission 046). Depuis la mission 039 la carte utilise la
+# RU APPRISE (géologie et textures SoilGrids dans 700 m ; cible `ru_map`, table
+# `ru_apprise_validation`) ; la médiane par maille SAFRAN (`ru_mailles`) ne sert qu'à combler les
+# cellules sans RU apprise, ou de RU unique si elle n'a pas pu être apprise (hors ligne).
+ru_apprise <- !is.null(lire("ru_apprise_validation"))
+ru_carte_txt <- if (ru_apprise) paste0(
+  "réserve utile apprise sur la géologie et les textures SoilGrids dans 700 m (médiane par maille ",
+  "SAFRAN là où elle manque ; sa validation par blocs est faible, voir la section Validation)") else "réserve utile uniforme par maille SAFRAN (provisoire)"
 com <- lire("commune")   # mission 043 : emprise par commune (NULL sinon)
 greco <- substr(params$ser_code, 1, 1)
 # La seule GRECO calibree et evaluee a ce jour est la D (mission 035). Provisoire.
@@ -83,11 +91,78 @@ fmt_pc <- function(x) formatC(100 * x, format = "f", digits = 1, decimal.mark = 
 # Les rasters sont en Lambert-93 (EPSG:2154), x = est, y = nord, en mètres.
 raster_ok <- function(nom) file.exists(file.path(dossier, paste0(pre, nom)))
 lire_raster <- function(nom) terra::rast(file.path(dossier, paste0(pre, nom)))
+# Contour rouge (sans remplissage, trait fin) des mailles SAFRAN de 8 km qui touchent
+# l'emprise (mission 044) : lu dans safran_mailles.gpkg (Lambert-93) ; absent en mode démo
+# ou sans SAFRAN, alors aucun contour et aucune erreur.
+f_mailles <- file.path(dossier, "safran_mailles.gpkg")
+mailles_safran <- if (!synth && file.exists(f_mailles)) {
+  tryCatch({
+    v <- terra::vect(f_mailles)
+    if (nrow(v) > 0) v else NULL
+  }, error = function(e) NULL)
+} else NULL
+# Le contour est tracé depuis `echelle_nord()` (appelée après chaque carte) : une seule
+# fonction à modifier pour toutes les cartes. Sa légende est posée DANS LA MARGE BASSE de la
+# carte, centrée sous l'axe des x (mission 046) : jamais sur la barre d'échelle (en bas à
+# gauche de la carte) ni sur des cellules de données. Les cartes ont une marge basse de 3 lignes.
+contour_safran <- function() {
+  if (is.null(mailles_safran)) return(invisible())
+  terra::lines(mailles_safran, col = "red", lwd = 0.8)
+  u <- graphics::par("usr")
+  # bord bas de la région de la figure (nfc), converti en coordonnées utilisateur : la légende
+  # repose sur ce bord, sous les graduations de l'axe (terra règle ses marges lui-même)
+  y_bas <- graphics::grconvertY(0.004, from = "nfc", to = "user")
+  graphics::legend(x = mean(u[1:2]), y = y_bas,
+                   legend = "mailles SAFRAN (8 km)", col = "red", lty = 1, lwd = 0.8,
+                   cex = 0.55, bty = "n", xjust = 0.5, yjust = 0, xpd = NA)
+}
+# Barre d'échelle tracée à la main (mission 051) : sbar() collait « 0 » et « 1000 » (« 01000 ») et
+# son « m » touchait le bord de la carte. Deux demi-barres noir et blanc de d/2 m (x = est, en m), posées
+# à 4 % du bord gauche et du bord bas de la carte ; « d m » (longueur de la barre) AU-DESSUS, centré, jamais
+# collé, sur un fond blanc translucide pour rester lisibles sur les cellules.
+barre_echelle <- function(r, d) {
+  lab <- paste0(format(d, trim = TRUE), " m")
+  demi <- max(d / 2, graphics::strwidth(lab, cex = 0.6) / 2) * 1.1  # demi-largeur du fond blanc
+  # le fond (donc l'étiquette) reste entièrement dans la carte : 2 % de marge au bord gauche
+  x0 <- terra::xmin(r) + max(0.05 * (terra::xmax(r) - terra::xmin(r)),
+                             demi - d / 2 + 0.02 * (terra::xmax(r) - terra::xmin(r)))
+  h <- terra::ymax(r) - terra::ymin(r)
+  y0 <- terra::ymin(r) + 0.05 * h
+  eh <- 0.012 * h
+  graphics::rect(x0 + d / 2 - demi, y0 - 0.5 * eh, x0 + d / 2 + demi, y0 + 0.085 * h,
+                 col = grDevices::adjustcolor("white", 0.7), border = NA)
+  graphics::rect(x0, y0, x0 + d / 2, y0 + eh, col = "black", border = "black", lwd = 0.5)
+  graphics::rect(x0 + d / 2, y0, x0 + d, y0 + eh, col = "white", border = "black", lwd = 0.5)
+  graphics::text(x0 + d / 2, y0 + 2 * eh, lab, cex = 0.6, adj = c(0.5, 0))
+}
 echelle_nord <- function(r) {
+  contour_safran()
   larg <- terra::xmax(r) - terra::xmin(r)
   d <- if (larg >= 4000) 1000 else if (larg >= 1000) 500 else if (larg >= 300) 100 else 25
-  terra::sbar(d, xy = "bottomleft", type = "bar", divs = 2, below = "m", cex = 0.7)
+  barre_echelle(r, d)
   terra::north(xy = "topleft", type = 1, cex = 0.8)
+}
+# Position du titre d'une carte en panneaux (mission 051) : centré sur la carte (x = est), juste
+# au-dessus de son bord haut RÉEL (ymax de l'étendue du raster, y = nord, Lambert-93, en m), et non
+# du bord de la zone de tracé (la carte garde ses proportions : la zone peut être plus haute).
+pos_titre <- function(r) {
+  c(x = (terra::xmin(r) + terra::xmax(r)) / 2,
+    y = terra::ymax(r) + 0.065 * (terra::ymax(r) - terra::ymin(r)))
+}
+# Titre d'une carte en panneaux : plus petit que le titre par défaut de terra (qui recouvrait
+# l'étiquette haute de l'axe y). À appeler après terra::plot(main = "", mar = ...).
+titre_carte <- function(titre, r) {
+  p <- pos_titre(r)
+  graphics::text(p[["x"]], p[["y"]], titre, cex = 0.8, font = 2, adj = c(0.5, 0), xpd = NA)
+}
+minuscule1 <- function(x) paste0(tolower(substr(x, 1, 1)), substr(x, 2, nchar(x)))
+# Noms français des gradients (mêmes noms que les libellés de la mission 047) ; seul le titre
+# affiché change, jamais le nom de la couche.
+nom_gradient <- function(l) {
+  k <- sub("^(sd_cv|aoa)_", "", l)
+  noms <- c(trophic = "Richesse du sol (trophique)", hydric = "Alimentation en eau (hydrique)",
+            bioclim = "Climat (bioclimat)")
+  if (k %in% names(noms)) noms[[k]] else k
 }
 carte_continue <- function(r, titre, col = grDevices::hcl.colors(50, "YlGnBu", rev = TRUE)) {
   v <- terra::values(r, na.rm = TRUE)
@@ -97,8 +172,9 @@ carte_continue <- function(r, titre, col = grDevices::hcl.colors(50, "YlGnBu", r
   }
   rg <- range(v)
   if (diff(rg) == 0) rg <- rg + c(-1, 1) * max(abs(rg[1]) * 0.01, 1e-6)  # valeur unique
-  terra::plot(r, main = titre, col = col, range = rg, mar = c(3, 3, 2.5, 5),
+  terra::plot(r, main = "", col = col, range = rg, mar = c(3, 4.6, 3, 5), pax = list(las = 1),
               plg = list(cex = 0.7))
+  titre_carte(titre, r)
   echelle_nord(r)
 }
 # Résolution de la grille : lue sur types.tif (resolution_m de config.yml), jamais figée.
@@ -370,7 +446,7 @@ etapes_tab <- data.frame(
     paste0("Pente, exposition, courbures, TPI, TWI, MRVBF (GRASS) et hauteur au-dessus du réseau TOPAGE, sur la grille de ", maille, ". Masque : cellule forestière si au moins la moitié de ses pixels de MHC dépasse 5 m."),
     "Trophique : moyenne des valeurs indicatrices (Tichý) des espèces du relevé. Hydrique : indice de contrainte BILJOU (`biljouR`) sur SAFRAN, réserve utile par la texture IFN (`euptf2`). Bioclimat : axe 1 de P - ETP et de la température.",
     "Forêt aléatoire (`ranger`), validation croisée spatiale par blocs, zone d'applicabilité (`aoa`), écart-type recalé sur l'erreur de validation croisée (`sd_cv`).",
-    "Istress BILJOU par cellule : ETP de Penman (`biljouR`) sur le rayonnement SAFRAN multiplié par k, rapport du rayonnement `r.sun` (GRASS, ciel clair) de la pente à celui du plat ; réserve utile uniforme par maille SAFRAN. Gradient hydrique = - Istress.",
+    paste0("Istress BILJOU par cellule : ETP SAFRAN multipliée par le rapport Penman(k) / Penman(k = 1) (`biljouR`), k = rapport du rayonnement `r.sun` (GRASS, ciel clair) de la pente à celui du plat (mission 054 ; défaut `etp_carte: penman` : Penman seul, environ 16 à 20 % au-dessus de l'ETP SAFRAN des bornes, écart compensé par hasard par la RU trop uniforme, diagnostic 052) ; ", ru_carte_txt, ". Gradient hydrique = - Istress."),
     "Classes par quantiles sur chaque gradient, croisement des classes, fusion des types rares avec le plus proche.",
     "Espèces indicatrices par type (IndVal, `indicspecies`, 99 permutations) ; fertilité : hauteur dominante ramenée à l'âge de référence.",
     "Arbre de décision (CART, `rpart`) sur les observables notés par l'IFN (pente, position topographique, humus), profondeur limitée.",
@@ -390,8 +466,11 @@ etapes_tab <- data.frame(
     paste0("maille de ", maille, " ; seuil de 5 m ; BD Forêt non branchée"),
     "saison avril-septembre ; axe bioclimatique ; paramètres de végétation ; réserve utile (à vérifier)",
     paste0(if (synth) "200" else "500", " arbres, 5 plis, graine 1"),
-    "trouble de Linke 3,0 ; albédo 0,2 ; pas de 0,5 h ; pas de k 0,02 ; 30 cellules de contrôle par maille ; réserve utile par maille",
-    "seuils par quantiles ; fusion sous 1 % de la surface ou 15 placettes",
+    paste0("trouble de Linke 3,0 ; albédo 0,2 ; pas de 0,5 h ; pas de k 0,02 ; 30 cellules de contrôle par maille ; ",
+           if (ru_apprise) "réserve utile apprise (médiane par maille en repli)" else "réserve utile par maille"),
+    paste0(if (synth) "4 classes par gradient, quantiles des cellules de l'emprise"
+           else "4 classes par gradient, quartiles des placettes IFN de la GRECO (seuils_types)",
+           " ; fusion sous 1 % de la surface ou 15 placettes"),
     "âge de référence ; essence",
     "profondeur 5 ; accord visé 70 %",
     "repères du brief : R² 0,36 (trophique), 0,43 (hydrique), 0,52 (bioclimat)"),
@@ -401,7 +480,8 @@ etapes_tab <- data.frame(
     "Placettes : prédicteurs à maille large seulement (climat de 8 km).",
     "Modèles des placettes : maille large seulement.",
     "Variable fine calculée sur la grille seule ; Istress des placettes sans k.",
-    "Les placettes sont discrétisées avec les seuils de la carte.",
+    if (synth) "Les placettes sont discrétisées avec les seuils de la carte." else
+      "Bornes calculées sur les placettes (prédiction hors sac pour le trophique, non tout à fait étanche : l'encodage de la lithologie est fait sur toute la partie d'apprentissage ; Istress et score bioclimatique calculés sans variable fine). Si la carte trophique locale est retenue, les bornes restent celles du modèle régional. Les placettes sont classées avec ces bornes sur leur valeur trophique observée (flore), plus dispersée que la prédiction : les classes extrêmes sont plus peuplées en placettes qu'en surface.",
     "Flore et arbres des placettes, aucune variable fine.",
     "Observables du relevé IFN, sans coordonnées.",
     "-"),
@@ -442,28 +522,294 @@ if (raster_ok("types.tif")) {
 
 ### Carte des types de stations
 
-Types obtenus par croisement de classes aux **seuils provisoires** (quantiles, non
-validés par un écologue), les types rares étant fusionnés avec le plus proche. Le code d'un
-type est `T` (trophique), `H` (hydrique), `B` (bioclimat) suivis du numéro de classe.
+Types obtenus par croisement de **4 classes par gradient** (bornes provisoires, non
+validées par un écologue ; d'où elles viennent : tableau ci-dessous), les types rares étant fusionnés avec le plus proche. Le code d'un
+type est `T` (trophique), `H` (hydrique), `B` (bioclimat) suivis du numéro de classe. Chaque
+type porte un **libellé provisoire** (seuils par quantiles, sans nom écologique) : le rang de
+la classe, un mot par gradient quand le code en établit le sens, et la **moyenne de la classe**
+du gradient (sur toutes les cellules, avant fusion des types rares : ce n'est pas la moyenne du
+type). La légende de la carte donne, dans l'ordre du code, le mot et le rang de chaque gradient
+(Richesse du sol, Alimentation en eau, Climat). Un nom écologique (guides de stations) reste à
+faire.
 
 ```{r}
 #| label: carte-types
-#| fig-height: 5.2
+#| fig-height: 6.9
 #| fig-width: 6.5
 #| fig-cap: !expr 'paste0("Carte des types de stations. ", legende_crs)'
 tp <- lire_raster("types.tif")
 leg <- lire("legende_types")
 tp_f <- terra::as.factor(tp)
+# libellé court à côté du code (mission 047) ; sans colonne de libellé (ancienne sortie) : le code seul
+etiq <- if ("libelle_court" %in% names(leg)) leg$libelle_court else leg$type
 levels(tp_f) <- data.frame(id = leg$id, type = leg$type)
-terra::plot(tp_f, main = "Types de stations", col = grDevices::hcl.colors(nrow(leg), "Dark 3"),
-            mar = c(3, 3, 2.5, 7), plg = list(x = "right", cex = 0.65, title = "Type"))
-echelle_nord(tp)
+# couleurs des types (missions 049 et 050) : teinte = trophique, clarté = hydrique, le bioclimat
+# décale teinte, chroma et clarté ; valeurs choisies pour que deux types voisins restent séparés
+# aussi en vision daltonienne simulée (deutan, protan, tritan).
+# Copie de type_colours() du paquet (le rapport n'appelle pas le paquet) ; un test vérifie l'égalité.
+couleurs_types <- function(types) {
+  types <- as.character(types)
+  # classes azonales (mission 055) : couleurs fixes, hors de la palette des types
+  fixes <- c(alluviale = "#8B00FF", tourbeuse = "#4A2C0A")
+  if (any(types %in% names(fixes))) {
+    out <- rep(NA_character_, length(types))
+    a <- types %in% names(fixes)
+    out[a] <- unname(fixes[types[a]])
+    if (any(!a)) out[!a] <- couleurs_types(types[!a])
+    return(out)
+  }
+  m <- regmatches(types, regexec("^T([1-4])-H([1-4])-B([1-4])$", types))
+  if (!length(types) || !all(lengths(m) == 4L)) {
+    u <- unique(types)
+    return(unname(stats::setNames(grDevices::hcl.colors(length(u), "Dark 3"), u)[types]))
+  }
+  k <- matrix(as.integer(vapply(m, function(z) z[2:4], character(3))), nrow = 3)
+  teinte <- c(260, 19, 130, 329)[k[1, ]] + c(-15, 10, -12, 37)[k[3, ]]
+  clarte <- pmin(c(46, 58, 71, 85)[k[2, ]] + c(14, -9, 5, -9)[k[3, ]], 97)
+  chroma <- c(61, 69, 69, 89)[k[1, ]] + c(19, 3, 6, -5)[k[3, ]]
+  grDevices::hcl(h = teinte %% 360, c = chroma, l = clarte, fixup = TRUE)
+}
+# Repère qui ne dépend pas de la couleur (mission 050) : le numéro du type (colonne `id` de la
+# légende) écrit sur ses plages, en noir sur un liseré blanc. Au plus `max_par_type` plages par
+# type (les plus grandes) ; une plage de moins de `min_cellules` cellules n'est numérotée que si
+# c'est la plus grande de son type, pour que chaque type puisse se retrouver sur la carte.
+zones_exclues <- function(r) {
+  # zones occupées par la flèche du nord (en haut à gauche) et la barre d'échelle (en bas à
+  # gauche), tracées par echelle_nord() : aucun numéro n'y est posé. Unités de la carte (m).
+  w <- terra::xmax(r) - terra::xmin(r); h <- terra::ymax(r) - terra::ymin(r)
+  data.frame(xmin = terra::xmin(r) + c(0, 0) * w, xmax = terra::xmin(r) + c(0.13, 0.24) * w,
+             ymin = c(terra::ymax(r) - 0.24 * h, terra::ymin(r)),
+             ymax = c(terra::ymax(r), terra::ymin(r) + 0.13 * h))
+}
+positions_reperes <- function(r, ids, min_cellules = 900, max_par_type = 3, zones = zones_exclues(r)) {
+  v <- terra::values(r, mat = FALSE)
+  res <- data.frame(id = integer(0), x = numeric(0), y = numeric(0))
+  # cellule de la plage la plus proche de son centre, hors des zones exclues (NULL s'il n'y en a pas)
+  point_plage <- function(p, pv, g) {
+    xy <- terra::xyFromCell(p, which(pv == as.integer(g)))   # x = est, y = nord (EPSG:2154)
+    c0 <- colMeans(xy)
+    dans <- rep(FALSE, nrow(xy))
+    for (i in seq_len(nrow(zones))) {
+      dans <- dans | (xy[, 1] >= zones$xmin[i] & xy[, 1] <= zones$xmax[i] &
+                        xy[, 2] >= zones$ymin[i] & xy[, 2] <= zones$ymax[i])
+    }
+    xy <- xy[!dans, , drop = FALSE]
+    if (!nrow(xy)) return(NULL)
+    xy[which.min((xy[, 1] - c0[1])^2 + (xy[, 2] - c0[2])^2), ]
+  }
+  for (id in ids) {
+    if (!any(v == id, na.rm = TRUE)) next
+    p <- terra::patches(terra::ifel(r == id, 1, NA), directions = 8)
+    pv <- terra::values(p, mat = FALSE)
+    tab_p <- sort(table(pv), decreasing = TRUE)
+    noms <- names(tab_p)
+    garde <- noms[seq_len(min(max_par_type, length(noms)))]
+    garde <- garde[tab_p[garde] >= min_cellules | garde == garde[1]]
+    n_id <- 0L
+    for (g in garde) {
+      xy0 <- point_plage(p, pv, g)
+      if (is.null(xy0)) next
+      res[nrow(res) + 1L, ] <- c(id, xy0[1], xy0[2]); n_id <- n_id + 1L
+    }
+    # chaque type présent garde au moins un numéro : à défaut, la plage suivante
+    for (g in setdiff(noms, garde)) {
+      if (n_id > 0L) break
+      xy0 <- point_plage(p, pv, g)
+      if (is.null(xy0)) next
+      res[nrow(res) + 1L, ] <- c(id, xy0[1], xy0[2]); n_id <- n_id + 1L
+    }
+  }
+  res
+}
+reperes_types <- function(r, ids, cex = 0.55, max_par_type = 3) {
+  pos <- positions_reperes(r, ids, max_par_type = max_par_type)
+  # sbar() et north() (echelle_nord) laissent une zone de découpe réduite : on la rend à toute la
+  # carte, sinon des numéros calculés ne sont pas dessinés
+  usr <- graphics::par("usr")
+  graphics::clip(usr[1], usr[2], usr[3], usr[4])
+  d <- 0.0032 * (terra::xmax(r) - terra::xmin(r))
+  ang <- seq(0, 2 * pi, length.out = 9)[-9]
+  for (i in seq_len(nrow(pos))) {
+    for (a in ang) graphics::text(pos$x[i] + d * cos(a), pos$y[i] + d * sin(a), pos$id[i],
+                                  cex = cex, col = "white", font = 2)
+    graphics::text(pos$x[i], pos$y[i], pos$id[i], cex = cex, col = "black", font = 2)
+  }
+  attr(pos, "clip") <- usr
+  invisible(pos)
+}
+# Annotations azonales (mission 055) : le type est gardé, des hachures le signalent. Un motif par
+# annotation, lisible sans la couleur : 45 degrés (terrasse ou cône alluvial), -45 degrés (forêt
+# humide), horizontal (éboulis). `a` : raster des annotations (somme des bits 1, 2, 4).
+motifs_azonaux <- data.frame(bit = c(1L, 2L, 4L), angle = c(45, -45, 0),
+                             libelle = c("terrasse ou cône alluvial", "forêt humide",
+                                         "éboulis, non confirmé par le LiDAR"))
+# Dessin seulement : le masque est élargi (`fact` cellules, valeur max) pour que les bandes étroites
+# (fonds de vallée de 1 à 2 cellules) portent des traits ; les tables et types_annotations.tif restent à
+# la cellule. Une seule ligne fine, gris foncé semi-transparent (pas de halo blanc, qui donnait des
+# pointillés), à écart fixe en mm sur l'image (`ecart_mm`). `pos` : positions des numéros de types
+# (positions_reperes) ; aucun trait n'y est tracé, les numéros restent lisibles.
+masque_elargi <- function(m, fact = 4) {
+  v <- terra::values(m, mat = FALSE)
+  z <- terra::rast(m); terra::values(z) <- as.numeric(!is.na(v) & v > 0)
+  z <- terra::aggregate(z, fact = fact, fun = "max", na.rm = TRUE)
+  terra::ifel(z > 0, 1, NA)
+}
+trames_azonales <- function(a, pos = NULL, ecart_mm = 1.8, lwd = 0.6, fact = 4) {
+  v <- terra::values(a, mat = FALSE)
+  if (all(is.na(v) | v == 0)) return(invisible(NULL))
+  usr <- graphics::par("usr")
+  graphics::clip(usr[1], usr[2], usr[3], usr[4])
+  e <- c(terra::xmin(a), terra::xmax(a), terra::ymin(a), terra::ymax(a))
+  centre <- c((e[1] + e[2]) / 2, (e[3] + e[4]) / 2)          # x = est, y = nord
+  rayon <- sqrt((e[2] - e[1])^2 + (e[4] - e[3])^2) / 2
+  pas <- ecart_mm * (usr[2] - usr[1]) / (graphics::par("pin")[1] * 25.4)   # m de carte par ecart_mm
+  gomme <- if (!is.null(pos) && nrow(pos)) {
+    terra::buffer(terra::vect(as.matrix(pos[, c("x", "y")]), type = "points", crs = terra::crs(a)),
+                  width = 0.016 * (e[2] - e[1]))
+  } else NULL
+  for (k in seq_len(nrow(motifs_azonaux))) {
+    sel <- !is.na(v) & bitwAnd(as.integer(v), motifs_azonaux$bit[k]) > 0
+    if (!any(sel)) next
+    m <- terra::rast(a); terra::values(m) <- ifelse(sel, 1, NA)
+    poly <- terra::as.polygons(masque_elargi(m, fact), dissolve = TRUE)
+    th <- motifs_azonaux$angle[k] * pi / 180
+    u <- c(cos(th), sin(th)); nrm <- c(-sin(th), cos(th))
+    dec <- seq(-rayon, rayon, by = pas)
+    lignes <- do.call(rbind, lapply(seq_along(dec), function(i) {
+      c0 <- centre + dec[i] * nrm
+      cbind(i, 1, rbind(c0 - rayon * u, c0 + rayon * u))
+    }))
+    colnames(lignes) <- c("id", "part", "x", "y")
+    li <- terra::vect(lignes, type = "lines", crs = terra::crs(a))
+    h <- terra::intersect(li, poly)
+    if (!is.null(gomme) && nrow(h) > 0) h <- terra::erase(h, gomme)
+    if (nrow(h) == 0) next
+    # tracé par graphics::lines (et non terra::lines, dont la dispatch S4 peut ne rien dessiner dans une
+    # session de tests déjà chargée de nombreux paquets, mission 055)
+    g <- as.data.frame(terra::geom(h))
+    xs <- unlist(lapply(split(g, paste(g$geom, g$part)), function(d) c(d$x, NA)), use.names = FALSE)
+    ys <- unlist(lapply(split(g, paste(g$geom, g$part)), function(d) c(d$y, NA)), use.names = FALSE)
+    graphics::lines(xs, ys, col = grDevices::rgb(0.1, 0.1, 0.1, 0.75), lwd = lwd)
+  }
+  invisible(NULL)
+}
+# Contour épais de la classe alluviale : masque à la cellule, vectorisé, élargi d'un tampon vectoriel
+# (`tampon_m`, angles arrondis, marches <= 1 cellule) puis légèrement simplifié. Dessin seulement.
+contour_classe <- function(r, id, col, tampon_m = 50, simplifie_m = 10, lwd = 2.4) {
+  if (!any(terra::values(r, mat = FALSE) == id, na.rm = TRUE)) return(invisible(NULL))
+  m <- terra::rast(r); terra::values(m) <- ifelse(terra::values(r, mat = FALSE) == id, 1, NA)
+  p <- sf::st_as_sf(terra::as.polygons(m, dissolve = TRUE))
+  sf::st_crs(p) <- 2154
+  p <- sf::st_simplify(sf::st_union(sf::st_buffer(p, tampon_m)), dTolerance = simplifie_m)
+  usr <- graphics::par("usr"); graphics::clip(usr[1], usr[2], usr[3], usr[4])
+  graphics::plot(sf::st_geometry(p), add = TRUE, border = col, col = NA, lwd = lwd)
+  invisible(NULL)
+}
+col_types <- couleurs_types(leg$type)
+annot <- if (raster_ok("types_annotations.tif")) lire_raster("types_annotations.tif") else NULL
+terra::plot(tp_f, main = "Types de stations", col = col_types, mar = c(3, 4.6, 2.5, 3), pax = list(las = 1),
+            legend = FALSE)
+echelle_nord(tp)   # contour des mailles et barre d'échelle d'abord (mission 046)
+id_allu <- leg$id[leg$type == "alluviale"]
+if (length(id_allu)) contour_classe(tp, id_allu, col_types[match("alluviale", leg$type)])
+# hachures AVANT les numéros (mission 055), et aucun trait sous un numéro
+if (!is.null(annot)) trames_azonales(annot, pos = positions_reperes(tp, setdiff(leg$id, id_allu)))
+reperes_types(tp, setdiff(leg$id, id_allu))   # numéro du type sur ses plages (mission 050)
+if (length(id_allu)) reperes_types(tp, id_allu, cex = 1, max_par_type = 1)   # classe alluviale : plus grande plage
+```
+
+La légende donne, pour chaque numéro porté par la carte, le code du type et son libellé
+provisoire (corps d'au moins 7 points à l'impression).
+
+```{r}
+#| label: legende-types
+#| fig-height: 4.4
+#| fig-width: 6.5
+graphics::par(mar = c(0, 0.5, 0.5, 0.5))
+graphics::plot.new()
+graphics::legend("top", legend = paste0(leg$id, " \u00b7 ", etiq), fill = col_types, cex = 0.68, ncol = 1,
+                 bty = "n", y.intersp = 0.95,
+                 title = if ("libelle_court" %in% names(leg)) "Type (trophie, hydrique, bioclimat ; provisoire)" else "Type",
+                 x.intersp = 0.6, text.width = NULL, xpd = NA)
+```
+
+```{r}
+#| label: legende-motifs
+#| fig-height: 1.1
+#| fig-width: 6.5
+if (!is.null(annot) && any(terra::values(annot, mat = FALSE) > 0, na.rm = TRUE)) {
+  graphics::par(mar = c(0, 0.5, 0.5, 0.5))
+  graphics::plot.new()
+  graphics::legend("center", legend = motifs_azonaux$libelle, fill = grDevices::rgb(0.1, 0.1, 0.1, 0.75),
+                   density = c(25, 25, 25), lwd = 0.6, angle = c(45, 135, 0), border = "grey40", cex = 0.75, ncol = 1, bty = "n",
+                   title = "Annotation azonale (le type est gardé, des hachures le signalent)", xpd = NA)
+}
 ```
 
 **Limites de cette carte.** Les types viennent de seuils provisoires et de modèles
-régionaux (climat SAFRAN de 8 km). Aucune station
-azonale (alluviale, tourbeuse, éboulis) n'est traitée. La carte oriente le diagnostic et ne
-remplace pas le sondage à la tarière.
+régionaux : à l'intérieur d'une maille SAFRAN de 8 km, la carte varie peu. Les stations
+azonales sont reprises de couches cartographiées (voir « Stations azonales » plus bas), pas
+modélisées. La carte oriente le diagnostic et ne remplace pas le sondage à la tarière.
+
+#### Stations azonales
+
+```{r}
+#| results: asis
+sa <- lire("azonal_surfaces")
+ty_a <- lire("types")
+virg <- function(x, d = 2) format(round(x, d), decimal.mark = ",", trim = TRUE, nsmall = d)
+if (is.null(sa)) {
+  cat("Les stations azonales ne sont pas traitées dans ce rapport (`azonal: false` ou démonstration) : ",
+      "aucun type n'est marqué azonal et un type de moins de 1 % est fusionné.\n")
+} else {
+  cat("Les modèles à gradients ne voient pas les stations dont l'eau ou le substrat décide du milieu. ",
+      "Règle appliquée (décision de Pascal du 2026-11-22) : les **alluvions de fond de vallée** ",
+      "(BD Charm-50) forment la classe **alluviale** et les **tourbes** (BD Charm-50 `Tz`, `T`, `Tx-y` ; ",
+      "ZDH CIGAL classe 3.1) la classe **tourbeuse** ; ces classes **prennent le pas sur le type**. ",
+      "Les autres alluvions (basses terrasses, cônes, fluvio-glaciaire), les forêts humides (ZDH 1.1, hors alluvions) ",
+      "et les éboulis (BD Charm-50 `E`) **gardent leur type** et reçoivent une **annotation** (hachures). ",
+      "Les modèles, les gradients, les seuils et les fusions des types zonaux ne changent pas : ",
+      "les cellules azonales sont retirées du type, pas les seuils. Seules les cellules sous forêt sont concernées. ",
+      "Les couches sont des polygones cartographiés, jamais croisés avec les placettes IFN.\n\n", sep = "")
+  aff <- data.frame(Famille = sa$libelle, `Rôle` = ifelse(sa$role == "classe", "classe (prend le pas)", "annotation"),
+                    `Emprise (ha)` = round(sa$surface_emprise_ha), `Sous forêt (ha)` = round(sa$surface_foret_ha),
+                    `Appliquée (ha)` = round(sa$surface_appliquee_ha), `Part de la forêt (%)` = virg(sa$part_foret_pct),
+                    check.names = FALSE)
+  print(tab(aff, larg = c(4.4, 3, 1.6, 1.8, 1.8, 1.8)))   # print : tab() n'est pas la dernière valeur du bloc
+  cat("\n« Appliquée » : cellules effectivement retirées du type (classes) ou annotées (annotations), après la ",
+      "priorité tourbeuse, alluviale, annotations ; les annotations peuvent se cumuler sur une cellule. ",
+      "Sources : ", paste0(sa$libelle, " : ", sa$source, collapse = " ; "), ".\n\n", sep = "")
+  if (sa$surface_foret_ha[sa$code == "tourbeuse"] == 0) {
+    cat("**La classe tourbeuse est vide sur cette emprise** : aucune notation de tourbe de la BD Charm-50 ",
+        "et aucun polygone ZDH 3.1 sous forêt. Ce n'est pas une preuve d'absence de tourbe : les tourbières de ",
+        "moins de 0,2 ha sont absentes des deux sources (échelle du 1/50 000 ; seuil de collecte de la ZDH). ",
+        "La classe s'ouvrira d'elle-même dès qu'une couche en contient.\n\n", sep = "")
+  }
+  cat("Limites : la BD Charm-50 est au 1/50 000 et la ZDH au 1/10 000 (images de 2001 à 2008) ; la ZDH ne couvre ",
+      "que l'Alsace et deux parcs naturels. La forêt humide (ZDH) et les alluvions (BD Charm-50) se recoupent ",
+      "peu : ce sont deux couches de nature différente. L'éboulis est un polygone géologique, **non confirmé par ",
+      "le LiDAR** ; `E` désigne éboulis et colluvions mêlés en 054 et 057, non retenus. ",
+      "Seules `Fy-zV` et `Fz3V` (D11) et leurs équivalentes `Fz*` relues dans les DBF font la classe alluviale.\n\n", sep = "")
+  if (lignes(ty_a) && all(c("part_surface", "azonal") %in% names(ty_a))) {
+    zon <- ty_a[!ty_a$azonal, , drop = FALSE]
+    az <- ty_a[ty_a$azonal, , drop = FALSE]
+    bas <- zon[zon$part_surface < 0.01, , drop = FALSE]
+    avant <- if ("part_surface_avant_retrait" %in% names(zon)) zon$part_surface_avant_retrait else rep(NA_real_, nrow(zon))
+    cat("**Critère du brief : « chaque type couvre au moins 1 % de la surface forestière ou est justifié azonal ».** ",
+        "Après le retrait des cellules azonales, ", nrow(zon) - nrow(bas), " type(s) sur ", nrow(zon),
+        " couvrent au moins 1 % de la surface forestière", sep = "")
+    if (nrow(bas)) {
+      cat(" ; ", nrow(bas), " type(s) sous 1 % : ", paste0(bas$type, " (", virg(100 * bas$part_surface), " %, ",
+          virg(100 * avant[match(bas$type, zon$type)]), " % avant retrait)", collapse = ", "),
+          ". Ils ne sont pas refusionnés (les fusions des types zonaux sont inchangées) : le critère reste **non atteint** ",
+          "pour eux tant qu'aucune justification azonale ne les couvre", sep = "")
+    }
+    cat(". ", if (nrow(az)) paste0("Les classes azonales (", paste(az$type, collapse = ", "), ") sont justifiées par la règle, ",
+                                  "quelle que soit leur surface (", paste0(az$type, " ", virg(100 * az$part_surface), " %", collapse = ", "), ").") else
+          "Aucune classe azonale n'est présente.", "\n\n", sep = "")
+  }
+}
+```
 
 ### Carte du gradient hydrique
 
@@ -497,8 +843,7 @@ if (raster_ok("hydrique.tif")) {
 **Limites de cette carte** (mission 021, adaptation non validée de Dyer 2009) : le facteur
 `k` est calculé en ciel clair et appliqué au rayonnement nuageux, ce qui surestime le
 contraste d'exposition ; les ombres du relief hors de la marge de MNT ne sont pas vues au bord ;
-la réserve utile est la RU apprise par cellule (provisoire) quand elle existe, sinon uniforme par maille
-SAFRAN ; les apports latéraux et l'engorgement ne sont pas captés ; aucune validation française à cette
+`r ru_carte_txt` ; les apports latéraux et l'engorgement ne sont pas captés ; aucune validation française à cette
 résolution n'existe. `k` est inconnu au-delà de la marge de MNT (`r marge_txt` m) et près d'un trou interne du
 MNT, non comblé.
 
@@ -508,6 +853,112 @@ hm <- lire("hydrique_ecart_table")
 if (lignes(hm)) {
   cat("Écart entre la table par classes de `k_sv` et le calcul direct BILJOU sur des cellules de contrôle (unités d'Istress ; sans seuil bloquant) :\n\n")
   print(tab(hm))
+}
+```
+
+#### Classe hydrique la plus probable et sa fiabilité
+
+```{r}
+#| results: asis
+# Mission 056 : classe hydrique probabiliste. Lit types_proba_hydrique.tif (prob_H1..4, classe_h,
+# fiabilite_h) et les tables hydrique_parts, hydrique_loi_calage, hydrique_loi_ru.
+hp <- lire("hydrique_parts")
+hl <- lire("hydrique_loi_calage")
+hq <- lire("hydrique_loi_ru")
+proba_ok <- raster_ok("types_proba_hydrique.tif") && lignes(hp) > 0
+pct <- function(x) paste0(format(round(100 * x, 1), decimal.mark = ",", trim = TRUE), " %")
+virg_h <- function(x, d = 1) format(round(x, d), decimal.mark = ",", trim = TRUE, nsmall = d)
+if (proba_ok) {
+  fv <- terra::values(lire_raster("types_proba_hydrique.tif")[["fiabilite_h"]], na.rm = TRUE)
+  nc_h <- lignes(hp)
+  cat("La réserve utile (RU) apprise n'a pas de compétence locale (r = 0,05 entre la RU de la carte et la RU ",
+      "de la placette, 63 placettes de l'emprise, mission 052 ; r = -0,09 entre la prédiction hors pli et la RU ",
+      "observée, 64 placettes de l'emprise, et 0,35 sur toute la GRECO D, mission 056) : la carte ne la donne donc ",
+      "pas comme un nombre. En chaque cellule, la RU ",
+      "est une **loi** : la prédiction plus les écarts mesurés hors blocs par la validation croisée spatiale (",
+      lignes(hq), " quantiles de même probabilité). BILJOU est calculé pour chacun, ce qui donne la ",
+      "**probabilité de chaque classe hydrique** (H1 la plus sèche à H", nc_h, " la plus humide, bornes de la GRECO). ",
+      "La carte de gauche montre la classe la plus probable ; celle de droite, la probabilité de cette ",
+      "classe (fiabilité). ",
+      if (lignes(hl)) paste0("Calage de la loi : l'intervalle à 80 % contient ",
+                             pct(sum(hl$n * hl$couverture) / sum(hl$n)),
+                             " des placettes de la GRECO tenues hors du bloc d'apprentissage (tous plis). ") else "",
+      "\n\n", sep = "")
+  # Limite de résolution (mission 058), selon les paramètres réellement appliqués à la carte
+  ph <- lire("hydrique_parametres")
+  dtc <- !is.null(ph) && isTRUE(ph$dt_cellule[1])
+  mode_ino <- if (is.null(ph)) "aucune" else as.character(ph$interp_noeuds[1])
+  ino <- mode_ino %in% c("tables", "TRUE", "bilineaire")
+  lim_058 <- paste0(" **Limite de résolution (mission 058).** La pluie, le vent et le rayonnement viennent de ",
+    "nœuds de 1 km (interpolés entre mailles SAFRAN de 8 km)",
+    if (identical(mode_ino, "bilineaire")) ", l'Istress du plat étant interpolé entre les centres des nœuds (mission 043)"
+    else if (ino) ", la valeur de chaque cellule étant interpolée entre les quatre nœuds les plus proches"
+    else ", constants dans chaque nœud",
+    "; ", if (dtc) "la température et l'altitude de Penman sont celles de chaque cellule" else
+      "la température et l'altitude de Penman sont celles de l'altitude moyenne du nœud",
+    if (!ino || !dtc) " : la carte peut porter des marches de 1 km à la limite des nœuds" else "", ".")
+  cat("**Comment lire la fiabilité.** Fiabilité moyenne : **", pct(mean(fv)), "** ; le hasard entre ", nc_h,
+      " classes donnerait ", pct(1 / nc_h), ". **", pct(mean(fv < 0.5)), "** des cellules sont sous 50 % : la carte ne ",
+      "tranche pas entre deux classes, et ", if (any(fv >= 0.9)) paste0(pct(mean(fv >= 0.9)),
+        " seulement atteignent 90 % ou plus") else "aucune n'atteint 90 % (aucune classe n'est quasi certaine)",
+      ". **Là où la carte ne tranche pas (sous 50 %), il faut un sondage à la tarière** avant de ",
+      "décider ; entre 50 et 90 %, la classe est la plus probable mais une voisine reste possible, un sondage ",
+      "est conseillé. La fiabilité mesure l'incertitude de la réserve utile seule, pas celle du climat ni du ",
+      "relief.", lim_058, "\n\n", sep = "")
+}
+```
+
+```{r}
+#| label: carte-classe-hydrique
+#| fig-height: 3.6
+#| fig-width: 7
+#| fig-cap: !expr 'paste0("Classe hydrique la plus probable (H1 sèche à H4 humide) et sa fiabilité (probabilité de cette classe). ", legende_crs)'
+if (proba_ok) {
+  pr <- lire_raster("types_proba_hydrique.tif")
+  col_h <- grDevices::hcl.colors(4, "YlGnBu", rev = FALSE)
+  op <- graphics::par(mfrow = c(1, 2))
+  ch <- pr[["classe_h"]]
+  terra::plot(ch, main = "", col = col_h, type = "classes", levels = paste0("H", 1:4),
+              mar = c(3, 4.6, 3, 5), pax = list(las = 1), plg = list(cex = 0.7))
+  titre_carte("Classe hydrique la plus probable", ch)
+  echelle_nord(ch)
+  fb <- pr[["fiabilite_h"]]
+  terra::plot(fb, main = "", col = grDevices::hcl.colors(50, "Inferno", rev = TRUE), range = c(0.25, 1),
+              mar = c(3, 4.6, 3, 5), pax = list(las = 1), plg = list(cex = 0.7))
+  titre_carte("Fiabilité (probabilité de la classe)", fb)
+  echelle_nord(fb)
+  graphics::par(op)
+} else {
+  graphics::plot.new()
+  graphics::text(0.5, 0.5, "types_proba_hydrique.tif absent : classe hydrique ponctuelle\n(hydrique_classe: ponctuelle, ou démonstration)")
+}
+```
+
+```{r}
+#| results: asis
+if (proba_ok) {
+  esp <- hp$part_esperance
+  pp <- hp$part_plus_probable
+  k_ec <- which.max(abs(pp - esp))
+  cat("Parts de la surface forestière par classe hydrique, contre les placettes IFN (bornes de la GRECO ",
+      "appliquées à l'Istress des placettes, sans variable fine). La colonne « GRECO » vaut 25 % par ",
+      "construction : les bornes en sont les quartiles. L'espérance des probabilités est la part la plus ",
+      "fidèle de chaque classe. La classe la plus probable s'en écarte de ", virg_h(100 * max(abs(pp - esp)), 1),
+      " point(s) au plus (classe ", hp$classe[k_ec], " : ", pct(pp[k_ec]), " contre ", pct(esp[k_ec]), ") ; ",
+      "elle dépend aussi de la règle d'égalité entre classes ex aequo (`hydrique_egalite`) : à égalité, la ",
+      "classe la plus sèche est retenue (décision de Pascal du 2026-11-22, par prudence pour le choix des essences).",
+      if ("part_placettes_emprise" %in% names(hp)) paste0(" Les ", hp$n_placettes_emprise[1],
+        " placettes de l'emprise ne couvrent pas la même population de cellules que la carte : ",
+        "leurs parts sont données à titre de repère.") else "", "\n\n", sep = "")
+  aff <- data.frame(Classe = hp$classe, `Espérance des probabilités` = pct(esp),
+                    `Classe la plus probable` = pct(pp),
+                    `Placettes IFN (GRECO, 25 % par construction)` = pct(hp$part_placettes_greco),
+                    check.names = FALSE)
+  if ("part_placettes_emprise" %in% names(hp)) {
+    aff[[paste0(hp$n_placettes_emprise[1], " placettes de l'emprise")]] <- pct(hp$part_placettes_emprise)
+  }
+  aff[["Fiabilité moyenne"]] <- pct(hp$fiabilite_moyenne)
+  print(tab(aff))
 }
 ```
 
@@ -527,7 +978,7 @@ u <- lire_raster("incertitude.tif")
 sd_l <- grep("^sd_cv", names(u), value = TRUE)
 ao_l <- grep("^aoa", names(u), value = TRUE)
 op <- graphics::par(mfrow = c(1, max(length(sd_l), 1)))
-for (l in sd_l) carte_continue(u[[l]], paste("Écart-type", sub("^sd_cv_", "", l)),
+for (l in sd_l) carte_continue(u[[l]], paste("Écart-type :", nom_gradient(l)),
                                col = grDevices::hcl.colors(50, "Purples 3", rev = TRUE))
 graphics::par(op)
 ```
@@ -543,9 +994,14 @@ for (l in ao_l) {
   niv <- terra::levels(a)[[1]]
   lib <- c(`0` = "hors zone", `1` = "dans la zone")
   levels(a) <- data.frame(id = niv[[1]], zone = lib[as.character(niv[[1]])])
-  terra::plot(a, main = paste("Applicabilité", sub("^aoa_", "", l)),
-              col = c(`0` = "#d95f02", `1` = "#1b9e77")[as.character(niv[[1]])],
-              mar = c(3, 3, 2.5, 6), plg = list(x = "right", cex = 0.6))
+  col_a <- c(`0` = "#d95f02", `1` = "#1b9e77")[as.character(niv[[1]])]
+  terra::plot(a, main = "", col = col_a, legend = FALSE,
+              mar = c(3, 4.6, 3, 6.5), pax = list(las = 1))
+  titre_carte(paste("Applicabilité :", minuscule1(nom_gradient(l))), a)
+  # légende HORS de la carte, à droite de son bord est (jamais sur des cellules)
+  graphics::legend(x = terra::xmax(a) + 0.03 * (terra::xmax(a) - terra::xmin(a)),
+                   y = terra::ymax(a), legend = unname(lib[as.character(niv[[1]])]),
+                   fill = col_a, cex = 0.6, bty = "n", xjust = 0, yjust = 1, xpd = NA)
   echelle_nord(a)
 }
 graphics::par(op)
@@ -561,12 +1017,12 @@ Gradients prédits`r if (synth) " (unités arbitraires des jeux synthétiques)" 
 
 ```{r}
 #| label: carte-gradients
-#| fig-height: 3.4
+#| fig-height: 2.8
 #| fig-width: 7
 #| fig-cap: !expr 'paste0("Gradients trophique, hydrique et bioclimatique. ", legende_crs)'
 g <- lire_raster("gradients.tif")
 op <- graphics::par(mfrow = c(1, terra::nlyr(g)))
-for (l in names(g)) carte_continue(g[[l]], l)
+for (l in names(g)) carte_continue(g[[l]], nom_gradient(l))
 graphics::par(op)
 ```
 
@@ -585,7 +1041,35 @@ tab(ep_aff, larg = c(3.4, 2.2, 1.6, 8.6))
 ## Types de stations
 
 ```{r}
-tab(lire("types"))
+#| results: asis
+seuils <- lire("seuils_types")
+if (!is.null(seuils)) {
+  cat(if (synth) paste0("**Bornes des classes** (démonstration : quantiles des cellules de ",
+                        "l'emprise, résultat synthétique) :\n\n") else
+    paste0("**Bornes des classes** : quartiles des placettes IFN de toute la GRECO, et non des ",
+           "cellules de l'emprise, pour qu'un code de type ait le même sens dans toutes les SER de ",
+           "la GRECO. La carte, plus dispersée que les placettes sur l'hydrique (relief fin absent ",
+           "des placettes, règle des 700 m), peuple inégalement les classes extrêmes :\n\n"))
+  tab(seuils, larg = c(2.2, 1.8, 4.5, 6, 1.8))
+}
+```
+
+```{r}
+ty <- lire("types")
+col_lib <- intersect(c("libelle_court", "libelle_long", "libelle_statut"), names(ty))
+tab(if (is.null(ty)) ty else ty[, setdiff(names(ty), col_lib), drop = FALSE])
+```
+
+```{r}
+#| results: asis
+if (!is.null(ty) && "libelle_long" %in% names(ty)) {
+  cat("**Libellés des types** (provisoires, quartiles des placettes IFN de la GRECO en mode réel, quantiles des cellules en démonstration ; `Istress` en unités ",
+      "d'Istress, plus la valeur est grande, plus la contrainte est forte ; la valeur moyenne est celle de la ",
+      "classe du gradient sur toutes les cellules, avant fusion des types rares, et non la ",
+      "moyenne du type ; dans l'unité du gradient quand elle est établie) :\n\n", sep = "")
+  tab(data.frame(Type = ty$type, `Libellé` = ty$libelle_long, check.names = FALSE),
+      larg = c(2.2, 13.6))
+}
 ```
 
 Géologie dominante dans un rayon égal à la précision des placettes IFN (extrait réel de
@@ -608,10 +1092,24 @@ fert <- lire("fertilite")
 for (k in seq_len(lignes(types))) {
   t <- types$type[k]
   cat("\n### Type ", t, "\n\n", sep = "")
+  if ("azonal" %in% names(types) && isTRUE(types$azonal[k])) {
+    cat("Station azonale : ", if ("annotation" %in% names(types)) types$annotation[k] else t,
+        " (prend le pas sur le type des gradients ; ni espèces indicatrices ni fertilité : aucune placette IFN typée). ",
+        "Surface : ", format(round(types$area_ha[k], 1), decimal.mark = ","), " ha (",
+        format(round(100 * types$part_surface[k], 1), decimal.mark = ","), " % de la zone).\n\n", sep = "")
+    next
+  }
+  if ("libelle_long" %in% names(types)) {
+    cat("*", types$libelle_long[k], "* (libellé provisoire, seuils par quantiles).\n\n", sep = "")
+  }
   n_pts <- if ("n_ancrages" %in% names(types)) paste0(types$n_ancrages[k], " points d'ancrage") else
     paste0(types$n_placettes[k], " placettes IFN")
   cat("Surface : ", round(types$area_ha[k], 1), " ha (", round(100 * types$part_surface[k], 1),
       " % de la zone) ; ", n_pts, ".\n\n", sep = "")
+  if ("fiabilite_h" %in% names(types) && is.finite(types$fiabilite_h[k])) {
+    cat("Fiabilité de la composante hydrique : ", round(100 * types$fiabilite_h[k]),
+        " % en moyenne (probabilité que la classe hydrique du type soit la bonne, sur ses cellules).\n\n", sep = "")
+  }
   i <- if (lignes(ind)) ind[ind$type == t, , drop = FALSE] else NULL
   cat("Espèces indicatrices : ", if (lignes(i)) paste0(utils::head(i$species, 5), collapse = ", ") else "aucune",
       ".\n\n", sep = "")
@@ -639,23 +1137,48 @@ tab(lire("cle_resume"))
 
 ### Statistique : validation croisée spatiale par blocs
 
-R² et RMSE de chaque gradient, comparés aux repères publiés (0,36 trophique, 0,52
-bioclimat, 0,43 réserve utile ; associée ici au gradient hydrique, lecture à confirmer).
+R² et RMSE de chaque modèle régional, comparés aux repères publiés (0,36 trophique, 0,43
+réserve utile ; associée ici au gradient hydrique, lecture à confirmer). Le repère de 0,52
+du **bioclimat** n'a pas de ligne ci-dessous : le bioclimat n'est **pas modélisé** (choix du
+pipeline réel, `_targets.R`), il est *calculé* comme le premier axe de P − ETP et de la
+température, appris sur les placettes puis appliqué à la température de chaque cellule ; il
+n'a donc pas de validation croisée, et le 0,52 de Gégout et al. (2008) n'a rien à
+quoi se comparer ici. Sa cohérence se juge par la carte et, quand elle existe, par la comparaison à la
+référence, pas par un R².
 
 ```{r}
 #| results: asis
 if (synth) cat("Sur des données synthétiques, un R² supérieur au repère **ne prouve rien**.\n\n") else
   cat("Mode réel : modèles **régionaux** calibrés sur les placettes IFN avec des prédicteurs à ",
-      "maille large (climat SAFRAN) ; le bioclimat est calculé à partir du climat, pas modélisé.\n\n")
+      "maille large (climat SAFRAN) ; le bioclimat est calculé à partir du climat, pas modélisé (donc sans R² de validation).\n\n")
 ```
 
 ```{r}
 vs <- lire("validation_stats")
-tab(if (is.null(vs)) NULL else vs[, setdiff(names(vs), "alerte"), drop = FALSE])
+# IC du R² (mission 046) : une seule colonne « IC 95 % », bornes arrondies comme le R²
+vs_aff <- NULL
+if (!is.null(vs)) {
+  vs_aff <- vs[, setdiff(names(vs), c("alerte", "r2_ic_bas", "r2_ic_haut", "niveau_ic")), drop = FALSE]
+  if (all(c("r2_ic_bas", "r2_ic_haut") %in% names(vs))) {
+    niv <- if ("niveau_ic" %in% names(vs) && any(is.finite(vs$niveau_ic))) vs$niveau_ic[is.finite(vs$niveau_ic)][1] else 0.95
+    ic <- ifelse(is.finite(vs$r2_ic_bas), sprintf("[%.2f ; %.2f]", vs$r2_ic_bas, vs$r2_ic_haut), "-")
+    i <- match("r2", names(vs_aff))
+    vs_aff <- cbind(vs_aff[seq_len(i)], ic, vs_aff[-seq_len(i)], stringsAsFactors = FALSE)
+    names(vs_aff)[i + 1L] <- paste0("IC ", round(niv * 100), " % du R²")
+  }
+}
+tab(vs_aff)
 ```
 
 ```{r}
 #| results: asis
+# IC du R² : bootstrap de blocs, conditionnel aux prédictions hors pli (mission 046)
+if (!is.null(vs) && "r2_ic_bas" %in% names(vs) && any(is.finite(vs$r2_ic_bas))) {
+  cat("IC du R² : bootstrap des **blocs** de la validation (1 000 tirages avec remise, graine 1). ",
+      "Il rend compte du choix des blocs, pas de la variabilité de l'ajustement ni du découpage en ",
+      "plis ; avec peu de blocs (le gradient hydrique n'en a que quelques-uns à la portée estimée), ",
+      "il est peu fiable.\n\n", sep = "")
+}
 # R² porté par trop peu de blocs (mission 035) : signalé en clair, avec renvoi à la sensibilité
 if (!is.null(vs) && "alerte" %in% names(vs)) {
   al <- vs[!is.na(vs$alerte) & nzchar(vs$alerte), , drop = FALSE]
@@ -926,9 +1449,11 @@ if (!synth) {
 
 Limites propres à cette version :
 
-- **Stations marginales et azonales** (alluviales, tourbeuses, éboulis) : non traitées ;
-  aucun type n'est marqué azonal (`azonal = FALSE` partout), un type de moins de 1 % est
-  donc fusionné.
+- **Stations marginales et azonales** (alluviales, tourbeuses, forêts humides, éboulis) : reprises de polygones
+  cartographiés (BD Charm-50 au 1/50 000, ZDH CIGAL au 1/10 000, images de 2001 à 2008), non
+  modélisées ni confirmées sur le terrain (voir « Stations azonales » : surfaces, classe tourbeuse
+  éventuellement vide, critère de 1 %). Un type zonal de moins de 1 % est fusionné **avant** le
+  retrait des cellules azonales ; après retrait il peut repasser sous 1 %.
 - **Zones hors domaine d'applicabilité** : signalées par la couche `aoa` ; les prédictions
   y sont à ne pas interpréter. `sd_cv` est un niveau d'erreur *global* recalé sur la
   validation croisée (motif spatial de l'écart-type du modèle), pas une erreur locale.

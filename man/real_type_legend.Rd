@@ -4,19 +4,22 @@
 \alias{real_type_legend}
 \title{Légende des types du mode réel}
 \usage{
-real_type_legend(legend)
+real_type_legend(legend, labels = NULL)
 }
 \arguments{
 \item{legend}{\code{data.frame} (\code{id}, \code{type}).}
+
+\item{labels}{Libellés de \code{\link[=type_labels]{type_labels()}} (\code{type}, \code{libelle_court}, \code{libelle_long},
+\code{libelle_statut}), joints par \code{type} ; \code{NULL} : sans libellé.}
 }
 \value{
-\code{legend} avec \code{azonal}.
+\code{legend} avec \code{azonal} et, si \code{labels} est donné, les colonnes de libellé.
 }
 \description{
-Ajoute à la légende de \code{\link[=type_raster]{type_raster()}} la colonne logique \code{azonal}. Aucune station
-azonale n'est reconnue par le pipeline à ce jour : \code{azonal = FALSE} partout (déclaré
-dans les limites du rapport) ; tout type de moins de 1 \% est donc fusionné par
-\code{\link[=merge_rare]{merge_rare()}}.
+Ajoute à la légende de \code{\link[=type_raster]{type_raster()}} la colonne logique \code{azonal}. Les types issus des
+gradients sont \code{azonal = FALSE} ; les classes azonales (alluviale, tourbeuse) sont ajoutées
+ensuite par \code{\link[=apply_azonal]{apply_azonal()}} (mission 055). Tout type de moins de 1 \% est fusionné par
+\code{\link[=merge_rare]{merge_rare()}} avant ce retrait.
 }
 \examples{
 real_type_legend(data.frame(id = 1:2, type = c("T1-H1-B1", "T2-H1-B1")))

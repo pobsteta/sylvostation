@@ -25,11 +25,25 @@ défaut \code{resolution_m} ; provisoire, à vérifier, mission 027), \code{lida
 \code{taxref_version} (\code{"18"}, figée), \code{indicator_source} (\code{"tichy"}), \code{ru_source}
 (\code{"euptf2"}), \code{safran_annees} (1996-2025), \code{saison_vegetation} (mois 4 à 9),
 \code{bdcharm_departements}, \code{gbif_method} (\code{"search"}), \code{forest_mask} (\code{TRUE}),
-\code{forest_height_m} (5), \code{cache_dir}, la carte hydrique (mission 021,
+\code{forest_height_m} (5), \code{azonal} (\code{TRUE} : stations azonales, mission 055), \code{cache_dir}, la carte hydrique (mission 021,
 provisoires) : \code{solar_linke} (3), \code{solar_albedo} (0,2), \code{solar_step_h} (0,5),
 \code{hydric_pas_k} (0,02), \code{hydric_n_controle} (30), la descente d'échelle du climat
 (mission 033, provisoires) : \code{safran_interpolation} (\code{"bilineaire"} ou \code{"proche"}),
-\code{hydric_node_res_m} (1000), \code{ru_min_placettes} (5), la calibration sur la GRECO
+\code{hydric_node_res_m} (1000), \code{ru_min_placettes} (5), \code{etp_carte} (mission 054 :
+\code{"penman"} par défaut, Penman de \code{biljouR} seul, comportement d'avant 054, ou
+\code{"safran_rapport"}, ETP SAFRAN modulée par le rapport de Penman, la bonne échelle par rapport aux
+bornes, activée avec la correction de la RU apprise), \code{hydric_dt_cellule} (mission 058 :
+\code{FALSE} par défaut, comportement d'avant ; \code{TRUE} : la température corrigée du relief et
+l'altitude de Penman sont celles de chaque cellule, non de l'altitude moyenne du nœud de
+1 km : efface les marches de 1 km de la carte), \code{hydric_interp_noeuds} (mission 058 :
+\code{"bilineaire"} par défaut (mission 043 : Istress du plat interpolé entre les centres des
+nœuds) ; \code{"tables"} ou \code{TRUE} : tables des quatre nœuds les plus proches ; \code{"aucune"} ou \code{FALSE}), \code{hydrique_classe} (mission 056 :
+\code{"ponctuelle"} par défaut, comportement d'avant ; \code{"probabiliste"} : la classe hydrique est
+la plus probable d'après la loi de la RU, avec une carte de fiabilité) et \code{hydrique_k} (19,
+nombre de quantiles de la RU), \code{hydrique_egalite} (\code{"seche"} par défaut, \code{"humide"} ou
+\code{"mediane"} : classe retenue quand deux classes ont la même probabilité maximale ; \code{"ponctuelle"}
+avec \code{etp_carte: penman} est le seul couple qui redonne la carte d'avant la mission 056),
+la calibration sur la GRECO
 (mission 035, provisoires) : \code{litho_min_cover} (0,5), \code{litho_encoding_k} (10), \code{soilgrids_ph} (\code{TRUE}), \code{cv_block_m} (\code{NULL} : portée
 estimée de la réponse) \code{cv_block_sensibilite_m} (8 358 m) et \code{cv_min_blocs_par_pli} (4),
 les choix de la mission 039 : \code{climat_temperature} (\code{"corrigee"} ou \code{"bilineaire"}),

@@ -9,7 +9,12 @@ validation_table(
   sensibilite = NULL,
   local = NULL,
   min_blocs_par_pli = 4,
-  synthetic = FALSE
+  synthetic = FALSE,
+  donnees = NULL,
+  donnees_local = NULL,
+  n_boot = 1000L,
+  level = 0.95,
+  seed = 1L
 )
 }
 \arguments{
@@ -23,6 +28,13 @@ validation_table(
 \item{min_blocs_par_pli}{Voir \code{\link[=validate_stats]{validate_stats()}}.}
 
 \item{synthetic}{Voir \code{\link[=validate_stats]{validate_stats()}}.}
+
+\item{donnees}{Points de chaque gradient (liste nommée, voir \code{\link[=validate_stats]{validate_stats()}}) ; ils
+servent aussi à la sensibilité (mêmes points, autres blocs). \code{NULL} : pas d'IC.}
+
+\item{donnees_local}{Points des ancrages du modèle local (même ordre que \code{local$predictions}).}
+
+\item{n_boot, level, seed}{Voir \code{\link[=validate_stats]{validate_stats()}}.}
 }
 \value{
 Un \code{data.frame} (colonnes de \code{\link[=validate_stats]{validate_stats()}}).

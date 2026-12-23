@@ -68,6 +68,16 @@ extdata <- function(...) system.file("extdata", ..., package = "sylvostation")
 # Maille de comparaison a la reference (50 m) : plus petit multiple commun (20 m -> 100 m ; ADR 0007).
 res_comparaison <- sylvostation::comparison_res(cfg$resolution_m)
 rapport_modele <- function() system.file("rapport", "rapport.qmd", package = "sylvostation")
+# Fichiers du modele du rapport, suivis par la cible `rapport_modele_fichiers` (mission 051) ;
+# system.file() marche avec le paquet installe comme charge par pkgload::load_all().
+fichiers_modele_rapport <- function() {
+  f <- system.file("rapport", c("rapport.qmd", "rendre_rapport.R"), package = "sylvostation")
+  if (length(f) != 2L || !all(nzchar(f)) || !all(file.exists(f))) {
+    stop("Modele du rapport introuvable : inst/rapport/rapport.qmd et rendre_rapport.R ",
+         "doivent exister dans le paquet sylvostation.", call. = FALSE)
+  }
+  f
+}
 
 # Emprise de demonstration : carre de 2 500 m au sud-ouest de l'emprise test
 # (x = est, y = nord, Lambert-93) ; environ 125 x 125 cellules de `resolution_m`.
@@ -174,8 +184,11 @@ pipeline <- list(
                                                     thresholds)),
   tar_target(merged, sylvostation::merge_rare(cell_types, plots = anchor_types$type)),
   tar_target(type_map, sylvostation::type_raster(gradient_map[[1]], cells$cell, merged$type)),
+  # libelles (mission 047) : gradients synthetiques, sens non etabli -> info = NULL (classe k sur n)
+  tar_target(type_legend, cbind(type_map$legend, sylvostation::type_labels(
+    type_map$legend$type, thresholds, merges = attr(merged, "merges"))[, -1])),
   tar_target(type_table, {
-    leg <- type_map$legend
+    leg <- type_legend
     id <- type_map$raster
     area_ha <- as.numeric(terra::freq(id)[, "count"])[match(leg$id, terra::freq(id)[, "value"])] *
       prod(terra::res(id)) / 1e4
@@ -198,7 +211,8 @@ pipeline <- list(
     d$type <- anchor_types_final
     sylvostation::build_key(d, c("pente_obs", "humus", "position"), maxdepth = 5)
   }),
-  tar_target(key_lines, data.frame(ligne = utils::capture.output(print(key)))),
+  tar_target(key_lines, data.frame(ligne = c(utils::capture.output(print(key)),
+                                              sylvostation::key_type_lines(key, type_legend)))),
   tar_target(key_summary, data.frame(
     accord_ajuste = key$accuracy, accord_validation_croisee = key$accuracy_cv,
     seuil = key$min_accuracy, atteint = key$meets_target, profondeur = key$depth,
@@ -250,9 +264,12 @@ pipeline <- list(
   tar_target(outputs, {
     w <- sylvostation::write_outputs(
       out_dir = cfg$out_dir, ser_code = cfg$ser_code,
-      types = type_map$raster, type_legend = type_map$legend,
+      types = type_map$raster, type_legend = type_legend,
       gradients = gradient_map, uncertainty = uncertainty,
-      tables = list(types = type_table, especes_indicatrices = indicator,
+      tables = list(types = type_table,
+                    seuils_types = transform(sylvostation::thresholds_table(thresholds),
+                                             synthetic = TRUE),
+                    especes_indicatrices = indicator,
                     fertilite = fertility, cle_terrain = key_lines,
                     cle_resume = key_summary, validation_stats = val_stats,
                     validation_regional_ifn = val_regional,
@@ -330,6 +347,8 @@ if (!isTRUE(cfg$demo)) {
   src_ser <- src$ser
   src_commune <- if (is.null(src$commune)) list(source = "wfs") else src$commune
   src_laz <- src$laz
+  p_azonal <- isTRUE(cfg$azonal)   # mission 055 : stations azonales (scalaire, comme p_ser_code)
+  src_zdh <- src$zdh
   gbif_ok <- function() all(nzchar(Sys.getenv(c("GBIF_USER", "GBIF_PWD", "GBIF_EMAIL"))))
 
   pipeline <- list(
@@ -441,6 +460,9 @@ if (!isTRUE(cfg$demo)) {
     }),
     tar_target(alt_mailles, if (is.null(mnt_large_file)) NULL else
       sylvostation::safran_cell_altitude(safran, terra::rast(mnt_large_file))),
+    # mailles SAFRAN de 8 km qui touchent l'emprise (contour rouge des cartes du rapport, mission 044)
+    tar_target(safran_mailles, sylvostation::safran_cells_touching(
+      sylvostation::safran_cell_polygons(safran), terra::ext(grid))),
     tar_target(t_lapse, if (is.null(alt_mailles)) NULL else
       sylvostation::safran_lapse_rate(safran, alt_mailles)),
     tar_target(t_validation, if (is.null(alt_mailles)) NULL else
@@ -477,11 +499,37 @@ if (!isTRUE(cfg$demo)) {
         solar_k$k, ru, safran, altitude = terrain[["altitude"]], annees = annees,
         pas_k = cfg$hydric_pas_k, n_controle = cfg$hydric_n_controle, k_methode = solar_k$methode,
         interpolation = cfg$safran_interpolation, node_res = cfg$hydric_node_res_m,
-        t_lapse = if (corr) t_lapse, alt_mailles = if (corr) alt_mailles)
+        t_lapse = if (corr) t_lapse, alt_mailles = if (corr) alt_mailles,
+        etp_carte = cfg$etp_carte, dt_cellule = corr && isTRUE(cfg$hydric_dt_cellule),
+        interp_noeuds = if (identical(cfg$safran_interpolation, "bilineaire")) cfg$hydric_interp_noeuds else "aucune",
+        # mission 056 : Istress aux k quantiles de la RU (loi des residus de la validation croisee)
+        ru_decalages = if (!is.null(ru_loi) && !is.null(ru_map)) ru_loi$decalages)
+      gq <- attr(h, "grad_quantiles")
+      # gradient continu de la carte : -Istress de la RU mediane de la loi (monotone en RU : la
+      # mediane de l'Istress est l'Istress de la RU mediane) ; sinon, RU ponctuelle (avant 056)
+      gmed <- if (is.null(gq)) h[["grad_hydrique_carte"]] else
+        gq[[which.min(abs(ru_loi$probs - 0.5))]]
+      names(gmed) <- "grad_hydrique_carte"
       list(r = h, methode = attr(h, "methode"), ecart = attr(h, "ecart"),
            param = attr(h, "parametres"),
-           mailles = attr(h, "mailles"), repli = attr(h, "repli"))
+           mailles = attr(h, "mailles"), repli = attr(h, "repli"), gq = gq, grad = gmed,
+           loi = attr(h, "ru_decalages"),
+           mode = if (is.null(gq)) "ponctuelle" else "probabiliste")
     }),
+    # loi de la RU apprise (mission 056) : decalages des quantiles des residus de la validation
+    # croisee spatiale par blocs ; absente si la classe est ponctuelle ou si la RU n'est pas apprise
+    tar_target(ru_loi, {
+      cv1 <- if (is.null(ru_cv)) NULL else
+        (if (!is.null(ru_cv$principal)) ru_cv$principal else ru_cv$sensibilite)
+      # sans RU apprise ni validation croisee (hors ligne), pas de loi : classe ponctuelle, dite par
+      # l'etat de preuve (hydrique_classe_demandee contre hydrique_classe)
+      if (!identical(cfg$hydrique_classe, "probabiliste") || is.null(ru_map) || is.null(cv1)) NULL else
+        sylvostation::ru_residual_law(cv1, k = cfg$hydrique_k)
+    }),
+    # probabilite de chaque classe H par cellule (bornes GRECO), classe la plus probable, fiabilite
+    tar_target(hydric_proba, if (is.null(hydric_grid$gq)) NULL else
+      sylvostation::class_probabilities(hydric_grid$gq, thresholds$hydric,
+                                        egalite = cfg$hydrique_egalite)),
 
     # --- predicteurs, ancrages GBIF (en ligne), modeles ---------------------------------
     tar_target(soils, if (is.null(src$soils)) NULL else
@@ -781,7 +829,7 @@ if (!isTRUE(cfg$demo)) {
       } else sylvostation::apply_bioclim(predictors, ax)
       # hydrique : -Istress calcule (mission 021) ; le modele regional hydrique
       # (placettes IFN) ne sert qu'a la validation croisee
-      r <- c(maps$trophic[["pred"]], hydric_grid$r[["grad_hydrique_carte"]], b)
+      r <- c(maps$trophic[["pred"]], hydric_grid$grad, b)
       names(r) <- c("trophic", "hydric", "bioclim")
       if (!is.null(forest)) r <- terra::mask(r, forest[["foret"]])
       r
@@ -800,12 +848,29 @@ if (!isTRUE(cfg$demo)) {
     }),
 
     # --- typologie, caracterisation, cle ------------------------------------------------
-    tar_target(cells, terra::as.data.frame(gradient_map, cells = TRUE, na.rm = TRUE)),
-    # cellules du masque d'APPRENTISSAGE (MHC > 5 m) : seules elles fixent les seuils (mission 201).
-    # Sans masque, ou sans fichier fourni, c'est `cells` : resultat identique a avant.
+    # mission 056 : avec la loi de la RU, le gradient hydrique des cellules (moyennes par type, libelles)
+    # est la moyenne des quantiles de la classe retenue, jamais en contradiction avec la classe H
+    tar_target(cells, {
+      d <- terra::as.data.frame(gradient_map, cells = TRUE, na.rm = TRUE)
+      if (!is.null(hydric_proba)) {
+        d$hydric <- terra::values(hydric_proba[["grad_hydrique_classe"]], mat = FALSE)[d$cell]
+      }
+      d
+    }),
+    # mission 048 : bornes = quartiles des placettes IFN de toute la GRECO (pas des cellules de
+    # l'emprise), pour qu'un code de type ait le meme sens dans toutes les SER de la GRECO.
+    # Valeur aux placettes sur l'echelle de la carte, sans variable fine (regle des 700 m).
+    tar_target(placettes_greco, sylvostation::greco_plot_values(
+      ifn_gradients, models$trophic, train$trophic)),
+    tar_target(thresholds, sylvostation::greco_thresholds(placettes_greco, source = c(
+      trophic = paste0("placettes IFN de la GRECO ", greco, " : prediction hors sac du modele"),
+      hydric = paste0("placettes IFN de la GRECO ", greco, " : -Istress calcule, sans relief fin"),
+      bioclim = paste0("placettes IFN de la GRECO ", greco, " : score de apply_bioclim")),
+      # 100 placettes minimum ; 30 seulement hors ligne (extrait d'une centaine de placettes)
+      min_placettes = if (hors_ligne) 30L else 100L)),
+    # cellules du masque d'APPRENTISSAGE (MHC > 5 m, mission 201) : elles definissent le domaine
+    # d'apprentissage. Les seuils viennent des placettes de la GRECO (mission 048).
     tar_target(cells_apprentissage, sylvostation::learning_cells(cells, forest_apprentissage)),
-    tar_target(thresholds, sylvostation::default_thresholds(cells_apprentissage[, grad])),
-    tar_target(cell_types, sylvostation::discretise(cells[, grad], thresholds)),
     # cellules du masque d'application hors du domaine d'apprentissage : signalees, jamais comblees
     tar_target(domaine_apprentissage, sylvostation::learned_range(cells_apprentissage, grad)),
     tar_target(domaine_cellules, {
@@ -822,6 +887,12 @@ if (!isTRUE(cfg$demo)) {
       r[["hors_masque_apprentissage"]][domaine_cellules$cell] <- as.numeric(domaine_cellules$hors_masque_apprentissage)
       r
     }),
+    # mission 056 : avec la loi de la RU, la classe H d'une cellule est la plus probable ; les
+    # classes trophique et bioclimatique restent celles de leur gradient
+    tar_target(cell_types, sylvostation::discretise(
+      cells[, grad], thresholds,
+      classes = if (is.null(hydric_proba)) NULL else
+        list(hydric = terra::values(hydric_proba[["classe_h"]], mat = FALSE)[cells$cell]))),
     tar_target(plot_types, {
       d <- sf::st_drop_geometry(ifn_gradients)
       t <- sylvostation::discretise(d[, grad], thresholds)
@@ -833,21 +904,65 @@ if (!isTRUE(cfg$demo)) {
       sylvostation::merge_rare(cell_types, plots = p)
     }),
     tar_target(type_map, sylvostation::type_raster(gradient_map[[1]], cells$cell, merged$type)),
-    tar_target(type_legend, sylvostation::real_type_legend(type_map$legend)),
+    # libelles (mission 047) : sens et unite lus dans le code (gradient_info), jamais inventes
+    tar_target(type_libelles, sylvostation::type_labels(
+      type_map$legend$type, thresholds,
+      info = sylvostation::gradient_info(hydric_grid$methode, attr(ifn_gradients, "bioclim_axis")),
+      merges = attr(merged, "merges"), gradients = cells[, grad])),
+    tar_target(type_legend, sylvostation::real_type_legend(type_map$legend, type_libelles)),
+    # --- stations azonales (mission 055 ; regle de Pascal du 2026-11-22, referentiels par. 43) ---
+    # Alluviale et tourbeuse prennent le pas sur le type ; terrasse ou cone, foret humide et eboulis
+    # annotent le type. Modeles, gradients, seuils et fusions des types zonaux inchanges : les
+    # cellules azonales sont retirees du type, pas les seuils. Polygones, pas des placettes IFN.
+    tar_target(zdh_sf, if (!p_azonal) NULL else sylvostation::get_zdh(
+      sf::st_bbox(terra::ext(grid) + 1000, crs = sf::st_crs(2154)),
+      source = src_zdh$source, path = src_zdh$path,
+      cache_dir = if (hors_ligne) NULL else file.path(cache, "zdh"))),
+    tar_target(azonal_masks, if (!p_azonal) NULL else
+      sylvostation::azonal_layers(geol_sf, zdh_sf, gradient_map[[1]])),
+    tar_target(carte_azonale, if (is.null(azonal_masks)) NULL else
+      sylvostation::apply_azonal(type_map, azonal_masks, type_legend)),
+    tar_target(types_finaux, if (is.null(carte_azonale)) list(raster = type_map$raster,
+                                                              legend = type_legend) else
+      carte_azonale[c("raster", "legend")]),
     tar_target(plot_types_final, {
       t <- sylvostation::apply_merges(plot_types$type, attr(merged, "merges"))
       t[!t %in% type_legend$type] <- NA
       data.frame(id_placette = plot_types$id_placette, type = t, stringsAsFactors = FALSE)
     }),
+    # parts de surface des classes H (mission 056) : en esperance des probabilites, en classe la
+    # plus probable, et aux placettes IFN de la GRECO (bornes GRECO appliquees a l'Istress sans k)
+    tar_target(hydric_parts, if (is.null(hydric_proba)) NULL else {
+      xy <- sf::st_coordinates(ifn_gradients)     # x = est, y = nord (EPSG:2154)
+      e <- terra::ext(grid)
+      dans <- xy[, 1] >= e$xmin & xy[, 1] <= e$xmax & xy[, 2] >= e$ymin & xy[, 2] <= e$ymax
+      sylvostation::hydric_class_shares(hydric_proba, cells$cell, thresholds$hydric,
+                                        placettes_greco$hydric, ifn_gradients$hydric[dans])
+    }),
     tar_target(type_table, {
-      id <- type_map$raster
+      id <- types_finaux$raster
+      cell_ha <- prod(terra::res(id)) / 1e4
       f <- terra::freq(id)
-      out <- type_legend
-      out$area_ha <- as.numeric(f[, "count"])[match(out$id, f[, "value"])] * prod(terra::res(id)) / 1e4
+      out <- types_finaux$legend
+      out$area_ha <- as.numeric(f[, "count"])[match(out$id, f[, "value"])] * cell_ha
+      out$area_ha[is.na(out$area_ha)] <- 0
       out$part_surface <- out$area_ha / sum(out$area_ha)
+      # avant le retrait des cellules azonales (mission 055) : de quoi recalculer le critere 1 %
+      f0 <- terra::freq(type_map$raster)
+      avant <- as.numeric(f0[, "count"])[match(out$id, f0[, "value"])] * cell_ha
+      avant[is.na(avant)] <- 0
+      out$area_ha_avant_retrait <- avant
+      out$part_surface_avant_retrait <- avant / sum(avant)
       moy <- stats::aggregate(cells[, grad], list(type = merged$type), mean)
-      out <- merge(out, moy, by = "type", sort = FALSE)
+      out <- merge(out, moy, by = "type", sort = FALSE, all.x = TRUE)
+      # fiabilite de la composante H (mission 056) : probabilite moyenne, sur les cellules du type,
+      # de la classe H du type (apres fusions) ; NA sans loi de la RU ou pour la classe azonale
+      if (!is.null(hydric_proba)) {
+        out$fiabilite_h <- as.numeric(sylvostation::type_hydric_reliability(
+          hydric_proba, cells$cell, merged$type)[out$type])
+      }
       out$n_placettes <- as.integer(table(factor(plot_types_final$type, out$type)))
+      out$n_placettes[out$azonal] <- NA_integer_  # classe azonale : aucune placette typee
       out[order(out$id), ]
     }),
     # --- livrables decoupes sur le polygone de l'emprise (mission 043, decision de Pascal 2026-11-30) ---
@@ -855,16 +970,23 @@ if (!isTRUE(cfg$demo)) {
     # livrables. Mode SER (sans commune) : emprise_masque = NULL, rien n'est decoupe.
     tar_target(emprise_masque, if (is.null(p_commune_insee)) NULL else
       sylvostation::polygon_mask(grid, emprise)),
-    tar_target(type_raster_sortie, sylvostation::clip_raster(type_map$raster, emprise_masque)),
+    tar_target(type_raster_sortie, sylvostation::clip_raster(types_finaux$raster, emprise_masque)),
     tar_target(gradient_sortie, sylvostation::clip_raster(gradient_map, emprise_masque)),
     # masque fourni : l'incertitude porte les couches `extrapole` et `hors_masque_apprentissage`
     # (mission 201) ; sans fichier fourni, elle est inchangee
     tar_target(uncertainty_sortie, sylvostation::clip_raster(
       if (is.null(p_forest_fichier)) uncertainty else c(uncertainty, domaine_raster), emprise_masque)),
     tar_target(forest_sortie, sylvostation::clip_raster(forest, emprise_masque)),
-    tar_target(type_table_sortie, sylvostation::clip_type_table(type_table, type_map$raster, cells,
-                                                               merged$type, grad, emprise_masque)),
-    tar_target(type_legend_sortie, type_legend[type_legend$id %in% type_table_sortie$id, , drop = FALSE]),
+    tar_target(type_table_sortie, sylvostation::clip_type_table(type_table, types_finaux$raster, cells,
+                                                               merged$type, grad, emprise_masque,
+                                                               raster_avant = type_map$raster)),
+    tar_target(type_legend_sortie,
+               types_finaux$legend[types_finaux$legend$id %in% type_table_sortie$id, , drop = FALSE]),
+    # surfaces azonales recomptees dans le polygone (seules les surfaces sont reprises)
+    tar_target(azonal_surfaces_sortie, if (is.null(carte_azonale)) NULL else if (is.null(emprise_masque))
+      carte_azonale$surfaces else sylvostation::apply_azonal(
+        list(raster = sylvostation::clip_raster(type_map$raster, emprise_masque), legend = type_map$legend),
+        sylvostation::clip_raster(azonal_masks, emprise_masque), type_legend)$surfaces),
     tar_target(typed_plots, plot_types_final[!is.na(plot_types_final$type), ]),
     tar_target(indicator, if (length(unique(typed_plots$type)) < 2) {
       data.frame(species = character(), type = character(), A = numeric(), B = numeric(),
@@ -883,8 +1005,11 @@ if (!isTRUE(cfg$demo)) {
       if (length(unique(d$type)) < 2) NULL else
         sylvostation::build_key(d, c("obs_pente", "obs_topo", "obs_humus"), maxdepth = 5)
     }),
-    tar_target(key_lines, if (is.null(key)) data.frame(ligne = character()) else
-      data.frame(ligne = utils::capture.output(print(key)))),
+    tar_target(key_lines, data.frame(ligne = c(
+      character(),
+      if (!is.null(key)) c(utils::capture.output(print(key)),
+                           sylvostation::key_type_lines(key, type_legend)),
+      if (!is.null(carte_azonale)) sylvostation::azonal_key_lines(azonal_surfaces_sortie)))),
     tar_target(key_summary, if (is.null(key)) data.frame(
       accord_ajuste = NA_real_, accord_validation_croisee = NA_real_, seuil = 0.7,
       atteint = NA, profondeur = NA_integer_,
@@ -895,7 +1020,9 @@ if (!isTRUE(cfg$demo)) {
     # --- validation ---------------------------------------------------------------------
     tar_target(val_stats, sylvostation::validation_table(
       cvs, sensibilite = cv_sensibilite, local = local_trophic$cv,
-      min_blocs_par_pli = cfg$cv_min_blocs_par_pli)),
+      min_blocs_par_pli = cfg$cv_min_blocs_par_pli,
+      # IC du R2 par bootstrap de blocs (points Lambert-93 de chaque validation)
+      donnees = train[grad_reg], donnees_local = local_trophic$data)),
     tar_target(gnss_validation, if (is.null(src$gnss)) NULL else {
       g <- sylvostation::gnss_field_gradients(sylvostation::load_gnss(src$gnss), indicateurs_noms,
                                               predictors, attr(ifn_gradients, "bioclim_axis"))
@@ -942,11 +1069,22 @@ if (!isTRUE(cfg$demo)) {
         sum(!is.na(terra::values(forest_apprentissage[["foret"]], mat = FALSE)) &
               is.na(terra::values(forest[["foret"]], mat = FALSE))),
       n_cells_boite = nrow(cells), contrat_ecrit = !is.null(contrat_station$contrat), contrat_raison = contrat_station$raison, decoupe_polygone = !is.null(emprise_masque),
-      n_types = nrow(type_legend_sortie),
+      n_types = sum(!type_legend_sortie$azonal),
+      azonal = !is.null(carte_azonale), zdh_hors_couverture = isTRUE(attr(zdh_sf, "hors_couverture")),
+      azonal_resume = if (is.null(carte_azonale)) NULL else paste(sprintf(
+        "%s : %s ha sous for\u00eat", azonal_surfaces_sortie$code,
+        format(round(azonal_surfaces_sortie$surface_appliquee_ha, 1), decimal.mark = ",", trim = TRUE)),
+        collapse = " ; "),
       key = !is.null(key), gnss = !is.null(gnss_validation), reference = !is.null(src$reference),
       taxref_version = cfg$taxref_version,
       safran_annees = paste(range(as.integer(substr(safran$DATE, 1, 4))), collapse = "-"),
       methode_hydrique_carte = hydric_grid$methode, k_methode = solar_k$methode,
+      etp_carte = cfg$etp_carte,                        # mission 054
+      hydrique_classe = hydric_grid$mode,               # mission 056 : mode reellement applique
+      hydrique_classe_demandee = cfg$hydrique_classe,
+      hydrique_k = if (is.null(ru_loi)) NA else ru_loi$k,
+      ru_loi_couverture = if (is.null(ru_loi)) NA else ru_loi$couverture,
+      ru_carte = if (is.null(ru_map)) "maille" else "apprise",  # RU reellement utilisee (mission 049)
       interp_noeuds = hydric_grid$param$interp_noeuds,
       interp_bord = if (is.null(emprise_masque)) hydric_grid$param$interp_bord else
         sum(!is.na(terra::values(emprise_masque, mat = FALSE)[hydric_grid$param$interp_bord_cellules])),
@@ -986,7 +1124,8 @@ if (!isTRUE(cfg$demo)) {
         list(contrat = c_, raison = NULL)
     }),
     tar_target(outputs, {
-      tabs <- list(types = type_table_sortie, especes_indicatrices = indicator, fertilite = fertility,
+      tabs <- list(types = type_table_sortie, seuils_types = sylvostation::thresholds_table(thresholds),
+                   especes_indicatrices = indicator, fertilite = fertility,
                    cle_terrain = key_lines, cle_resume = key_summary,
                    validation_stats = val_stats,
                    fusions_types = attr(merged, "merges"),
@@ -1008,11 +1147,20 @@ if (!isTRUE(cfg$demo)) {
         }
       }
       if (!is.null(gnss_validation)) tabs$validation_gnss <- gnss_validation
+      # stations azonales (mission 055) : surfaces par famille et annotations
+      if (!is.null(carte_azonale)) {
+        tabs$azonal_surfaces <- azonal_surfaces_sortie
+        tabs$annotations_azonales <- sylvostation::azonal_annotations_table(azonal_surfaces_sortie)
+      }
       if (!is.null(comparison_table)) {
         tabs$comparaison_gradients <- comparison_table
       }
       # carte hydrique (mission 021) : ecart table / calcul direct, RU par maille
       if (NROW(hydric_grid$ecart)) tabs$hydrique_ecart_table <- hydric_grid$ecart
+      # parametres reellement appliques a la carte (mission 058), lus par le rapport
+      pr_h <- attr(hydric_grid$r, "parametres")
+      tabs$hydrique_parametres <- data.frame(
+        dt_cellule = isTRUE(pr_h$dt_cellule), interp_noeuds = if (is.null(pr_h$interp_noeuds)) "aucune" else pr_h$interp_noeuds)
       tabs$hydrique_mailles <- if (is.null(hydric_grid$mailles)) ru_mailles else
         merge(ru_mailles, hydric_grid$mailles, by = "maille", all.x = TRUE)
       # B1 (mission 043) : n_cellules compte la BOITE DE CALCUL ; n_cellules_polygone compte le polygone
@@ -1040,6 +1188,16 @@ if (!isTRUE(cfg$demo)) {
                    variables = paste(ru_learn$vars, collapse = ", "))
       }))
       if (!is.null(ru_sg_diagnostic)) tabs$ru_soilgrids_diagnostic <- ru_sg_diagnostic
+      # classe hydrique probabiliste (mission 056) : loi de la RU, calage, parts de surface
+      if (!is.null(ru_loi)) {
+        tabs$hydrique_loi_ru <- data.frame(niveau = ru_loi$probs, decalage_mm = ru_loi$decalages,
+                                           plancher_mm = hydric_grid$loi$plancher)
+        tabs$hydrique_loi_calage <- data.frame(
+          ru_loi$calage, niveau_intervalle = ru_loi$niveau,
+          largeur_moyenne_mm = ru_loi$largeur_moyenne_mm, ecart_type_residus_mm = ru_loi$ecart_type_mm,
+          statut = ru_loi$statut)
+      }
+      if (!is.null(hydric_parts)) tabs$hydrique_parts <- hydric_parts
       if (!is.null(lateral)) tabs$bilan_lateral_parts <- data.frame(
         classe = names(lateral$parts), part = as.numeric(lateral$parts),
         statut = "carte de contr\u00f4le, coefficients \u00e0 v\u00e9rifier")
@@ -1051,15 +1209,32 @@ if (!isTRUE(cfg$demo)) {
         contrat = contrat_station$contrat)
       # table attributaire jointe aux polygones (EPSG:2154), sans couche sans geometrie
       sylvostation::write_types_gpkg_real(w$fichier[basename(w$fichier) == "types.gpkg"], type_table_sortie)
+      # annotations azonales : couche `annotations` du GeoPackage et GeoTIFF des codes (mission 055),
+      # decoupees comme les autres livrables
+      annotation <- if (!is.null(carte_azonale))
+        sylvostation::clip_raster(carte_azonale$annotation, emprise_masque)
+      if (!is.null(annotation)) {
+        sylvostation::write_azonal_annotations(w$fichier[basename(w$fichier) == "types.gpkg"],
+                                               annotation)
+      }
+      wa <- sylvostation::write_layers(list(types_annotations = annotation),
+        cfg$out_dir, cfg$ser_code, synthetic = FALSE)
       # couches de la carte hydrique (Istress de la pente et du plat, k_sv, RU de la maille)
       wh <- sylvostation::write_hydric_grid(hydric_grid$r, cfg$out_dir, cfg$ser_code,
                                             forest = forest_sortie, synthetic = FALSE)
       wl <- sylvostation::write_layers(list(
         temperature_corrigee = sylvostation::clip_raster(t_corr_grid, emprise_masque),
         ru_apprise = sylvostation::clip_raster(ru_map, emprise_masque),
+        types_proba_hydrique = if (!is.null(hydric_proba)) {
+          r <- hydric_proba
+          if (!is.null(forest)) r <- terra::mask(r, forest[["foret"]])
+          sylvostation::clip_raster(r, emprise_masque)
+        },
         bilan_lateral = if (!is.null(lateral)) sylvostation::clip_raster(lateral$r, emprise_masque)),
         cfg$out_dir, cfg$ser_code, synthetic = FALSE)
-      c(w$fichier, wh$fichier, wl$fichier)
+      # contour des mailles SAFRAN de 8 km (EPSG:2154), lu par le rapport
+      f_sm <- sylvostation::write_safran_mailles(safran_mailles, cfg$out_dir, cfg$ser_code)
+      c(w$fichier, wh$fichier, wl$fichier, wa$fichier, f_sm)
     }, format = "file"),
     # comparaison a la reference : seulement si reference_path est fourni
     tar_target(comparison_table, if (is.null(src$reference)) NULL else {
@@ -1074,8 +1249,12 @@ if (!isTRUE(cfg$demo)) {
 # 022) en plus si un moteur LaTeX est disponible, sinon HTML seul avec un avertissement.
 if (requireNamespace("quarto", quietly = TRUE) && !is.null(quarto::quarto_path())) {
   pipeline <- c(pipeline, list(
+    # Modele du rapport (mission 051) : suivi comme fichiers par `targets`, pour que `rapport`
+    # soit recalcule quand rapport.qmd ou rendre_rapport.R change (system.file() n'est pas suivi).
+    tar_target(rapport_modele_fichiers, fichiers_modele_rapport(), format = "file"),
     tar_target(rapport, {
       outputs  # dependance : les fichiers doivent exister
+      rapport_modele_fichiers  # dependance : le modele et le script de rendu
       rendu <- new.env()
       sys.source(system.file("rapport", "rendre_rapport.R", package = "sylvostation"), rendu)
       rendu$rendre_rapport(
