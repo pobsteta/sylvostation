@@ -66,7 +66,11 @@ rien : l'attribut <code>synthetic</code> le rappelle.</p>
 <span>  <span class="va">cv_results</span>,</span>
 <span>  reperes <span class="op">=</span> <span class="va">.REPERES_R2</span>,</span>
 <span>  synthetic <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  min_blocs_par_pli <span class="op">=</span> <span class="fl">4</span></span>
+<span>  min_blocs_par_pli <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  donnees <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  n_boot <span class="op">=</span> <span class="fl">1000L</span>,</span>
+<span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">1L</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -94,10 +98,23 @@ interprétable (4 par défaut ; <strong>valeur provisoire, à vérifier</strong>
 de config.yml). Un R² calculé avec moins de <code>min_blocs_par_pli * k</code> blocs dépend de
 quelques blocs seulement.</p></dd>
 
+
+<dt id="arg-donnees">donnees<a class="anchor" aria-label="anchor" href="#arg-donnees"></a></dt>
+<dd><p><code>NULL</code> ou liste <strong>nommée</strong> (un élément par gradient) des points de la
+validation (<code>sf</code> en EPSG:2154, ou <code>data.frame</code> de colonnes <code>x</code> = est et <code>y</code> = nord en
+Lambert-93), dans l'ordre des lignes de <code>cv$predictions</code>. Sans eux (ou pour un gradient
+absent de la liste), l'IC du R² n'est pas calculé (<code>NA</code>).</p></dd>
+
+
+<dt id="arg-n-boot-level-seed">n_boot, level, seed<a class="anchor" aria-label="anchor" href="#arg-n-boot-level-seed"></a></dt>
+<dd><p>Tirages (1 000), niveau (0,95) et graine de l'IC par bootstrap de
+blocs (<code><a href="r2_block_ci.html">r2_block_ci()</a></code>).</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Un <code>data.frame</code> : <code>gradient</code>, <code>n</code>, <code>r2</code>, <code>rmse</code>, <code>r2_repere</code>,
+    <p>Un <code>data.frame</code> : <code>gradient</code>, <code>n</code>, <code>r2</code>, <code>r2_ic_bas</code>, <code>r2_ic_haut</code> (IC du R² par
+bootstrap de blocs, <code>NA</code> sans <code>donnees</code>), <code>niveau_ic</code>, <code>rmse</code>, <code>r2_repere</code>,
 <code>ecart_r2</code> (R² moins repère), <code>atteint</code> (R² &gt;= repère ; <code>NA</code> sans repère),
 <code>block_size</code>, <code>blocs</code> (blocs occupés, <code>NA</code> si plis fournis), <code>k</code>, <code>blocs_insuffisants</code>
 (<code>TRUE</code> si <code>blocs &lt; min_blocs_par_pli * k</code>), <code>alerte</code> (texte en clair, vide sinon),
@@ -114,10 +131,10 @@ quelques blocs seulement.</p></dd>
 <span class="r-in"><span>  <span class="va">cv</span> <span class="op">&lt;-</span> <span class="fu"><a href="spatial_cv.html">spatial_cv</a></span><span class="op">(</span><span class="va">d</span>, <span class="st">"g"</span>, <span class="st">"coarse_a"</span>, method <span class="op">=</span> <span class="st">"gam"</span>, block_size <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="fu">validate_stats</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trophic <span class="op">=</span> <span class="va">cv</span><span class="op">)</span>, synthetic <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   gradient   n        r2      rmse r2_repere  ecart_r2 atteint block_size blocs</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1  trophic 100 0.8977123 0.3157231      0.36 0.5377123    TRUE       1000    24</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   k blocs_insuffisants alerte synthetic</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 5              FALSE             TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   gradient   n        r2 r2_ic_bas r2_ic_haut niveau_ic      rmse r2_repere</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  trophic 100 0.8977123        NA         NA        NA 0.3157231      0.36</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    ecart_r2 atteint block_size blocs k blocs_insuffisants alerte synthetic</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 0.5377123    TRUE       1000    24 5              FALSE             TRUE</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -29,7 +29,8 @@ real_sources(cfg, extdata = system.file("extdata", package = "sylvostation"))
 ## Value
 
 Une liste nommée de sources : `offline`, `ser`, `laz`, `hydro`, `geol`,
-`ifn_dir`, `taxref`, `tichy`, `safran`, `gnss`, `reference`, `soils`.
+`zdh` (mission 055), `ifn_dir`, `taxref`, `tichy`, `safran`, `gnss`,
+`reference`, `soils`.
 
 ## Details
 
@@ -46,6 +47,6 @@ writeLines(c('ser_code: "D11"',
   "laz_dir: data/laz", "out_dir: data/sorties", "ifn_precision_m: 700",
   "demo: false", "offline: true"), f)
 names(real_sources(read_config(f)))
-#>  [1] "ser"     "commune" "laz"     "hydro"   "geol"    "ifn_dir" "taxref" 
-#>  [8] "tichy"   "safran"  "offline"
+#>  [1] "ser"     "commune" "laz"     "hydro"   "geol"    "zdh"     "ifn_dir"
+#>  [8] "taxref"  "tichy"   "safran"  "offline"
 ```

@@ -8,7 +8,15 @@ les moyennes des gradients sont celles des cellules du polygone ;
 ## Usage
 
 ``` r
-clip_type_table(type_table, type_raster, cells, cell_types, grad, masque)
+clip_type_table(
+  type_table,
+  type_raster,
+  cells,
+  cell_types,
+  grad,
+  masque,
+  raster_avant = NULL
+)
 ```
 
 ## Arguments
@@ -39,6 +47,12 @@ clip_type_table(type_table, type_raster, cells, cell_types, grad, masque)
   `SpatRaster` de
   [`polygon_mask()`](https://pobsteta.github.io/sylvostation/reference/polygon_mask.md)
   ou `NULL`.
+
+- raster_avant:
+
+  `SpatRaster` des identifiants avant le retrait azonal (mission 055) ou
+  `NULL` : les surfaces `*_avant_retrait` sont alors recomptées dans le
+  polygone.
 
 ## Value
 

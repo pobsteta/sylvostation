@@ -216,6 +216,16 @@ Géologie et sols
   : Données d'apprentissage de la RU apprise (placettes IFN)
 - [`ru_fill_by_cell()`](https://pobsteta.github.io/sylvostation/reference/ru_fill_by_cell.md)
   : Compléter une RU de carte par la RU de la maille SAFRAN
+- [`ru_residual_law()`](https://pobsteta.github.io/sylvostation/reference/ru_residual_law.md)
+  : Loi de la réserve utile apprise : décalages des quantiles des
+  résidus de validation croisée
+- [`class_probabilities()`](https://pobsteta.github.io/sylvostation/reference/class_probabilities.md)
+  : Probabilité de chaque classe hydrique par cellule
+- [`type_hydric_reliability()`](https://pobsteta.github.io/sylvostation/reference/type_hydric_reliability.md)
+  : Fiabilité de la composante hydrique de chaque type
+- [`hydric_class_shares()`](https://pobsteta.github.io/sylvostation/reference/hydric_class_shares.md)
+  : Parts de surface des classes hydriques, en probabilités et en classe
+  la plus probable
 - [`raster_at_points()`](https://pobsteta.github.io/sylvostation/reference/raster_at_points.md)
   : Valeur d'une couche à maille large aux placettes (règle des 700 m)
 - [`layers_at_points()`](https://pobsteta.github.io/sylvostation/reference/layers_at_points.md)
@@ -319,6 +329,12 @@ Climat et gradients
   : Maille de comparaison à la référence
 - [`safran_cell_altitude()`](https://pobsteta.github.io/sylvostation/reference/safran_cell_altitude.md)
   : Altitude moyenne des mailles SAFRAN
+- [`safran_cell_polygons()`](https://pobsteta.github.io/sylvostation/reference/safran_cell_polygons.md)
+  : Polygones des mailles SAFRAN
+- [`safran_cells_touching()`](https://pobsteta.github.io/sylvostation/reference/safran_cells_touching.md)
+  : Mailles SAFRAN qui touchent une emprise
+- [`write_safran_mailles()`](https://pobsteta.github.io/sylvostation/reference/write_safran_mailles.md)
+  : Écrire le contour des mailles SAFRAN (GeoPackage)
 - [`safran_lapse_rate()`](https://pobsteta.github.io/sylvostation/reference/safran_lapse_rate.md)
   : Gradient altitudinal de la température entre les mailles SAFRAN
 - [`safran_weights()`](https://pobsteta.github.io/sylvostation/reference/safran_weights.md)
@@ -416,6 +432,16 @@ Typologie, caractérisation et clé
 - [`default_thresholds()`](https://pobsteta.github.io/sylvostation/reference/default_thresholds.md)
   : Seuils provisoires de discrétisation des gradients
 
+- [`greco_thresholds()`](https://pobsteta.github.io/sylvostation/reference/greco_thresholds.md)
+  : Seuils des gradients calculés sur les placettes IFN d'une GRECO
+
+- [`greco_plot_values()`](https://pobsteta.github.io/sylvostation/reference/greco_plot_values.md)
+  : Valeur de chaque gradient aux placettes IFN, sur l'échelle de la
+  carte
+
+- [`thresholds_table()`](https://pobsteta.github.io/sylvostation/reference/thresholds_table.md)
+  : Table des seuils de la typologie
+
 - [`learning_cells()`](https://pobsteta.github.io/sylvostation/reference/learning_cells.md)
   : Cellules du masque d'apprentissage
 
@@ -444,6 +470,44 @@ Typologie, caractérisation et clé
 - [`real_type_legend()`](https://pobsteta.github.io/sylvostation/reference/real_type_legend.md)
   : Légende des types du mode réel
 
+- [`azonal_families()`](https://pobsteta.github.io/sylvostation/reference/azonal_families.md)
+  : Familles azonales : classes de la carte et annotations
+
+- [`classify_azonal_geology()`](https://pobsteta.github.io/sylvostation/reference/classify_azonal_geology.md)
+  : Famille azonale de chaque formation de la BD Charm-50
+
+- [`get_zdh()`](https://pobsteta.github.io/sylvostation/reference/get_zdh.md)
+  : Zones à dominante humide (ZDH CIGAL) sur une emprise
+
+- [`azonal_layers()`](https://pobsteta.github.io/sylvostation/reference/azonal_layers.md)
+  : Masques azonaux sur la grille
+
+- [`apply_azonal()`](https://pobsteta.github.io/sylvostation/reference/apply_azonal.md)
+  : Appliquer la règle azonale à la carte des types
+
+- [`azonal_key_lines()`](https://pobsteta.github.io/sylvostation/reference/azonal_key_lines.md)
+  : Lignes de la clé de terrain pour les stations azonales
+
+- [`azonal_annotations_table()`](https://pobsteta.github.io/sylvostation/reference/azonal_annotations_table.md)
+  : Table de l'annotation azonale (une ligne par annotation)
+
+- [`write_azonal_annotations()`](https://pobsteta.github.io/sylvostation/reference/write_azonal_annotations.md)
+  :
+
+  Écrire les annotations azonales dans `types.gpkg`
+
+- [`read_type_vocabulary()`](https://pobsteta.github.io/sylvostation/reference/read_type_vocabulary.md)
+  : Vocabulaire des libellés de types
+
+- [`gradient_info()`](https://pobsteta.github.io/sylvostation/reference/gradient_info.md)
+  : Sens et unité des gradients, pour libeller les types
+
+- [`type_labels()`](https://pobsteta.github.io/sylvostation/reference/type_labels.md)
+  : Libellés lisibles des types de stations
+
+- [`type_colours()`](https://pobsteta.github.io/sylvostation/reference/type_colours.md)
+  : Couleurs des types de stations
+
 - [`cluster_check()`](https://pobsteta.github.io/sylvostation/reference/cluster_check.md)
   : Contrôle de la typologie par classification non supervisée (PAM)
 
@@ -456,6 +520,9 @@ Typologie, caractérisation et clé
 - [`build_key()`](https://pobsteta.github.io/sylvostation/reference/build_key.md)
   : Clé de détermination terrain (arbre de décision CART)
 
+- [`key_type_lines()`](https://pobsteta.github.io/sylvostation/reference/key_type_lines.md)
+  : Lignes de légende des types d'une clé
+
 ## 
 
 Validation, état de preuve et sorties
@@ -465,6 +532,9 @@ Validation, état de preuve et sorties
 
 - [`validate_stats()`](https://pobsteta.github.io/sylvostation/reference/validate_stats.md)
   : R² et RMSE par gradient, comparés aux repères publiés
+
+- [`r2_block_ci()`](https://pobsteta.github.io/sylvostation/reference/r2_block_ci.md)
+  : IC d'un R² par bootstrap de blocs
 
 - [`load_reference()`](https://pobsteta.github.io/sylvostation/reference/load_reference.md)
   : Lire une carte de référence

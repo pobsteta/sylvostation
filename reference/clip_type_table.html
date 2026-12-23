@@ -50,7 +50,15 @@ du polygone ; <code>n_placettes</code> (placettes IFN, calibration) est inchang√
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">clip_type_table</span><span class="op">(</span><span class="va">type_table</span>, <span class="va">type_raster</span>, <span class="va">cells</span>, <span class="va">cell_types</span>, <span class="va">grad</span>, <span class="va">masque</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">clip_type_table</span><span class="op">(</span></span>
+<span>  <span class="va">type_table</span>,</span>
+<span>  <span class="va">type_raster</span>,</span>
+<span>  <span class="va">cells</span>,</span>
+<span>  <span class="va">cell_types</span>,</span>
+<span>  <span class="va">grad</span>,</span>
+<span>  <span class="va">masque</span>,</span>
+<span>  raster_avant <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -80,6 +88,11 @@ du polygone ; <code>n_placettes</code> (placettes IFN, calibration) est inchang√
 
 <dt id="arg-masque">masque<a class="anchor" aria-label="anchor" href="#arg-masque"></a></dt>
 <dd><p><code>SpatRaster</code> de <code><a href="polygon_mask.html">polygon_mask()</a></code> ou <code>NULL</code>.</p></dd>
+
+
+<dt id="arg-raster-avant">raster_avant<a class="anchor" aria-label="anchor" href="#arg-raster-avant"></a></dt>
+<dd><p><code>SpatRaster</code> des identifiants avant le retrait azonal (mission 055) ou <code>NULL</code> :
+les surfaces <code>*_avant_retrait</code> sont alors recompt√©es dans le polygone.</p></dd>
 
 </dl></div>
     <div class="section level2">

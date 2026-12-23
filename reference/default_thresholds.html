@@ -58,7 +58,7 @@ gel de la phase 1 (SER vosgiennes). L'objet renvoyé porte l'attribut
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">default_thresholds</span><span class="op">(</span></span>
 <span>  <span class="va">gradients</span>,</span>
-<span>  n_classes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>trophic <span class="op">=</span> <span class="fl">4L</span>, hydric <span class="op">=</span> <span class="fl">3L</span>, bioclim <span class="op">=</span> <span class="fl">2L</span><span class="op">)</span></span>
+<span>  n_classes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>trophic <span class="op">=</span> <span class="fl">4L</span>, hydric <span class="op">=</span> <span class="fl">4L</span>, bioclim <span class="op">=</span> <span class="fl">4L</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -72,15 +72,17 @@ gel de la phase 1 (SER vosgiennes). L'objet renvoyé porte l'attribut
 
 <dt id="arg-n-classes">n_classes<a class="anchor" aria-label="anchor" href="#arg-n-classes"></a></dt>
 <dd><p>Vecteur nommé : nombre de classes par gradient. Les noms sont
-ceux des colonnes de <code>gradients</code>. Défaut provisoire : 4 trophiques, 3 hydriques,
-2 bioclimats (le nombre de bioclimats dépend de l'amplitude altitudinale de la
-SER, 1 à 5 selon le brief).</p></dd>
+ceux des colonnes de <code>gradients</code>. Défaut : 4 classes par gradient (mission 048,
+décision de Pascal du 2026-11-21).</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Une liste nommée de vecteurs de seuils croissants (une classe de plus que
-de seuils), avec l'attribut <code>provisoire = TRUE</code>.</p>
+de seuils), avec l'attribut <code>provisoire = TRUE</code> et les attributs <code>source</code> et <code>n</code>
+(vecteurs nommés : d'où viennent les seuils, sur combien de lignes), lus par
+<code><a href="thresholds_table.html">thresholds_table()</a></code>. Ces seuils sont ceux de la <strong>démonstration</strong> : quantiles des
+cellules de l'emprise ; en mode réel, voir <code><a href="greco_thresholds.html">greco_thresholds()</a></code>.</p>
     </div>
 
     <div class="section level2">
@@ -92,13 +94,21 @@ de seuils), avec l'attribut <code>provisoire = TRUE</code>.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] -0.4942425  0.1139092  0.6915454</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $hydric</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -0.4635304  0.2199248</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -0.6510460 -0.1772172  0.5008969</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $bioclim</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -0.001606084</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -0.455148476 -0.001606084  0.698490772</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"provisoire")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"source")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                               trophic                                hydric </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> "quantiles des cellules de l'emprise" "quantiles des cellules de l'emprise" </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                               bioclim </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> "quantiles des cellules de l'emprise" </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"n")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> trophic  hydric bioclim </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     100     100     100 </span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

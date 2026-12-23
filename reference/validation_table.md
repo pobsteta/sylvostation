@@ -16,7 +16,12 @@ validation_table(
   sensibilite = NULL,
   local = NULL,
   min_blocs_par_pli = 4,
-  synthetic = FALSE
+  synthetic = FALSE,
+  donnees = NULL,
+  donnees_local = NULL,
+  n_boot = 1000L,
+  level = 0.95,
+  seed = 1L
 )
 ```
 
@@ -50,6 +55,23 @@ validation_table(
   Voir
   [`validate_stats()`](https://pobsteta.github.io/sylvostation/reference/validate_stats.md).
 
+- donnees:
+
+  Points de chaque gradient (liste nommée, voir
+  [`validate_stats()`](https://pobsteta.github.io/sylvostation/reference/validate_stats.md))
+  ; ils servent aussi à la sensibilité (mêmes points, autres blocs).
+  `NULL` : pas d'IC.
+
+- donnees_local:
+
+  Points des ancrages du modèle local (même ordre que
+  `local$predictions`).
+
+- n_boot, level, seed:
+
+  Voir
+  [`validate_stats()`](https://pobsteta.github.io/sylvostation/reference/validate_stats.md).
+
 ## Value
 
 Un `data.frame` (colonnes de
@@ -66,13 +88,13 @@ if (requireNamespace("mgcv", quietly = TRUE)) {
   cv <- spatial_cv(d, "g", "coarse_a", method = "gam", block_size = 1000)
   validation_table(list(trophic = cv), list(trophic = cv), synthetic = TRUE)
 }
-#>                                       gradient   n        r2      rmse
-#> 1                                      trophic 100 0.8977123 0.3157231
-#> 2 trophic (sensibilité : blocs de taille fixe) 100 0.8977123 0.3157231
-#>   r2_repere  ecart_r2 atteint block_size blocs k blocs_insuffisants alerte
-#> 1      0.36 0.5377123    TRUE       1000    24 5              FALSE       
-#> 2      0.36 0.5377123    TRUE       1000    24 5              FALSE       
-#>   synthetic
-#> 1      TRUE
-#> 2      TRUE
+#>                                       gradient   n        r2 r2_ic_bas
+#> 1                                      trophic 100 0.8977123        NA
+#> 2 trophic (sensibilité : blocs de taille fixe) 100 0.8977123        NA
+#>   r2_ic_haut niveau_ic      rmse r2_repere  ecart_r2 atteint block_size blocs k
+#> 1         NA        NA 0.3157231      0.36 0.5377123    TRUE       1000    24 5
+#> 2         NA        NA 0.3157231      0.36 0.5377123    TRUE       1000    24 5
+#>   blocs_insuffisants alerte synthetic
+#> 1              FALSE             TRUE
+#> 2              FALSE             TRUE
 ```

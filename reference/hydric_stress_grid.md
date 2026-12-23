@@ -29,7 +29,12 @@ hydric_stress_grid(
   node_res = 1000,
   t_lapse = NULL,
   alt_mailles = NULL,
-  interp_noeuds = c("bilineaire", "aucune")
+  etp_carte = c("penman", "safran_rapport"),
+  ru_decalages = NULL,
+  ru_plancher = 10,
+  dt_cellule = FALSE,
+  n_k_dt = 5L,
+  interp_noeuds = c("bilineaire", "aucune", "tables")
 )
 ```
 
@@ -116,6 +121,50 @@ hydric_stress_grid(
   [`safran_cell_altitude()`](https://pobsteta.github.io/sylvostation/reference/safran_cell_altitude.md)
   (si `t_lapse`).
 
+- etp_carte:
+
+  `"penman"` (défaut) : Penman de `biljouR` seul (comportement
+  d'avant 054) ; `"safran_rapport"` (mission 054) : ETP SAFRAN modulée
+  par le rapport de Penman, la bonne échelle par rapport aux bornes, non
+  activée par défaut tant que la RU apprise est trop uniforme.
+
+- ru_decalages:
+
+  `NULL` (défaut, RU ponctuelle seule) ou vecteur croissant de
+  décalages (mm) de la RU, par exemple les quantiles des résidus de
+  [`ru_residual_law()`](https://pobsteta.github.io/sylvostation/reference/ru_residual_law.md)
+  (mission 056) : l'Istress est aussi calculé pour la RU
+  `max(ru + décalage, ru_plancher)` de chaque cellule, sur la même table
+  BILJOU (seule la table (RU x k) est élargie, pas de nouvelle passe de
+  calcul par décalage). Grille seulement. Les couches sont rendues dans
+  l'attribut `grad_quantiles` (`gq01`... = -Istress, plus haut = plus
+  humide).
+
+- ru_plancher:
+
+  RU minimale (mm) des RU décalées (10 mm = pas des nœuds de RU,
+  provisoire : à vérifier).
+
+- dt_cellule:
+
+  `FALSE` (défaut, comportement d'avant 058) ou `TRUE` (mission 058) :
+  la correction de température `t_lapse` et l'altitude de Penman sont
+  celles de **chaque cellule** et non de l'altitude moyenne de son nœud.
+  Le nœud garde sa table BILJOU ; la table est complétée par deux tables
+  d'écart, calculées pour les décalages de température extrêmes
+  `e = t_lapse x (z_cellule - z_nœud)` des cellules du nœud (aux
+  `n_k_dt` classes de k les mieux espacées et au plat), puis l'Istress
+  de la cellule reçoit la correction quadratique en `e` interpolée en k
+  et en RU (l'effet de la température sur l'Istress est lisse). Exige
+  `t_lapse`, `altitude` et `interpolation = "bilineaire"` ; sans objet
+  pour des points.
+
+- n_k_dt:
+
+  Nombre de classes de k où sont calculées les tables d'écart de
+  `dt_cellule` (au moins 2 ; provisoire, à vérifier par l'écart aux
+  cellules de contrôle).
+
 - interp_noeuds:
 
   `"bilineaire"` (défaut, mission 043, décision de Pascal du 2026-11-30)
@@ -123,11 +172,25 @@ hydric_stress_grid(
   `k`) est interpolé entre les centres des nœuds voisins, l'effet de `k`
   propre à la cellule s'y ajoute ; le poids d'un coin sans nœud voisin
   est réparti sur les coins présents, poids renormalisés (nombre de
-  cellules concernées : `parametres$interp_bord`). `"aucune"` : un
-  Istress constant par nœud (comportement d'avant). Sans effet si
-  `interpolation = "proche"` ou pour des `points`. L'interpolation
-  bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
-  provisoires : à vérifier.
+  cellules concernées : `parametres$interp_bord`). `"aucune"` : un (ou
+  `FALSE`) : Istress constant par nœud (comportement d'avant).
+  `"bilineaire"` est sans effet si `interpolation = "proche"` ou pour
+  des `points`. `"tables"` (ou `TRUE`, mission 058) : l'Istress de
+  chaque cellule est la moyenne, pondérée bilinéairement par la position
+  de la cellule, des valeurs que lui donnent les tables des **quatre
+  nœuds les plus proches** (chacune évaluée au k, à la RU et à la
+  température de la cellule, avec la météo du centre de son nœud) : la
+  météo varie alors de façon continue d'une cellule à l'autre. Les
+  classes de k, les RU et les décalages de température de la table d'un
+  nœud sont ceux des cellules qui l'utilisent (les quatre carrés
+  voisins), donc plus de classes et de passes BILJOU. Grille avec
+  `interpolation = "bilineaire"`. Avec `"tables"`, l'attribut `ecart`
+  compare la table du nœud **propre** de chaque cellule de contrôle au
+  calcul direct : il ne couvre pas l'erreur de l'interpolation spatiale
+  entre nœuds ; et `n_noeuds_k` (attribut `mailles`) compte les classes
+  de k des tables élargies aux carrés voisins, non celles des seules
+  cellules du nœud. L'interpolation bilinéaire (aucune référence publiée
+  lue) et ce pas de 1 km sont provisoires : à vérifier.
 
 ## Value
 
@@ -135,7 +198,8 @@ Grille : `SpatRaster` `is_topo`, `nj_topo`, `is_plat`, `k_sv`,
 `ru_maille`, `grad_hydrique_carte` (= `-is_topo`, plus haut = plus
 humide). Points : `points` avec ces colonnes et `maille_safran`.
 Attributs `methode`, `k_methode`, `ecart`, `mailles`, `parametres`,
-`sens`, `repli`.
+`sens`, `repli` ; avec `ru_decalages` : `grad_quantiles` (`SpatRaster`)
+et `ru_decalages` (liste `decalages`, `plancher`).
 
 ## Details
 
@@ -154,6 +218,22 @@ maille (comportement d'avant 033). La réserve utile reste celle de la
 maille la plus proche
 ([`ru_by_safran_cell()`](https://pobsteta.github.io/sylvostation/reference/ru_by_safran_cell.md)).
 
+**Marches de 1 km (mission 058).** Avec `t_lapse`, la température et
+l'altitude de Penman d'un nœud étaient celles de l'altitude **moyenne**
+du nœud : toutes ses cellules partageaient la même correction, d'où une
+marche à la limite de deux nœuds (sur un extrait de D11, l'écart entre
+voisines est 2,1 fois plus fort au bord d'un nœud qu'à l'intérieur ;
+neutraliser la correction d'altitude seule le ramène à 1,4, la série
+météo du nœud à 2,0, les poids mensuels de k à 2,1). Avec
+`dt_cellule = TRUE`, chaque cellule reçoit sa propre correction (voir
+`dt_cellule`). La météo du nœud (pluie, rayonnement, température de
+base) reste constante par nœud : sa part dans la marche, faible sur un
+terrain humide (2,02 contre 2,13), atteint la moitié sur un terrain sec
+(extrait sud-est de D11 : 2,34 avec `dt_cellule`, 1,30 en plus d'une
+météo commune). Avec `interp_noeuds = "tables"` (ou `TRUE`), la valeur
+de chaque cellule est interpolée entre les quatre nœuds les plus proches
+(voir `interp_noeuds`), et la météo varie sans marche.
+
 Pour chaque cellule `x` de la grille, avec la météo de son nœud (ou de
 sa maille) :
 
@@ -166,18 +246,32 @@ sa maille) :
     vérifier** ; la hauteur du vent `FF` (10 m supposés par `biljouR`)
     est aussi **à vérifier** ;
 
-2.  ETP de Penman de `biljouR`
+2.  ETP du jour. **Mission 054, `etp_carte = "safran_rapport"` (non
+    défaut : la bonne échelle par rapport aux bornes, activée avec la
+    correction de la RU apprise)** : l'ETP SAFRAN (`ETP_Q`,
+    Penman-Monteith FAO-56) interpolée au nœud, multipliée par le
+    rapport
+    `Penman(k, T corrigée, altitude du nœud) / Penman(k = 1, T SAFRAN, altitude des mailles)`,
+    jour par jour, `Penman` étant
+    `biljouR::penman_pet(T, rg, wind_to_2m(FF, 10), HU, doy, latitude, altitude)`
+    ; la carte est ainsi sur la même échelle que les bornes des classes,
+    calculées aux placettes avec l'ETP SAFRAN (le Penman de 1948 seul,
+    sans résistance de surface, dépasse l'ETP SAFRAN de 16 à 20 % sur
+    les mailles de la GRECO D). Sans correction de température, le
+    rapport vaut 1 pour k = 1 : l'ETP est l'ETP SAFRAN interpolée. Sans
+    colonne `ETP`, repli signalé sur le Penman seul.
+    **`etp_carte = "penman"`** : ETP de Penman de `biljouR`
     ([`biljouR::safran_to_meteo()`](https://pobsteta.github.io/biljouR/reference/safran_to_meteo.html)
-    avec `compute_pet = TRUE` :
-    `penman_pet(T, rg, wind_to_2m(FF, 10), HU, doy, latitude, altitude)`)
-    ; latitude du centre de la maille, altitude = moyenne de `altitude`
-    dans la maille (**provisoire**) ;
+    avec `compute_pet = TRUE`), comportement d'avant 054 ; latitude du
+    centre de la maille, altitude = moyenne de `altitude` dans la maille
+    (**provisoire**) ;
 
 3.  `Istress(x)` = BILJOU(ETP(x), P(nœud), RU(maille)) ;
 
 4.  **plat de référence** (`is_plat`) par la même formule avec k = 1 :
-    l'écart `is_topo - is_plat` est purement topographique (l'ETP
-    SAFRAN, Penman-Monteith, n'est pas la référence).
+    l'écart `is_topo - is_plat` est purement topographique (avec
+    `etp_carte = "penman"`, l'ETP SAFRAN, Penman-Monteith, n'est pas la
+    référence).
 
 **Table par nœud (ou par maille).** BILJOU ne tourne pas cellule par
 cellule (environ 2 s par passe sur 30 ans). Dans chaque nœud (ou

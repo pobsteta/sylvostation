@@ -67,10 +67,13 @@ aucun jeu fabriqué.</p>
 <dd><p>Liste de faits du run : <code>offline</code>, <code>ser_code</code>, <code>n_tiles</code>, <code>n_ifn</code>,
 <code>greco</code>, <code>mrvbf</code> (couche calculée ?), <code>empty_layers</code>, <code>hydro_n</code>, <code>methode_hydrique</code>, <code>n_gbif</code>
 (<code>NA</code> hors ligne), <code>soils</code> (logique), <code>forest_mask</code> (logique), <code>n_cells</code>,
-<code>n_foret</code> (cellules du masque forestier, dans le polygone), <code>interp_bord_foret</code>, <code>departements</code>, <code>n_foret_boite</code>, <code>decoupe_polygone</code>, <code>n_types</code>, <code>key</code> (logique), <code>gnss</code> (logique), <code>reference</code> (logique),
-<code>taxref_version</code>, <code>safran_annees</code>, <code>n_dep</code> (départements BD Charm-50 lus), et pour la carte hydrique (mission 021) et <code>resolution_m</code> (m, <code>config.yml</code>)
-<code>methode_hydrique_carte</code>, <code>k_methode</code>, <code>ru_origine</code> (texte), <code>ecart_moyen_abs</code>,
-<code>ecart_max_abs</code>, <code>n_controle</code>, <code>contrat_ecrit</code> (logique) et <code>contrat_raison</code> (texte, ligne « 16 bis »), <code>interp_noeuds</code>, <code>interp_bord</code>, <code>node_res</code>, <code>dem_marge_m</code>. Sans <code>methode_hydrique_carte</code>, la ligne « 6 bis » dit
+<code>n_foret</code> (cellules du masque forestier, dans le polygone), <code>interp_bord_foret</code>, <code>departements</code>,
+<code>n_foret_boite</code>, <code>decoupe_polygone</code>, <code>contrat_ecrit</code> et <code>contrat_raison</code> (ligne « 16 bis »),
+<code>interp_noeuds</code>, <code>interp_bord</code>, <code>node_res</code>, <code>dem_marge_m</code>, <code>n_dep</code>, <code>n_types</code>, <code>azonal</code> (logique, mission 055), <code>azonal_resume</code> (texte) et <code>zdh_hors_couverture</code> (logique), <code>key</code> (logique), <code>gnss</code> (logique), <code>reference</code> (logique),
+<code>taxref_version</code>, <code>safran_annees</code>, et pour la carte hydrique (mission 021) et <code>resolution_m</code> (m, <code>config.yml</code>)
+<code>methode_hydrique_carte</code>, <code>k_methode</code>, <code>ru_carte</code> (<code>"apprise"</code> ou <code>"maille"</code> : la RU réellement utilisée par la carte), <code>ru_origine</code> (texte), <code>ecart_moyen_abs</code>,
+<code>ecart_max_abs</code>, <code>n_controle</code>, <code>etp_carte</code> (mission 054 : <code>"penman"</code> ou <code>"safran_rapport"</code>), <code>hydrique_classe</code> (mission 056 :
+<code>"probabiliste"</code> si la carte a la loi de la RU), <code>hydrique_classe_demandee</code>, <code>hydrique_k</code> et <code>ru_loi_couverture</code> (calage de l'intervalle à 80 %). Sans <code>methode_hydrique_carte</code>, la ligne « 6 bis » dit
 que la carte n'a pas été calculée.</p></dd>
 
 </dl></div>
@@ -96,12 +99,13 @@ que la carte n'a pas été calculée.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 10                                9. Masque forestier (MHC &gt; 5 m)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 11 10. Modèles, validation croisée spatiale, zone d'applicabilité</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 12                 11. Typologie (seuils, fusion des types rares)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 13                                  12. Caractérisation des types</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 14                               13. Clé de détermination terrain</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 15       14. Validation statistique (validation croisée spatiale)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16        15. Validation thématique par relevés GNSS indépendants</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17             16. Comparaison à la référence AgroParisTech (§ 9)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18                                         17. Sorties et rapport</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13  11 bis. Stations azonales (alluviale, tourbeuse, annotations)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14                                  12. Caractérisation des types</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15                               13. Clé de détermination terrain</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16       14. Validation statistique (validation croisée spatiale)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17        15. Validation thématique par relevés GNSS indépendants</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18             16. Comparaison à la référence AgroParisTech (§ 9)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19                                         17. Sorties et rapport</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                            etat</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1                   réel réduit</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2                   réel réduit</span>
@@ -115,12 +119,13 @@ que la carte n'a pas été calculée.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 10                  non exécuté</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 11                  réel réduit</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 12                  réel réduit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 13                  réel réduit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 14                  non exécuté</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 15                  réel réduit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16 non atteint (entrée absente)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17      sautée (entrée absente)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18                  réel réduit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13                  non exécuté</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14                  réel réduit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15                  non exécuté</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16                  réel réduit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17 non atteint (entrée absente)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18      sautée (entrée absente)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19                  réel réduit</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

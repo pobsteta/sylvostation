@@ -570,6 +570,34 @@
 
         <dt>
 
+          <code><a href="ru_residual_law.html">ru_residual_law()</a></code>
+
+        </dt>
+        <dd>Loi de la réserve utile apprise : décalages des quantiles des résidus de validation croisée</dd>
+
+        <dt>
+
+          <code><a href="class_probabilities.html">class_probabilities()</a></code>
+
+        </dt>
+        <dd>Probabilité de chaque classe hydrique par cellule</dd>
+
+        <dt>
+
+          <code><a href="type_hydric_reliability.html">type_hydric_reliability()</a></code>
+
+        </dt>
+        <dd>Fiabilité de la composante hydrique de chaque type</dd>
+
+        <dt>
+
+          <code><a href="hydric_class_shares.html">hydric_class_shares()</a></code>
+
+        </dt>
+        <dd>Parts de surface des classes hydriques, en probabilités et en classe la plus probable</dd>
+
+        <dt>
+
           <code><a href="raster_at_points.html">raster_at_points()</a></code>
 
         </dt>
@@ -828,6 +856,27 @@
 
         <dt>
 
+          <code><a href="safran_cell_polygons.html">safran_cell_polygons()</a></code>
+
+        </dt>
+        <dd>Polygones des mailles SAFRAN</dd>
+
+        <dt>
+
+          <code><a href="safran_cells_touching.html">safran_cells_touching()</a></code>
+
+        </dt>
+        <dd>Mailles SAFRAN qui touchent une emprise</dd>
+
+        <dt>
+
+          <code><a href="write_safran_mailles.html">write_safran_mailles()</a></code>
+
+        </dt>
+        <dd>Écrire le contour des mailles SAFRAN (GeoPackage)</dd>
+
+        <dt>
+
           <code><a href="safran_lapse_rate.html">safran_lapse_rate()</a></code>
 
         </dt>
@@ -1054,6 +1103,27 @@
 
         <dt>
 
+          <code><a href="greco_thresholds.html">greco_thresholds()</a></code>
+
+        </dt>
+        <dd>Seuils des gradients calculés sur les placettes IFN d'une GRECO</dd>
+
+        <dt>
+
+          <code><a href="greco_plot_values.html">greco_plot_values()</a></code>
+
+        </dt>
+        <dd>Valeur de chaque gradient aux placettes IFN, sur l'échelle de la carte</dd>
+
+        <dt>
+
+          <code><a href="thresholds_table.html">thresholds_table()</a></code>
+
+        </dt>
+        <dd>Table des seuils de la typologie</dd>
+
+        <dt>
+
           <code><a href="learning_cells.html">learning_cells()</a></code>
 
         </dt>
@@ -1110,6 +1180,90 @@
 
         <dt>
 
+          <code><a href="azonal_families.html">azonal_families()</a></code>
+
+        </dt>
+        <dd>Familles azonales : classes de la carte et annotations</dd>
+
+        <dt>
+
+          <code><a href="classify_azonal_geology.html">classify_azonal_geology()</a></code>
+
+        </dt>
+        <dd>Famille azonale de chaque formation de la BD Charm-50</dd>
+
+        <dt>
+
+          <code><a href="get_zdh.html">get_zdh()</a></code>
+
+        </dt>
+        <dd>Zones à dominante humide (ZDH CIGAL) sur une emprise</dd>
+
+        <dt>
+
+          <code><a href="azonal_layers.html">azonal_layers()</a></code>
+
+        </dt>
+        <dd>Masques azonaux sur la grille</dd>
+
+        <dt>
+
+          <code><a href="apply_azonal.html">apply_azonal()</a></code>
+
+        </dt>
+        <dd>Appliquer la règle azonale à la carte des types</dd>
+
+        <dt>
+
+          <code><a href="azonal_key_lines.html">azonal_key_lines()</a></code>
+
+        </dt>
+        <dd>Lignes de la clé de terrain pour les stations azonales</dd>
+
+        <dt>
+
+          <code><a href="azonal_annotations_table.html">azonal_annotations_table()</a></code>
+
+        </dt>
+        <dd>Table de l'annotation azonale (une ligne par annotation)</dd>
+
+        <dt>
+
+          <code><a href="write_azonal_annotations.html">write_azonal_annotations()</a></code>
+
+        </dt>
+        <dd>Écrire les annotations azonales dans <code>types.gpkg</code></dd>
+
+        <dt>
+
+          <code><a href="read_type_vocabulary.html">read_type_vocabulary()</a></code>
+
+        </dt>
+        <dd>Vocabulaire des libellés de types</dd>
+
+        <dt>
+
+          <code><a href="gradient_info.html">gradient_info()</a></code>
+
+        </dt>
+        <dd>Sens et unité des gradients, pour libeller les types</dd>
+
+        <dt>
+
+          <code><a href="type_labels.html">type_labels()</a></code>
+
+        </dt>
+        <dd>Libellés lisibles des types de stations</dd>
+
+        <dt>
+
+          <code><a href="type_colours.html">type_colours()</a></code>
+
+        </dt>
+        <dd>Couleurs des types de stations</dd>
+
+        <dt>
+
           <code><a href="cluster_check.html">cluster_check()</a></code>
 
         </dt>
@@ -1135,6 +1289,13 @@
 
         </dt>
         <dd>Clé de détermination terrain (arbre de décision CART)</dd>
+
+        <dt>
+
+          <code><a href="key_type_lines.html">key_type_lines()</a></code>
+
+        </dt>
+        <dd>Lignes de légende des types d'une clé</dd>
       </dl></div><div class="section level2">
       <h2 id="-validation-tat-de-preuve-et-sorties"></h2><li>Validation, état de preuve et sorties</li>
 
@@ -1159,6 +1320,13 @@
 
         </dt>
         <dd>R² et RMSE par gradient, comparés aux repères publiés</dd>
+
+        <dt>
+
+          <code><a href="r2_block_ci.html">r2_block_ci()</a></code>
+
+        </dt>
+        <dd>IC d'un R² par bootstrap de blocs</dd>
 
         <dt>
 

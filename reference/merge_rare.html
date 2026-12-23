@@ -5,15 +5,15 @@ provisoires à confirmer). Les types rares sont fusionnés un à un, le moins
 étendu d'abord, avec le type le plus proche (distance euclidienne entre
 combinaisons de classes, dans l'espace des colonnes gradients) ; en cas
 d'égalité de distance, le plus étendu. Les surfaces et effectifs sont recalculés
-après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont
-à traiter à part, hors de cette fonction."><meta property="og:description" content="Un type est rare s'il couvre moins de area_min de la surface forestière ou
+après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont retirées
+des types ensuite, hors de cette fonction (apply_azonal(), mission 055)."><meta property="og:description" content="Un type est rare s'il couvre moins de area_min de la surface forestière ou
 compte moins de n_min placettes (1 % et 15 d'après le brief, valeurs
 provisoires à confirmer). Les types rares sont fusionnés un à un, le moins
 étendu d'abord, avec le type le plus proche (distance euclidienne entre
 combinaisons de classes, dans l'espace des colonnes gradients) ; en cas
 d'égalité de distance, le plus étendu. Les surfaces et effectifs sont recalculés
-après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont
-à traiter à part, hors de cette fonction."></head><body>
+après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont retirées
+des types ensuite, hors de cette fonction (apply_azonal(), mission 055)."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -59,8 +59,8 @@ compte moins de <code>n_min</code> placettes (1 % et 15 d'après le brief, valeu
 étendu d'abord, avec le type le plus proche (distance euclidienne entre
 combinaisons de classes, dans l'espace des colonnes <code>gradients</code>) ; en cas
 d'égalité de distance, le plus étendu. Les surfaces et effectifs sont recalculés
-après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont
-à traiter à part, hors de cette fonction.</p>
+après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont retirées
+des types ensuite, hors de cette fonction (<code><a href="apply_azonal.html">apply_azonal()</a></code>, mission 055).</p>
     </div>
 
     <div class="section level2">
@@ -122,25 +122,61 @@ fusion, si fournis) et <code>provisoire = TRUE</code>.</p>
 <span class="r-in"><span><span class="va">g</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>trophic <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">500</span><span class="op">)</span>, hydric <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">500</span><span class="op">)</span>, bioclim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">500</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">t</span> <span class="op">&lt;-</span> <span class="fu"><a href="discretise.html">discretise</a></span><span class="op">(</span><span class="va">g</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="fu">merge_rare</span><span class="op">(</span><span class="va">t</span>, n_min <span class="op">=</span> <span class="fl">30</span><span class="op">)</span>, <span class="st">"merges"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    etape       de     vers distance     motif part_surface n_placettes</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1      1 T1-H2-B1 T1-H2-B2 1.000000 placettes        0.026          13</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2      2 T4-H3-B2 T3-H3-B2 1.000000 placettes        0.028          14</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3      3 T3-H2-B2 T3-H3-B2 1.000000 placettes        0.030          15</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4      4 T1-H3-B2 T1-H2-B2 1.000000 placettes        0.034          17</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5      5 T2-H1-B2 T3-H1-B2 1.000000 placettes        0.034          17</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6      6 T2-H1-B1 T2-H2-B1 1.000000 placettes        0.036          18</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7      7 T3-H2-B1 T2-H2-B1 1.000000 placettes        0.036          18</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8      8 T1-H1-B2 T1-H2-B2 1.000000 placettes        0.040          20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9      9 T4-H3-B1 T3-H3-B1 1.000000 placettes        0.040          20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10    10 T1-H1-B1 T1-H2-B2 1.414214 placettes        0.042          21</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11    11 T2-H3-B2 T3-H3-B2 1.000000 placettes        0.042          21</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 12    12 T3-H1-B1 T3-H1-B2 1.000000 placettes        0.042          21</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 13    13 T4-H1-B2 T3-H1-B2 1.000000 placettes        0.044          22</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 14    14 T4-H2-B1 T4-H2-B2 1.000000 placettes        0.044          22</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 15    15 T2-H2-B2 T1-H2-B2 1.000000 placettes        0.046          23</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16    16 T2-H3-B1 T2-H2-B1 1.000000 placettes        0.046          23</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17    17 T4-H1-B1 T3-H1-B2 1.414214 placettes        0.046          23</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18    18 T1-H3-B1 T1-H2-B2 1.414214 placettes        0.052          26</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    etape       de     vers distance             motif part_surface n_placettes</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1      1 T1-H2-B1 T1-H1-B1 1.000000 surface+placettes        0.008           4</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2      2 T2-H1-B3 T2-H2-B3 1.000000 surface+placettes        0.008           4</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3      3 T1-H2-B2 T1-H2-B3 1.000000         placettes        0.010           5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4      4 T1-H3-B1 T1-H3-B2 1.000000         placettes        0.010           5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5      5 T2-H3-B3 T2-H2-B3 1.000000         placettes        0.010           5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6      6 T2-H4-B1 T1-H4-B1 1.000000         placettes        0.010           5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7      7 T3-H1-B1 T3-H1-B2 1.000000         placettes        0.010           5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8      8 T4-H3-B2 T4-H3-B3 1.000000         placettes        0.010           5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9      9 T4-H3-B4 T4-H3-B3 1.000000         placettes        0.010           5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10    10 T4-H4-B4 T3-H4-B4 1.000000         placettes        0.010           5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11    11 T1-H1-B4 T1-H2-B4 1.000000         placettes        0.012           6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12    12 T2-H1-B2 T3-H1-B2 1.000000         placettes        0.012           6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13    13 T2-H2-B2 T2-H2-B3 1.000000         placettes        0.012           6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14    14 T3-H1-B3 T3-H1-B2 1.000000         placettes        0.012           6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15    15 T3-H2-B3 T2-H2-B3 1.000000         placettes        0.012           6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16    16 T3-H2-B4 T3-H1-B4 1.000000         placettes        0.012           6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17    17 T4-H1-B1 T4-H1-B2 1.000000         placettes        0.012           6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18    18 T4-H2-B2 T4-H1-B2 1.000000         placettes        0.012           6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19    19 T4-H4-B3 T4-H3-B3 1.000000         placettes        0.012           6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20    20 T1-H3-B3 T1-H2-B3 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21    21 T1-H3-B4 T1-H2-B4 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22    22 T1-H4-B2 T1-H3-B2 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23    23 T1-H4-B3 T1-H4-B4 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24    24 T2-H3-B4 T2-H2-B4 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25    25 T2-H4-B3 T2-H4-B2 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26    26 T3-H2-B2 T3-H1-B2 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27    27 T3-H3-B1 T3-H4-B1 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28    28 T3-H3-B2 T2-H3-B2 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 29    29 T3-H4-B2 T3-H4-B1 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 30    30 T4-H1-B4 T3-H1-B4 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 31    31 T4-H2-B4 T4-H2-B3 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 32    32 T4-H4-B2 T4-H4-B1 1.000000         placettes        0.014           7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 33    33 T1-H1-B2 T1-H1-B1 1.000000         placettes        0.016           8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 34    34 T1-H1-B3 T1-H2-B3 1.000000         placettes        0.016           8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 35    35 T2-H1-B1 T1-H1-B1 1.000000         placettes        0.016           8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 36    36 T2-H2-B1 T2-H3-B1 1.000000         placettes        0.016           8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 37    37 T2-H4-B4 T1-H4-B4 1.000000         placettes        0.016           8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 38    38 T3-H2-B1 T4-H2-B1 1.000000         placettes        0.016           8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 39    39 T3-H3-B3 T4-H3-B3 1.000000         placettes        0.016           8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 40    40 T2-H1-B4 T3-H1-B4 1.000000         placettes        0.018           9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 41    41 T3-H3-B4 T3-H4-B4 1.000000         placettes        0.018           9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 42    42 T3-H4-B3 T3-H4-B4 1.000000         placettes        0.018           9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 43    43 T4-H1-B3 T4-H1-B2 1.000000         placettes        0.018           9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 44    44 T4-H3-B1 T4-H2-B1 1.000000         placettes        0.018           9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 45    45 T1-H4-B1 T1-H3-B2 1.414214         placettes        0.032          16</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 46    46 T2-H4-B2 T2-H3-B2 1.000000         placettes        0.032          16</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 47    47 T2-H2-B4 T2-H2-B3 1.000000         placettes        0.034          17</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 48    48 T4-H2-B3 T4-H3-B3 1.000000         placettes        0.034          17</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 49    49 T4-H4-B1 T3-H4-B1 1.000000         placettes        0.034          17</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 50    50 T2-H3-B1 T2-H3-B2 1.000000         placettes        0.036          18</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 51    51 T1-H4-B4 T3-H4-B4 2.000000         placettes        0.046          23</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 52    52 T1-H2-B4 T1-H2-B3 1.000000         placettes        0.048          24</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 53    53 T4-H2-B1 T4-H1-B2 1.414214         placettes        0.052          26</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 54    54 T1-H1-B1 T1-H2-B3 2.236068         placettes        0.058          29</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

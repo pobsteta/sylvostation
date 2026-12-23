@@ -11,7 +11,7 @@ porte l'attribut `provisoire = TRUE`.
 ``` r
 default_thresholds(
   gradients,
-  n_classes = c(trophic = 4L, hydric = 3L, bioclim = 2L)
+  n_classes = c(trophic = 4L, hydric = 4L, bioclim = 4L)
 )
 ```
 
@@ -24,14 +24,19 @@ default_thresholds(
 - n_classes:
 
   Vecteur nommé : nombre de classes par gradient. Les noms sont ceux des
-  colonnes de `gradients`. Défaut provisoire : 4 trophiques, 3
-  hydriques, 2 bioclimats (le nombre de bioclimats dépend de l'amplitude
-  altitudinale de la SER, 1 à 5 selon le brief).
+  colonnes de `gradients`. Défaut : 4 classes par gradient (mission 048,
+  décision de Pascal du 2026-11-21).
 
 ## Value
 
 Une liste nommée de vecteurs de seuils croissants (une classe de plus
-que de seuils), avec l'attribut `provisoire = TRUE`.
+que de seuils), avec l'attribut `provisoire = TRUE` et les attributs
+`source` et `n` (vecteurs nommés : d'où viennent les seuils, sur combien
+de lignes), lus par
+[`thresholds_table()`](https://pobsteta.github.io/sylvostation/reference/thresholds_table.md).
+Ces seuils sont ceux de la **démonstration** : quantiles des cellules de
+l'emprise ; en mode réel, voir
+[`greco_thresholds()`](https://pobsteta.github.io/sylvostation/reference/greco_thresholds.md).
 
 ## Examples
 
@@ -43,11 +48,19 @@ default_thresholds(g)
 #> [1] -0.4942425  0.1139092  0.6915454
 #> 
 #> $hydric
-#> [1] -0.4635304  0.2199248
+#> [1] -0.6510460 -0.1772172  0.5008969
 #> 
 #> $bioclim
-#> [1] -0.001606084
+#> [1] -0.455148476 -0.001606084  0.698490772
 #> 
 #> attr(,"provisoire")
 #> [1] TRUE
+#> attr(,"source")
+#>                               trophic                                hydric 
+#> "quantiles des cellules de l'emprise" "quantiles des cellules de l'emprise" 
+#>                               bioclim 
+#> "quantiles des cellules de l'emprise" 
+#> attr(,"n")
+#> trophic  hydric bioclim 
+#>     100     100     100 
 ```

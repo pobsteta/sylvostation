@@ -46,7 +46,11 @@ write_outputs(
 
 - type_legend:
 
-  `data.frame` (`id`, `type`) : le type de chaque code de `types`.
+  `data.frame` (`id`, `type`) : le type de chaque code de `types`. Les
+  colonnes `libelle_court`, `libelle_long`, `libelle_statut`
+  ([`type_labels()`](https://pobsteta.github.io/sylvostation/reference/type_labels.md)),
+  si présentes, sont écrites dans `legende_types.csv` et dans les
+  polygones de `types.gpkg`.
 
 - gradients:
 

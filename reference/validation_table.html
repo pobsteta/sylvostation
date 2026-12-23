@@ -58,7 +58,12 @@ résultat <code>NULL</code> est omis. L'alerte <code>blocs_insuffisants</code> s
 <span>  sensibilite <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  local <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  min_blocs_par_pli <span class="op">=</span> <span class="fl">4</span>,</span>
-<span>  synthetic <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  synthetic <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  donnees <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  donnees_local <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  n_boot <span class="op">=</span> <span class="fl">1000L</span>,</span>
+<span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">1L</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -86,6 +91,19 @@ résultat <code>NULL</code> est omis. L'alerte <code>blocs_insuffisants</code> s
 <dt id="arg-synthetic">synthetic<a class="anchor" aria-label="anchor" href="#arg-synthetic"></a></dt>
 <dd><p>Voir <code><a href="validate_stats.html">validate_stats()</a></code>.</p></dd>
 
+
+<dt id="arg-donnees">donnees<a class="anchor" aria-label="anchor" href="#arg-donnees"></a></dt>
+<dd><p>Points de chaque gradient (liste nommée, voir <code><a href="validate_stats.html">validate_stats()</a></code>) ; ils
+servent aussi à la sensibilité (mêmes points, autres blocs). <code>NULL</code> : pas d'IC.</p></dd>
+
+
+<dt id="arg-donnees-local">donnees_local<a class="anchor" aria-label="anchor" href="#arg-donnees-local"></a></dt>
+<dd><p>Points des ancrages du modèle local (même ordre que <code>local$predictions</code>).</p></dd>
+
+
+<dt id="arg-n-boot-level-seed">n_boot, level, seed<a class="anchor" aria-label="anchor" href="#arg-n-boot-level-seed"></a></dt>
+<dd><p>Voir <code><a href="validate_stats.html">validate_stats()</a></code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -102,15 +120,15 @@ résultat <code>NULL</code> est omis. L'alerte <code>blocs_insuffisants</code> s
 <span class="r-in"><span>  <span class="va">cv</span> <span class="op">&lt;-</span> <span class="fu"><a href="spatial_cv.html">spatial_cv</a></span><span class="op">(</span><span class="va">d</span>, <span class="st">"g"</span>, <span class="st">"coarse_a"</span>, method <span class="op">=</span> <span class="st">"gam"</span>, block_size <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="fu">validation_table</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trophic <span class="op">=</span> <span class="va">cv</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trophic <span class="op">=</span> <span class="va">cv</span><span class="op">)</span>, synthetic <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                                       gradient   n        r2      rmse</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1                                      trophic 100 0.8977123 0.3157231</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 trophic (sensibilité : blocs de taille fixe) 100 0.8977123 0.3157231</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   r2_repere  ecart_r2 atteint block_size blocs k blocs_insuffisants alerte</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1      0.36 0.5377123    TRUE       1000    24 5              FALSE       </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2      0.36 0.5377123    TRUE       1000    24 5              FALSE       </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   synthetic</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1      TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2      TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                                       gradient   n        r2 r2_ic_bas</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1                                      trophic 100 0.8977123        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 trophic (sensibilité : blocs de taille fixe) 100 0.8977123        NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   r2_ic_haut niveau_ic      rmse r2_repere  ecart_r2 atteint block_size blocs k</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1         NA        NA 0.3157231      0.36 0.5377123    TRUE       1000    24 5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2         NA        NA 0.3157231      0.36 0.5377123    TRUE       1000    24 5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   blocs_insuffisants alerte synthetic</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1              FALSE             TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2              FALSE             TRUE</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

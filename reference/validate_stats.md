@@ -18,7 +18,11 @@ validate_stats(
   cv_results,
   reperes = .REPERES_R2,
   synthetic = FALSE,
-  min_blocs_par_pli = 4
+  min_blocs_par_pli = 4,
+  donnees = NULL,
+  n_boot = 1000L,
+  level = 0.95,
+  seed = 1L
 )
 ```
 
@@ -45,13 +49,29 @@ validate_stats(
   `cv_min_blocs_par_pli` de config.yml). Un R² calculé avec moins de
   `min_blocs_par_pli * k` blocs dépend de quelques blocs seulement.
 
+- donnees:
+
+  `NULL` ou liste **nommée** (un élément par gradient) des points de la
+  validation (`sf` en EPSG:2154, ou `data.frame` de colonnes `x` = est
+  et `y` = nord en Lambert-93), dans l'ordre des lignes de
+  `cv$predictions`. Sans eux (ou pour un gradient absent de la liste),
+  l'IC du R² n'est pas calculé (`NA`).
+
+- n_boot, level, seed:
+
+  Tirages (1 000), niveau (0,95) et graine de l'IC par bootstrap de
+  blocs
+  ([`r2_block_ci()`](https://pobsteta.github.io/sylvostation/reference/r2_block_ci.md)).
+
 ## Value
 
-Un `data.frame` : `gradient`, `n`, `r2`, `rmse`, `r2_repere`, `ecart_r2`
-(R² moins repère), `atteint` (R² \>= repère ; `NA` sans repère),
-`block_size`, `blocs` (blocs occupés, `NA` si plis fournis), `k`,
-`blocs_insuffisants` (`TRUE` si `blocs < min_blocs_par_pli * k`),
-`alerte` (texte en clair, vide sinon), `synthetic`.
+Un `data.frame` : `gradient`, `n`, `r2`, `r2_ic_bas`, `r2_ic_haut` (IC
+du R² par bootstrap de blocs, `NA` sans `donnees`), `niveau_ic`, `rmse`,
+`r2_repere`, `ecart_r2` (R² moins repère), `atteint` (R² \>= repère ;
+`NA` sans repère), `block_size`, `blocs` (blocs occupés, `NA` si plis
+fournis), `k`, `blocs_insuffisants` (`TRUE` si
+`blocs < min_blocs_par_pli * k`), `alerte` (texte en clair, vide sinon),
+`synthetic`.
 
 ## Examples
 
@@ -64,8 +84,8 @@ if (requireNamespace("mgcv", quietly = TRUE)) {
   cv <- spatial_cv(d, "g", "coarse_a", method = "gam", block_size = 1000)
   validate_stats(list(trophic = cv), synthetic = TRUE)
 }
-#>   gradient   n        r2      rmse r2_repere  ecart_r2 atteint block_size blocs
-#> 1  trophic 100 0.8977123 0.3157231      0.36 0.5377123    TRUE       1000    24
-#>   k blocs_insuffisants alerte synthetic
-#> 1 5              FALSE             TRUE
+#>   gradient   n        r2 r2_ic_bas r2_ic_haut niveau_ic      rmse r2_repere
+#> 1  trophic 100 0.8977123        NA         NA        NA 0.3157231      0.36
+#>    ecart_r2 atteint block_size blocs k blocs_insuffisants alerte synthetic
+#> 1 0.5377123    TRUE       1000    24 5              FALSE             TRUE
 ```
