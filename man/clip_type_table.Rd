@@ -4,7 +4,15 @@
 \alias{clip_type_table}
 \title{Table des types recalculée sur le polygone de l'emprise}
 \usage{
-clip_type_table(type_table, type_raster, cells, cell_types, grad, masque)
+clip_type_table(
+  type_table,
+  type_raster,
+  cells,
+  cell_types,
+  grad,
+  masque,
+  raster_avant = NULL
+)
 }
 \arguments{
 \item{type_table}{Table des types du pipeline (\code{type}, \code{id}, \code{area_ha}, \code{part_surface}, gradients,
@@ -19,6 +27,9 @@ clip_type_table(type_table, type_raster, cells, cell_types, grad, masque)
 \item{grad}{Noms des colonnes de gradient.}
 
 \item{masque}{\code{SpatRaster} de \code{\link[=polygon_mask]{polygon_mask()}} ou \code{NULL}.}
+
+\item{raster_avant}{\code{SpatRaster} des identifiants avant le retrait azonal (mission 055) ou \code{NULL} :
+les surfaces \verb{*_avant_retrait} sont alors recomptées dans le polygone.}
 }
 \value{
 La table des types (inchangée si \code{masque} est \code{NULL}).

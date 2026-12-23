@@ -4,7 +4,11 @@
 \alias{discretise}
 \title{Discrétiser les gradients en classes et former les types}
 \usage{
-discretise(gradients, thresholds = default_thresholds(gradients))
+discretise(
+  gradients,
+  thresholds = default_thresholds(gradients),
+  classes = NULL
+)
 }
 \arguments{
 \item{gradients}{Tableau de gradients (colonnes numériques) ; un \code{sf} est accepté
@@ -12,6 +16,11 @@ discretise(gradients, thresholds = default_thresholds(gradients))
 
 \item{thresholds}{Liste nommée de seuils par gradient (voir \code{\link[=default_thresholds]{default_thresholds()}}).
 Défaut : seuils \strong{provisoires} par quantiles.}
+
+\item{classes}{\code{NULL} ou liste nommée de classes imposées (entiers, une par ligne) pour
+certains gradients, qui remplacent la classe tirée du seuil (mission 056 : classe hydrique
+la plus probable de \code{\link[=class_probabilities]{class_probabilities()}}, dont la valeur n'est pas celle du gradient
+continu). Le gradient doit aussi figurer dans \code{thresholds} (nombre de classes).}
 }
 \value{
 Un \code{data.frame} de même nombre de lignes que \code{gradients} : une colonne

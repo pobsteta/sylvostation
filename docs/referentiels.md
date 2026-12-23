@@ -702,6 +702,22 @@ grandes ondes y utilise un rayonnement extraterrestre horizontal, plafonné à 1
 4. `Istress(x)` = BILJOU(ETP(x), P(maille), RU(x)). Calcul : table par maille SAFRAN sur une
    suite de RU **et** une suite de k (extension de l'interpolation de `hydric_stress()`).
 
+**Avenant, mission 054 (2026-11-22) : l'ETP de la carte est l'ETP SAFRAN modulée.** Le
+diagnostic 052 a mesuré que le Penman de 1948 de `biljouR` (sans résistance de surface) dépasse
+l'ETP SAFRAN de 16 à 20 % sur les mailles de la GRECO D, alors que les placettes (donc les
+bornes des classes) utilisent l'ETP SAFRAN : la carte et les bornes n'étaient pas à la même
+échelle (écart de +11,6 d'Istress). Le point 3 devient, avec `etp_carte:
+safran_rapport` (la bonne échelle par rapport aux bornes ; **désactivé par défaut** tant que la RU apprise est trop uniforme, activé en même temps que la correction de la RU, décision de Pascal du 2026-11-22) : ETP(x, d) = ETP_SAFRAN(nœud, d) × Penman(k(x), T corrigée, altitude du nœud)
+/ Penman(k = 1, T SAFRAN, altitude des mailles), jour par jour. Sans correction de température
+et pour k = 1, le rapport vaut 1 : l'ETP est l'ETP SAFRAN interpolée ; l'écart `is_topo -
+is_plat` reste purement topographique. Le plat de référence (`is_plat`) est la même formule
+à k = 1 (le rapport ne garde alors que l'effet de la température corrigée). `etp_carte:
+penman` (défaut) garde l'ancien calcul. **Limite mesurée en 052 et 054 :** la RU apprise est trop uniforme
+(r = 0,05 aux placettes) ; avec `safran_rapport`, la carte passe à H1/H2/H3/H4 = 5/30/45/19 %
+contre 35/30/25/10 % pour les placettes. Avec `penman`, l'ETP de la carte est 16 à 20 % au-dessus de
+celle des bornes, écart compensé par hasard par la RU trop uniforme (diagnostic 052). La modulation par le rapport suppose que le Penman de `biljouR` rend bien la
+sensibilité relative de l'ETP à k : **à vérifier** (le terme aérodynamique n'est pas modulé).
+
 **Ce que la méthode ne capte pas (limites).** (a) Les apports latéraux et l'engorgement des
 fonds de vallon : un vallon frais n'y est plus humide que par l'ombre ; l'engorgement reste
 à porter par `hauteur_reseau`, `twi` ou `mrvbf` hors de BILJOU. (b) Le ratio de ciel clair
@@ -1010,7 +1026,9 @@ AgroParisTech reste la référence du brief (§ 9), et les relevés GNSS restent
     Beven et al. (2021) bornent TOPMODEL aux sols minces et pentus.
 23. ETP : SAFRAN publie une ETP Penman-Monteith (§ 23) ; `biljouR::penman_pet()` calcule une
     ETP de Penman (1948). Même sur le plat, les deux diffèrent : la référence plate de la
-    modulation doit venir de la même formule que la cellule modulée (§ 25.4).
+    modulation doit venir de la même formule que la cellule modulée (§ 25.4). Depuis la mission
+    054, la carte passe par le **rapport** des deux Penman appliqué à l'ETP SAFRAN (avenant du
+    § 25.4).
 24. Rayonnement : la couche `rayonnement` de sylvostation est hors atmosphère, sans ombres
     ni diffus ; Piedallu et Gégout (2008, notice) trouvent le rayonnement avec nébulosité bien
     meilleur que le ciel clair (R² 0,78 contre 0,46).
@@ -2235,6 +2253,516 @@ sont pas remplacés (le run réel n'a pas été relancé).
 - **Mesure :** sur l'emprise test de 018, 2 ancrages valides après `clean_occ` (§ 33.5 bis) : la comparaison est
   impossible et la carte régionale reste publiée. Aucun remplacement n'est mesuré sur données réelles à ce jour.
 
+## 42. Pluie CHELSA (1 km) contre pluie SAFRAN (8 km) et pluviomètres ouverts en GRECO D (mission 045, 2026-11-21)
+
+- **Décision éclairée :** la pluie de CHELSA peut-elle remplacer celle de SAFRAN, pour la pluie seulement, dans le
+  modèle hydrique (emprise D11, `1007000 6790000 1022000 6805000`, et calibration sur placettes IFN de la
+  GRECO D) ? Règle de remplacement : borne basse de l'IC du gain de R² > 0,02 (§ 41, valeur provisoire).
+  La température n'est pas concernée (§ 37, SAFRAN corrigé gardé).
+- **Propriétaire :** Pascal (délégué à l'orchestrateur). **Rédigé par :** `acquereur`, mission 045, consulté le
+  2026-11-21. **Outils de cette passe :** `WebFetch` (page convertie puis résumée par un petit modèle) et
+  `WebSearch` ; **ni `curl`, ni R, ni `gdalinfo`** : aucun fichier raster ni CSV de postes n'a été ouvert, rien n'a été
+  téléchargé. Les listings de seau S3 (clés, tailles) sont lus par `WebFetch` sur des requêtes de liste, pas par
+  des GET de fichier.
+
+### 42.1 CHELSA : CQQCOQP
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Dans une maille SAFRAN de 8 km, la pluie va de 1 497 à 779 mm (mission 033) ; la pluie pèse 82 % de l'empreinte hydrique (Shapley, 033). On cherche si un produit à 1 km la rend plus juste. | journal 033, fiche 045 |
+| **Qui** | Dirk Karger (WSL, Suisse) et al. Modèle : Karger et al. 2017, *Sci. Data* 4:170122, doi 10.1038/sdata.2017.122. Pluie journalière : Karger, Wilson, Mahony, Zimmermann, Jetz 2021, *Sci. Data*, doi 10.1038/s41597-021-01084-6. But : données écologiques à 1 km sur toute la terre émergée. Pas un produit d'observation : une **descente d'échelle d'ERA5** (reanalyse). | **vérifié** (pages `chelsa-climate.org/datasets/chelsa_daily` et `chelsa_monthly`, prépublication arXiv 2012.10108 lue en image, pp. 1-6) |
+| **Quoi** | CHELSA **V2.1**, jeux `CHELSA-daily` (pr au jour) et `CHELSA-monthly` (pr et pet au mois). Tableau 42.2. V1.2 (forçage ERA-Interim) : obsolète (EnviDat). CHELSA-W5E5 (ISIMIP, doi 10.48364/ISIMIP.836809.3) : tas, tasmin, tasmax, pr, rsds, 1979-2016, **pas de pet** ; non retenu, 2016 coupe la période IFN. | **vérifié** (deux pages CHELSA + EnviDat `chelsa-climatologies` + ESSD 15, 2445, 2023) |
+| **Comment** | Pluie journalière : précipitation ERA5 corrigée du biais mensuel par GPCC (grille 0,25°, correction de sous-captation de Beck et al. 2020), puis répartie à 30 secondes d'arc par un indice d'exposition au vent (vent 10 m, hauteur de couche limite, versant au vent / sous le vent, jusqu'à 75 km) et par la fréquence nuageuse MODIS. ETP mensuelle : **Penman-Monteith** (page CHELSA-monthly) ; paramétrage détaillé **à vérifier** (PDF technique non lisible par l'outil). | **vérifié** (arXiv 2012.10108, § Methods ; page monthly) |
+| **Où** | Monde ; maille de **30 secondes d'arc** (1/120° ≈ 0,0083°, soit environ 0,93 km nord-sud et 0,62 km est-ouest à 48° N : calcul, non lu dans un fichier). **Système : WGS84 géographique (EPSG:4326) à vérifier** sur un fichier (`gdalinfo`) ; reprojection en EPSG:2154 dès l'import, comme GBIF (CLAUDE.md). Les pages CHELSA donnent seulement « kilometer-scale ». | résolution **vérifiée** (arXiv et ESSD) ; CRS **à vérifier** |
+| **Quand** | Pas de temps et période : tableau 42.2. Le produit daily est **annoncé 1941-01-01 à 2025-08-29** (page CHELSA) mais le **seau ne contient du pr journalier que de 1941 à 2019** (listing du 2026-11-21) : écart noté en 42.2. | **vérifié** par deux sources qui divergent |
+| **Combien** | Précision : 42.4. Volume : 42.3. Licence : **CC0 1.0** (pages `chelsa_daily`, `chelsa_monthly`, EnviDat). | **vérifié** (trois pages concordent) |
+
+### 42.2 Couverture réelle du seau (listing du 2026-11-21)
+
+Racine : `https://os.unil.cloud.switch.ch/chelsa02/` (seau S3 public, listing lisible ; la page de
+téléchargement `https://envicloud.wsl.ch/#/?bucket=https%3A%2F%2Fos.unil.cloud.switch.ch%2Fchelsa02%2F&prefix=chelsa%2Fglobal%2F`
+n'est qu'une interface de ce seau). Un fichier = une date, GeoTIFF **COG** (page CHELSA ; structure interne tuilée **à vérifier**).
+
+| Jeu | Variable | Motif de clé (lu dans le listing) | Couverture **présente** | Annonce de la page | Taille d'un fichier (monde) |
+|---|---|---|---|---|---|
+| daily | `pr` | `chelsa/global/daily/pr/AAAA/CHELSA_pr_JJ_MM_AAAA_V.2.1.tif` (ex. `CHELSA_pr_31_12_1996_V.2.1.tif`, **jour puis mois**) | **1941-01-01 à 2019-12-31** (dossiers 2020 à 2025 vides ; `.../2019/CHELSA_pr_31_12_2019_V.2.1.tif` existe) | 1941-01-01 à 2025-08-29, « active (incomplete) » | 78 à 103 Mo (1996 : 78-85 ; 2019 : 86-103) |
+| daily | `prec` (ERA5 **non** corrigé) | `daily/prec/` | présent (non listé en détail) | « ne pas mélanger avec pr » | non lu |
+| daily | **`pet`** | **absent** : les 12 dossiers de `chelsa/global/daily/` sont `clt hurs pr prec ps rsds sfcWind tas tasmax tasmin tz we` | **aucune ETP au jour** | n'en annonce pas | |
+| monthly | `pr` | `chelsa/global/monthly/pr/AAAA/CHELSA_pr_MM_AAAA_V.2.1.tif` | **1979-01 à 2021-12** (dossier 2022 vide ; décembre 2021 daté du 2025-09-05) | 1979-01-15 à 2021-12-15 | 145 à 226 Mo |
+| monthly | **`pet`** | `chelsa/global/monthly/pet/AAAA/CHELSA_pet_MM_AAAA_V.2.1.tif` | **1979-02 à 2019-04 seulement** (2019 : 4 fichiers de janvier à avril ; 2020 à 2025 vides ; 1979 sans janvier) | annoncée jusqu'à 2021-12 | 377 à 453 Mo |
+| climatologies | `pr`, `pet` | `chelsa/global/climatologies/pr/1981-2010/CHELSA_pr_MM_1981-2010_V.2.1.tif` | normales 1981-2010 (12 mois) | idem | pr mensuelle : 340 à 347 Mo |
+
+Écarts relevés entre sources (page CHELSA contre seau) : (1) daily `pr` : annonce jusqu'en 2025, seau jusqu'en 2019 ;
+(2) monthly `pet` : annonce jusqu'en 2021, seau jusqu'en avril 2019 ; (3) la prépublication de Karger et al. 2021
+écrit « for the years 2003 onward », la page CHELSA 1941 : la couverture avant 2003 est un prolongement de la
+V2.1 dont la validation n'est **pas lue** (**à vérifier**). Cause probable des écarts 1 et 2 : mise en ligne
+inachevée (« incomplete » sur la page) ; hypothèse, non vérifiée. **À refaire le jour de la mesure** : le seau peut avoir bougé.
+
+Unités (pages CHELSA) : daily `pr` en **kg m⁻² jour⁻¹** (= mm/jour, liquide + solide, corrigée GPCC) ; monthly `pr` et `pet`
+en **kg m⁻² mois⁻¹** (= mm/mois). **Facteur d'échelle et décalage : à vérifier** (la spécification CHELSA dit que
+l'échelle et le décalage sont stockés dans le GeoTIFF, GDAL 2.3 ou plus ; la valeur n'a pas été lue, le PDF
+`chelsa_file_specification.pdf` n'est pas lisible par l'outil). Le dev lit `gdalinfo` sur un fichier avant tout calcul
+(attendu : Scale/Offset non triviaux ; une pluie lue sans échelle serait fausse d'un facteur). Valeur de non-donnée : à vérifier.
+
+**Constat du relecteur (2026-11-21, `gdalinfo /vsicurl/`, GDAL 3.11.4) :** tous les fichiers lus sont en EPSG:4326
+(pixel 0,0083333°), COG en blocs de 512 × 512, DEFLATE, UInt16, **NoData 65535**. Échelles **différentes selon le jeu** :
+`pr` journalier 0,1 ; normales `pr` 1981-2010 0,1 ; `pet` mensuelle 0,01 ; **`pr` mensuel : aucune échelle, mm entiers**
+(contrôle à Gérardmer, 6,87 E ; 48,07 N, décembre 2019 : 132 en brut mensuel contre 1 327 × 0,1 = 132,7 mm en somme
+journalière). Ne jamais appliquer 0,1 au `pr` mensuel. GDAL avertit sur la définition d'EPSG:4326 du journalier :
+poser `GTIFF_SRS_SOURCE=EPSG`. Citations portées par les fichiers : EnviDat doi 10.16904/envidat.228.v2.1 (journalier,
+pr corrigé par GPCC Full Data Monthly V2022) et doi 10.16904/envidat.686 (mensuel), pour `SOURCES.md`.
+Emprise GRECO D en pixels : environ 229 × 282 (ou 188 × 343 selon l'orientation), et non 190 × 290.
+
+Fenêtre du jour : `tasmax` et `tasmin` de CHELSA-daily sont calculés de 06:00 UTC à 06:00 UTC le lendemain (page
+CHELSA) ; celle de `pr` **n'est pas donnée** (**à vérifier**). Le pluviomètre Météo-France (RR) va de 06:00 UTC du jour J à 06:00 UTC
+de J+1 (descriptif des champs, `Q_descriptif_champs_RR-T-Vent.csv`). La fenêtre du jour SAFRAN n'est **pas relue** ici (**à vérifier** ;
+§ 23 ne la donne pas). Un décalage de fenêtre se verrait sur les totaux journaliers, pas sur les cumuls mensuels.
+
+### 42.3 Volume à télécharger
+
+| Quoi | Calcul | Ordre de grandeur |
+|---|---|---|
+| Fichiers entiers, `pr` journalier 1996-2019 | 24 ans, 8 766 fichiers × 78 à 103 Mo | **≈ 0,7 à 0,9 To** : à ne pas faire |
+| Fichiers entiers, `pr` mensuel 1996-2021 | 312 fichiers × 145 à 226 Mo | ≈ 55 à 65 Go |
+| Fichiers entiers, `pet` mensuel 1996-2019-04 | 280 fichiers × 377 à 453 Mo | ≈ 110 à 125 Go |
+| **Lecture fenêtrée d'un COG** (GDAL `/vsicurl/`, un fenêtrage par fichier) | emprise D11 : environ 18 × 26 pixels (15 km + 700 m de marge) ; GRECO D avec la marge de 12 km de § 37.1 (175 × 213 km) : environ 190 × 290 pixels ; 8 766 jours | quelques centaines de Ko par fichier au plus ; 8 766 requêtes par couche : **temps et réussite non mesurés, à vérifier** (le tuilage COG n'est lu nulle part) |
+
+La lecture fenêtrée est l'option raisonnable ; elle repose sur le COG annoncé par les pages CHELSA, **non testé**.
+Option sans fenêtrage : les 12 normales mensuelles 1981-2010 (§ 42.6, option C), ≈ 4 Go.
+
+### 42.4 Biais connus de la pluie CHELSA en montagne
+
+Aucune évaluation de la pluie CHELSA contre les pluviomètres **en France ni dans les Vosges** n'a été trouvée : c'est
+ce que la mission 045 mesurera. Éléments publiés (deux sources indépendantes de CHELSA lui-même) :
+
+| Source | Zone, référence | Constat |
+|---|---|---|
+| Karger et al. 2021 (CHELSA-EarthEnv, arXiv 2012.10108, p. 1 et 3) | global ; auteurs de CHELSA | la pluie ERA5 a un « biais considérable, plus fort en altitude » ; corrigé par GPCC (maille 0,25°, mailles à postes seulement, interpolé ailleurs). Annonce une amélioration « spatiale » en terrain complexe ; chiffres de validation **non lus** (**à vérifier**). |
+| HESS 29, 4153, 2025 (page `hess.copernicus.org/articles/29/4153/2025/`) | Suisse, 97 bassins, référence RhiresD (MétéoSuisse) ; CHELSA V2.1 comparé à ERA5, ERA5-Land, CERRA | pluie moyenne journalière **surestimée** par CHELSA (surtout en été) ; extrêmes (Rx1d, Rx5d, R99pTot) **sous-estimés** à toutes altitudes ; variabilité journalière, mensuelle et interannuelle **sous-estimée** ; jours de pluie mal représentés ; neige **surestimée jusqu'à 75 %** ; sécheresse de 2003 surestimée en intensité. Pas de dépendance nette du biais à l'altitude (été : plus fort au-dessus de 2 000 m et sous 1 000 m). Pas de pourcentage de biais lu pour CHELSA seul. |
+| ESSD 15, 2445, 2023 (CHELSA-W5E5, doi 10.5194/essd-15-2445-2023) | stations GHCN-D, global et Amérique du Nord | la descente d'échelle réduit généralement le biais, surtout en terrain complexe ; **rien de propre à l'Europe** lu. Concerne W5E5, pas la V2.1 daily. |
+
+Conséquence pour la mesure : le biais moyen est un signe attendu positif et la variabilité journalière trop faible ; le
+modèle hydrique dépend des **jours secs et des intensités** (BILJOU : interception, drainage) autant que du cumul. Un bon
+cumul annuel ne suffit pas à conclure : mesurer aussi la fréquence des jours > 1 mm et la variabilité mensuelle.
+Ces trois constats viennent d'un contexte suisse ; leur transfert aux Vosges est une hypothèse.
+
+### 42.5 Pluviomètres ouverts (Vosges, GRECO D)
+
+La GRECO D compte deux SER, D11 et D12 (§ 1) ; les départements qu'elle recoupe sont **à établir** par jointure spatiale
+(le 88 certainement ; 68, 67, 90, 70, 54, 57 probables, **à vérifier**).
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Juger CHELSA et SAFRAN contre la mesure, en relief et hors relief, avant tout gain de R². | fiche 045 |
+| **Qui** | **Météo-France**, réseau de climatologie de base (postes manuels, automatiques et postes complémentaires), contrôlé par un climatologue. But : climatologie d'État, pas la recherche. | **vérifié** (page du jeu) |
+| **Quoi** | « Données climatologiques de base - quotidiennes », jeu `6569b51ae64326786e4e8e1a`, `https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes`. Champ **`RR`** : précipitation sur 24 h, en mm au dixième, de 06 h UTC du jour J à 06 h UTC de J+1, **valeur de J+1 attribuée à J** ; **`QRR`** : code qualité de `RR` (nom non défini dans le descriptif ; 9 filtré, 0 protégé validé par climatologue, 1 validé, 2 douteux). Jeu **voisin** : « stations complémentaires » (`.../donnees-climatologiques-de-base-quotidiennes-stations-complementaires`), **non examiné** (**piste**). Autre jeu **piste** : « Données changement climatique - SQR » (`6569b00fe24fc9e1e482f74e`, séries de référence). | **vérifié** (API data.gouv.fr, descriptif `Q_descriptif_champs_RR-T-Vent.csv`) |
+| **Comment** | Pluviomètre au sol, relevé par poste. La sous-captation de la neige et du vent n'est pas corrigée dans `RR` (comportement général des pluviomètres ; le jeu ne l'écrit pas, **à vérifier**). | partiel |
+| **Où** | Un fichier par **département** et par période. Pour le 88 : `https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/QUOT/Q_88_previous-1950-2024_RR-T-Vent.csv.gz` (7,36 Mo ; 7 357 568 octets) et `.../Q_88_latest-2025-2026_RR-T-Vent.csv.gz` (0,40 Mo) ; avant 1949 : `.../Q_88_avant-1949_RR-T-Vent.csv.gz` (3,06 Mo). Motif : `Q_<NN>_<avant-1949 | previous-1950-2024 | latest-2025-2026>_<RR-T-Vent | autres-parametres>.csv.gz`. Champs de position : `NUM_POSTE` (8 chiffres), `NOM_USUEL`, `LAT`, `LON` (degrés, **millionièmes de degré**), `ALTI` (m, base de l'abri ou du pluviomètre). | **vérifié** (liste des ressources de l'API ; 4 fichiers du 88 lus par leur nom et taille ; contenu non ouvert) |
+| **Quand** | Période : 1950-2024 + 2025-2026 (avant 1949 en plus). Pas de temps : **journalier**. Mise à jour : 1950 à N-2 mensuelle, deux dernières années au jour le jour (page du jeu). Couvre **1996-2025** et la période de calcul du § 23. Une correction d'anomalie datée du 2026-06-15 est signalée (page du jeu). | **vérifié** (page du jeu) |
+| **Combien** | **Licence `lov2` (Licence Ouverte 2.0)**, mention « Source : Météo-France » (même licence que SAFRAN, § 23). **Écart :** la recherche web signale que des fiches station PDF (`FICHECLIM_88…pdf`) portent la mention « redistribution interdite sans accord de Météo-France » ; la métadonnée du jeu fait foi pour les fichiers du jeu, **à vérifier** avant de verser un extrait dans `inst/extdata` (CLAUDE.md : source, licence dans `SOURCES.md`). Coût : quelques fichiers de 0,4 à 8 Mo par département. | licence **vérifiée** sur la métadonnée, réserve notée |
+| **Nombre de postes** | **Non compté** : le décompte exige d'ouvrir les CSV (hors des outils de cette passe). Repères : la table `stations-meteo-france.csv` (jeu `67792c7d376ab98b62b5a83f`, lov2, extrait du 2025-01-04, 14 729 postes, `https://static.data.gouv.fr/resources/stations-meteo-france/20250104-124154/stations-meteo-france.csv`, 2 011 575 octets ; colonnes `id,name,long_name,named_place,station_type,basin,lon,lat,alt,start_date,end_date,is_open,is_public,department_id,is_daily,is_hourly,is_minutely`) donne, dans les seules lignes lues (fichier lu aux 5 % premiers, **partiel**), **10 postes d'`id` 88…** dont Gérardmer (666 m), Plainfaing (915 m), Colroy-la-Grande (540 m), Grandrupt (632 m), Gerbépal (619 m) ; ce n'est **pas un décompte** (les `-SPC` sont des postes du réseau de prévision des crues, présence d'un `RR` journalier non vérifiée). | **à vérifier** |
+| **Précision de localisation** | `LAT`/`LON` en millionièmes de degré : la **résolution du champ** est de l'ordre du décimètre ; l'**exactitude** de la position du poste n'est pas documentée dans les pages lues (**à vérifier**). Altitude `ALTI` en mètres. Les postes sont des **points mesurés, pas des placettes IFN** : l'extraction de la pluie CHELSA à ces points (large, 1 km) ne viole pas la règle des 700 m ; `loc_precision_m` de la table des postes : valeur **à fixer par le dev** (non inventée ici). | **à vérifier** |
+
+**Comptage à faire par le dev (mesure, avant tout calcul de biais) :** (1) lire `stations-meteo-france.csv` en entier ; (2) garder les postes dans la
+GRECO D (`D11`+`D12`, § 1) et dans l'emprise D11 + 10 km ; (3) pour chacun, compter les jours `RR` non vides de 1996-2019 dans
+`Q_<NN>_previous-1950-2024_RR-T-Vent.csv.gz` (`QRR` ≠ 2, jours manquants) ; (4) rendre le nombre de postes **utilisables** (≥ 10 ans, avec sa règle) et leur
+répartition par altitude. Vingt postes bien répartis sur la GRECO D sont un seuil de lisibilité, **valeur provisoire, sans source, à vérifier** (même
+statut que les 20 ancrages du § 41).
+
+### 42.6 Ce que BILJOU reçoit : pluie et ETP au jour
+
+| Besoin de BILJOU | CHELSA le fournit-il ? | Constat |
+|---|---|---|
+| Pluie au jour, au moins 10 ans dans 1996-2025 | **Oui, 24 ans : 1996-2019** (daily `pr`) ; 2020-2025 **non** | listing du 2026-11-21 ; chevauche 24 des 30 ans |
+| ETP au jour | **Non** : pas de `pet` dans `daily/` ; `pet` mensuelle seulement, 1979-02 à 2019-04 | listing ; la page CHELSA ne l'annonce pas au jour non plus |
+
+**Options (non tranchées), toutes gardent l'ETP de SAFRAN (Penman-Monteith, § 23) :**
+
+| Option | Principe | Période | Pour | Contre |
+|---|---|---|---|---|
+| **A** | Pluie journalière CHELSA `pr` + ETP journalière SAFRAN, même jour | 1996-2019 (24 ans) | la plus directe ; teste la pluie CHELSA telle quelle | 8 766 jours à lire par maille ; périodes de 1996-2019 contre 1996-2025 : à aligner pour comparer au R² actuel ; fenêtre du jour **à vérifier** ; jours de pluie de CHELSA mal représentés (§ 42.4) |
+| **B** | Pluie mensuelle CHELSA répartie selon les jours SAFRAN : par maille 1 km et par mois, `P_jour = P_SAFRAN_jour × (P_CHELSA_mois / P_SAFRAN_mois)` | 1996-2021 (26 ans, monthly `pr`) | garde la structure des jours de pluie de SAFRAN ; fenêtre du jour sans objet ; 312 fichiers seulement | si `P_SAFRAN_mois` = 0 ou très faible, le rapport explose : **règle de plafonnement à fixer** ; hérite de la sous-variabilité mensuelle de CHELSA ; coût de calcul : 1 km × 312 mois |
+| **C** | Facteur fixe par pixel : `normale CHELSA 1981-2010 / normale SAFRAN 1981-2010`, appliqué aux jours SAFRAN | tout 1996-2025 | 12 rasters ≈ 4 Go (ou fenêtrés), aucune dérive temporelle | n'apporte que la **structure spatiale moyenne** de la pluie, pas sa variabilité d'une année à l'autre |
+
+La comparaison utile contre les pluviomètres est faite **par mois et par jour** pour A, par mois pour B, en moyenne pour C : le plan de mesure
+choisit les options retenues, pas ce document.
+
+### 42.7 Récapitulatif des points « à vérifier »
+
+Facteur d'échelle, décalage et valeur de non-donnée des GeoTIFF CHELSA ; CRS réel ; tuilage COG et temps de la lecture fenêtrée ;
+fenêtre du jour de `pr` CHELSA et du jour SAFRAN ; validation de CHELSA daily avant 2003 ; seau incomplet (2020-2025, `pet` après 2019-04) à relire le jour
+de la mesure ; décompte des postes `RR` en GRECO D et dans l'emprise + 10 km ; exactitude de position des postes ; mention de non-redistribution
+des fiches station ; postes complémentaires ; seuil de 20 postes ; départements recoupés par la GRECO D ; méthode détaillée de la `pet` mensuelle.
+
+## 43. Stations azonales : couches alluviales, tourbeuses et d'éboulis (mission 053, 2026-11-22)
+
+- **Décision éclairée :** quelles couches ouvertes le `dev` de la mission 053 peut croiser avec la carte des
+  types de l'emprise D11 (`1007000 6790000 1022000 6805000`, EPSG:2154) pour désigner directement les stations
+  alluviales, tourbeuses et d'éboulis, que les modèles à gradients ne voient pas (brief technique, étape 6,
+  `docs/brief-technique.md:105` et critère `:241`), et laquelle retenir par famille.
+- **Propriétaire :** Pascal (délégué à l'orchestrateur). **Rédigé par :** `acquereur`, mission 053, consulté le 2026-11-22.
+- **Outils de cette passe :** `WebFetch` (page convertie puis résumée par un petit modèle), `WebSearch`, lecture en
+  image de PDF enregistrés par l'outil. **Ni `curl`, ni R** dans la passe de l'acquéreur : les premières surfaces
+  (lecture de `lithologie_massif_test.csv`, sommes de `SURF` par le résumeur) ont été **remplacées par les recalculs `sf`
+  du relecteur** (voir ci-dessous). Les décomptes `numberMatched` sont ceux du serveur.
+- **Reprise du 2026-11-22 (relecture).** Surfaces **recalculées avec `sf`** par le relecteur, à partir de
+  `data/cache/bdcharm/GEO050K_HARM_0{67,68,88}.zip` (couche `S_FGEOL_2154`) et du WFS ZDH ; scripts dans
+  `/tmp/claude-1000/-home-pascal-dev-sylvostation/4785dffe-232f-4569-9563-5d88e9fb9d46/scratchpad/` : `recalc.R`, `zdh.R`, `ov.R`, `tourbe.R`, `eb.R`.
+  Ces chiffres remplacent ceux lus dans `lithologie_massif_test.csv` et les sommes non découpées de la ZDH (`SURF` est en m² : aire `sf` = 0,9986 × `SURF`).
+- **Règle des 700 m :** ces couches sont des polygones cartographiés, pas des placettes IFN. Les croiser avec la
+  **carte** est permis ; avec les placettes IFN, non (CLAUDE.md).
+
+### 43.1 Constat d'ensemble
+
+| Famille | Couche qui désigne directement | Présence mesurée dans l'emprise D11 | Verdict |
+|---|---|---|---|
+| Alluviale | BD Charm-50, notations des alluvions ; ZDH CIGAL classe 1.1 ; zones inondables DDT 68 | BD Charm (recalcul `sf`) : alluvions `F*` **10,924 km²**, dont fonds de vallée **6,728 km²** ; ZDH 1.1 découpée : **6,376 km²** | **présente dans la BD Charm ; la ZDH 1.1 ne la contrôle pas (couches presque disjointes, § 43.2)** |
+| Tourbeuse | BD Charm-50 `Tz` ; ZDH CIGAL classe 3.1 « Tourbières à sphaignes » | **BD Charm : aucune notation de tourbe dans l'emprise** (recalcul `sf`, `tourbe.R`) ; **ZDH : aucun polygone 3.1** (classes vues : 1.1, 1.2, 2.1, 3.2, 4.1, 5.1, 6.1) | **vide dans l'emprise, par deux sources indépendantes** |
+| Éboulis | BD Charm-50 `E` (et `JA`) ; OCS GE `CS1.2.1.2` (à vérifier) | BD Charm (recalcul `sf`) : `E` **1,175 km²** (7 polygones), `Cp` 1,052, `CFz` 0,335 ; `JA` absente | **présente, petite, une seule source vérifiée** |
+
+L'emprise est à **97,5 % dans le Haut-Rhin** (219,302 km² sur 225, § 5) : la couche alsacienne ZDH la couvre ; 067 (3,93 km²)
+et 088 (1,77 km²) sont marginaux.
+
+### 43.2 Alluviale
+
+**BD Charm-50 (BRGM), notations des alluvions : source principale.**
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Désigner les fonds de vallée soumis à la nappe alluviale et aux crues. | fiche 053 |
+| **Qui** | BRGM, harmonisation des cartes à 1/50 000 par département (BRGM/RP-56029-FR, Haut-Rhin, février 2008 ; BRGM/RP-56439-FR, Vosges, juin 2008, **non lu**). But : une légende unique par département. | **vérifié** (couverture et sommaire du PDF 068 lus en image) |
+| **Quoi** | Table `S_FGEOL`, champs `NOTATION`, `DESCR` (§ 5). Notations du Haut-Rhin (Tableau 3, pp. 25-28) : `Fz` « Alluvions actuelles à subactuelles indifférenciées (Holocène) », `Fz3R` rhénanes, `FzI` limons de débordement de l'Ill, `Fz3V` « Alluvions récentes des rivières vosgiennes » (Holocène), `Fy-zV` « Alluvions vosgiennes de fond de vallée (Weichsélien à Holocène) », `Fy-z1R` Rhin, `Fy-zI` Ill, `FyR` basse terrasse rhénane, `FyV` « basses terrasses des vallées vosgiennes (Weichsélien) », `Fy` basses terrasses mixtes ; plus anciennes : `Fx`, `FwR`, `FwV`, `Fv-wV`, `FvR`, `FvV`, `F` ; cônes : `FJy-z` « Cônes alluviaux », `FJy`, `FJx-y`, `FJx`, `FJw`, `FJ`, `FJG` ; fluvio-glaciaire `FGy`, `FGx`. | **vérifié** (Haut-Rhin) ; Vosges et Bas-Rhin : mêmes familles de notations vues dans `lithologie_notations.csv`, **légende 088 non lue** |
+| **Comment** | Compilation et harmonisation des cartes géologiques de terrain, polygones de formation. | vérifié |
+| **Où** | 3 départements pour D11 (067, 068, 088) ; 7 pour la GRECO D (54, 57, 67, 68, 70, 88, 90, § 40). | **vérifié** (§ 5, § 40) |
+| **Quand** | Cartes levées à des époques différentes, harmonisées en 2008 ; fichiers de 2019 (§ 5). | vérifié |
+| **Combien** | Échelle 1/50 000 ; **licence : `notspecified` sur data.gouv.fr, mais métadonnée « Aucune condition ne s'applique / Données ouvertes »** (§ 5). Accès : fichier par département `https://infoterre.brgm.fr/telechargements/BDCharm50/GEO050K_HARM_0DD.zip` (14,6 à 36,8 Mo, § 5) ; **site InfoTerre fermé depuis le 2026-10-21, URL susceptible de changer** (§ 5) ; **relevé du relecteur : le portail affiche « momentanément indisponible » avec un « rétablissement partiel » le 17/11, et le zip du 068 répond pourtant 200**. Les 7 archives sont **déjà dans `data/cache/bdcharm/`** : l'accès ne bloque pas la mesure. | licence : **écart noté** ; accès futur à surveiller |
+
+Surfaces dans l'emprise, **recalculées avec `sf` par le relecteur** (`recalc.R`, couche `S_FGEOL_2154` des archives 067, 068, 088) :
+alluvions `F*` **10,924 km²** (dont, d'après la lecture du fichier du dépôt `lithologie_massif_test.csv`, `Fy-zV` 4,652 ; `FJy` 2,423 ; `FyV` 1,992 ; `FGy` 0,833 ; `FGx` 0,370 ;
+`FJx` 0,255 ; `FJw` 0,093 ; `Fx` 0,081 ; `Fz3V` 0,076 ; `F` 0,058 ; `FJ` 0,045 ; `FJG` 0,035, première lecture non recalculée par notation) ; fonds de vallée actuel
+ou basse terrasse (`Fy-zV`, `FyV`, `Fz3V`) : **6,728 km² (2,99 %)**. **Le choix de ce qui est « alluvial azonal »** (fond de vallée seul, ou aussi terrasses,
+cônes, fluvio-glaciaire) **est une question de sens**, laissée à la mesure du dev et à l'orchestrateur : la classe `alluvions` de la table
+lithologique (§ 40) réunit déjà tout cela.
+
+**ZDH CIGAL, classe 1.1 « Forêts et fourrés humides » : couche voisine, qui ne contrôle pas les alluvions (voir § 43.3 pour la fiche complète).** Le guide
+méthodologique range les « Forêts alluviales » (habitat 91E0) dans la classe 1.1 (p. 8). Dans l'emprise : 267 polygones, **6,376 km² une fois découpée**
+(`zdh.R` ; `SURF` est en m², aire `sf` = 0,9986 × `SURF` ; la valeur d'environ 7,1 km² de la première version venait de polygones entiers non découpés). La classe 1.2
+« Boisements linéaires humides » (172 polygones) est une **bande tampon de 10 m** autour des tronçons de la BD TOPO
+(guide, p. 44) : **un artefact de méthode, pas une observation de ripisylve**.
+
+**Écart relevé : les deux couches sont presque disjointes** (recouvrement recalculé, `ov.R`). ZDH 1.1 ∩ fonds de vallée BD Charm : **0,30 km²** (Jaccard 0,024) ; seuls
+**4,7 %** de la ZDH 1.1 tombent dans ces fonds. Avec l'ensemble des alluvions `F*` : Jaccard 0,028 ; même avec une marge de 250 m autour des `F*`, elles ne couvrent que **22 %** de la
+ZDH 1.1. **La ZDH 1.1 ne contrôle donc pas les alluvions de la BD Charm** : ce sont deux couches de nature différente (substrat alluvial cartographié contre végétation humide photo-interprétée
+en 2001-2008). **Question ouverte :** la ZDH 1.1 désigne-t-elle d'autres lieux humides, par exemple des forêts humides de versant ou de bas de pente ? Ni la surface ni le guide ne le disent ; à regarder sur le terrain et par la mesure du dev.
+
+**Zones inondables.** Jeu « Zones inondables en dehors des zones réglementaires des PPRI dans le Haut-Rhin » (DDT 68, `lov2`,
+`https://www.data.gouv.fr/datasets/zones-inondables-en-dehors-des-zones-reglementaires-des-ppri-dans-le-haut-rhin`, couche
+`N_INOND_HORSPPRI_ZINF_S_068` selon une page de recherche, **à vérifier**) : « zones enveloppes de toutes les crues connues, par modélisation
+ou par constat » ; provenance `Scan 25` ; échelle **non fournie** ; emprise EPSG:2154. **Écarts : (1) il exclut les zones des PPRI**, donc seul il rate
+les lits majeurs réglementés ; la couche PPRI du 068 n'a pas été trouvée (celle du 067 existe : `n_inond_ppri_zinf_s_067`) ; **(2) data.gouv.fr l'a archivé le
+2025-03-06 (« not-on-remote »)**, modifié le 2025-02-20 : accès WFS/Atom à revérifier avant tout code.** Côté Lorraine (088, 1,77 km²
+de l'emprise) : « Surfaces inondables par méthode hydrogéomorphologique » (DREAL Grand Est, `lov2`, échelle 1/250 000 déclarée, précision par objet dans les attributs,
+`https://www.data.gouv.fr/datasets/surfaces-inondables-etablies-par-methodes-hydrogeomorphologiques-en-lorraine-et-sur-la-circonscription-administrative-de-bassin-rhin-meuse-1`, Atom shapefile) :
+couvre le 088 mais pas l'Alsace ; **trop grossier** (1/250 000) pour l'emprise.
+
+**SER alluviales (IGN).** `ser_ar_l93.zip` (§ 1) : 5 SER `L1` à `L5`, 1 048 polygones, 1/200 000, mise à jour 03/2011 ; **`L2` « Vallées du bassin Rhin-Meuse »
+recoupe l'emprise sur 2,437 km²** (§ 1). Mêmes deux sources que le § 1 (page IFN, métadonnée ISO) ; autre jeu data.gouv.fr en WMTS
+(`LANDCOVER.SYLVOECOREGIONS.ALLUVIUM`, `lov2`, image seulement). **Trop grossière** pour désigner des stations (1/200 000) : un
+contexte, pas un masque.
+
+**Recommandation alluviale.** Masque **BD Charm-50** (notations ci-dessus, déjà lues par le pipeline, licence « aucune condition »), **seule couche alluviale** retenue. La ZDH 1.1 n'est **pas** un contrôle (couches presque disjointes, ci-dessus) : à traiter comme une famille
+« forêts humides » distincte, dont la règle (classe, annotation ou rien) est à trancher par la mesure. Zones inondables : à n'utiliser qu'après revérification de l'accès ; SER alluviales : seulement en contexte.
+
+### 43.3 Tourbeuse (et zones humides)
+
+**Constat : dans l'emprise D11, les deux sources qui nomment la tourbe n'en montrent pas.**
+
+| Source | Ce qu'elle nomme | Dans l'emprise |
+|---|---|---|
+| BD Charm-50 `Tz` « Alluvions tourbeuses et tourbes (Weichsélien à actuel) » (Haut-Rhin, Tableau 3, p. 25, code 3) | tourbe | **aucune notation de tourbe** (`Tz`, `T`, `Tx-y`) dans l'emprise (94 notations ; recalcul `tourbe.R`) |
+| Autres départements de la GRECO D, tables DBF (relevé du relecteur) | tourbe | 088 : `Tz` et `Tx-y` « Dépôts tourbeux du Pléistocène moyen à supérieur » ; 070 : `T` « Tourbes et alluvions tourbeuses récentes » ; 090 : `T` « Tourbe » ; 057 : `Tz` « Dépôts tourbeux récents » (pas dans l'emprise) |
+| ZDH CIGAL, classe 3.1 « Tourbières à sphaignes » | tourbière | **0 polygone** sur 781 (classes présentes : 1.1 ×267, 1.2 ×172, 2.1 ×223, 3.2 ×27, 4.1 ×4, 5.1 ×8, 6.1 ×80 ; page par page, total 781 = `numberMatched`) |
+
+Deux sources produites par des procédés différents (géologue de terrain contre photo-interprétation d'images 2001-2008) concordent. **Ce n'est
+pas une preuve d'absence de tourbe** : les petites tourbières de versant sous le seuil de collecte (ZDH : 0,2 ha, p. 43) ou sous l'échelle du 1/50 000
+peuvent manquer des deux. À noter : la ZDH classe 3.2 « Roselières, cariçaies, mégaphorbiaies » (27 polygones, **0,158 km²** découpée, `zdh.R`), un
+proxy de marais, pas de tourbe.
+
+**Écart de nomenclature interne.** `Tx-y` (088, « Dépôts tourbeux ») est classée `non_classe / laisse` dans `inst/extdata/lithologie_notations.csv` (§ 40), alors que son
+libellé BRGM est une tourbe. **Reclassement non tranché ici : à faire par le dev.** La question du § 43.7 sur `Tx-y` est tranchée par le DBF : c'est une tourbe.
+
+**ZDH CIGAL (« BdZDH2008-CIGAL ») : source principale des zones humides alsaciennes.**
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Désigner zones humides et tourbières de l'emprise (et du reste de l'Alsace). | fiche 053 |
+| **Qui** | Cartographie : CIGAL (Coopération pour l'Information Géographique en Alsace), réalisée par Memoris (« Guide méthodologique », mars 2011) ; publiée par la **DDT 68**. But : repérer les « zones à dominante humide », **pas une délimitation réglementaire** (guide, p. 4 : impossible de certifier à 100 % sans relevé de terrain). | **vérifié** (guide lu en image, pp. 1-10, 42-44, 54-55) |
+| **Quoi** | Polygones ; nomenclature niveau 3 : 1.1 Forêts et fourrés humides, 1.2 Boisements linéaires humides, 2.1 Prairies humides, 3.1 Tourbières à sphaignes, 3.2 Roselières, cariçaies, mégaphorbiaies, 4.1 Eaux courantes, 4.2 Plans d'eau, 4.3 Annexes hydrauliques, 5.1 Terres arables, 6.1 Territoires artificialisés (guide, p. 43 ; « landes humides » supprimée). Champs WFS : `ID, CODE_CLASS, CLASS_N2, CLASS_N3, SURF, PERIMETRE, COMMENT, FIAB_GEOM, FIAB_THEME` (`DescribeFeatureType`, couche `ms:L_CIGAL_ZDH_068`). `FIAB_GEOM` : 1 bon, 2 moyen, 3 mauvais, 4 zones tirées de la BD Sol ARAA (guide, p. 54) ; seul `1` vu sur 349 polygones lus. | **vérifié** (champs) ; sommes de `SURF` : **à vérifier** |
+| **Comment** | Photo-interprétation assistée par ordinateur de la BD Ortho IGN (2007 Alsace ; 2004 Vosges du Nord ; **2001-2003 Ballons des Vosges**) et de SPOT5 (2007-2008), masques de facteurs (inventaires de zones humides, BD Sol ARAA, Natura 2000, ZNIEFF). | **vérifié** |
+| **Où** | Région Alsace et parcs naturels des Vosges du Nord et des Ballons des Vosges ; boîte WGS84 6,82-7,65 E, 47,41-48,32 N ; Lambert-93 (service) . **Le Bas-Rhin et la Moselle** : la boîte monte à 48,32 N, **couverture exacte du 067 non vérifiée** ; **copie régionale DataGrandEst sur data.gouv.fr, id `67e3454d072f32777a388bdc`, « BdZDH2008-CIGAL-V1 - Alsace »** (relevé du relecteur) : sa licence est marquée `notspecified`, mais le PDF de la Licence Ouverte Etalab est publié parmi ses ressources : **écart noté**, la licence retenue reste la Licence Ouverte 2.0 de la fiche DDT 68 ; D12 (« Collines périvosgiennes et Warndt ») : **à vérifier**. | emprise D11 : **vérifié** (781 polygones) |
+| **Quand** | Images de 2001 à 2008 ; guide de mars 2011 ; fichiers mis à jour le 2025-01-21 (dernière moisson du catalogue : 2026-11-22). **Donnée vieille de 18 à 25 ans selon le secteur.** | vérifié |
+| **Combien** | Échelle de restitution **1/10 000** (interprétation à 1/5 000-1/7 500, guide p. 43) ; unité minimale 0,2 ha (0,5 ha pour forêts et terres arables) ; largeur minimale des linéaires 12 m. **Licence : Licence Ouverte 2.0 (`lov2`)**, citer la DDT du Haut-Rhin et la date de mise à jour. Accès : **WFS** `https://ogc.geo-ide.developpement-durable.gouv.fr/wxs?map=/opt/data/stack/mapfiles/1.4/org_38078/8a70cc31-d121-42fd-ade3-40804142879e.internet.map&SERVICE=WFS&REQUEST=GetCapabilities` (WFS 2.0.0, couche `ms:L_CIGAL_ZDH_068`, sortie **GML seulement** ; pagination `STARTINDEX` : lue ; **781 objets dans la boîte de l'emprise**) ; téléchargement Atom shapefile (id `8a70cc31-d121-42fd-ade3-40804142879e`), taille **non indiquée**. | **vérifié** (licence, accès, décompte) |
+
+**Milieux potentiellement humides, MPH (INRA / Agrocampus Ouest, 2014) : enveloppe nationale, pas un inventaire.**
+Raster GeoTIFF **50 m**, 22 941 × 21 321 pixels, EPSG:2154, métropole ; trois classes de probabilité « assez forte, forte, très forte » (valeurs numériques
+des pixels **non lues**) ; échelle d'usage **1/100 000** (notice, p. 2) ; modélisation par indice topographique et enveloppes d'inondation, sans tenir compte du drainage ni de
+l'occupation du sol ; « les zones karstiques, les plateaux et les zones humides de pente restent difficiles à caractériser » (notice, p. 2),
+**ce qui vise le relief vosgien**. Publié le 2014-10 (page) ; métadonnée PIGMA du 2021-06-24 ; téléchargement `https://geosas.fr/metadata/download/MPH_FR.tif`
+(taille non indiquée). **Écart de licence :** la métadonnée PIGMA donne Licence Ouverte (Etalab), mention « Source : UMR 1069 SAS INRAE - Agrocampus Ouest / US 1106 InfoSol INRAE » ; la page
+GeoSAS et la page du Pôle Lagunes **ne donnent aucune licence** ; la copie dérivée sur data.gouv.fr est `notspecified`. **Licence ouverte retenue sur la foi de PIGMA, à vérifier** avant versement dans `inst/extdata`
+(rien ne doit y entrer sans licence nommée). Validation par région hydro-écologique : notice pp. 36-39, **non lue**.
+Elle ne désigne **pas** la tourbe : au mieux, un indice de zone humide potentielle, utile pour la GRECO D hors Alsace.
+
+**Autres couches examinées.**
+
+| Couche | Constat | Retenue ? |
+|---|---|---|
+| Inventaire des tourbières d'Alsace 2006-2009 (Conservatoire des Sites Alsaciens, fiche du Pôle-relais tourbières, novembre 2009 : 89 tourbières, 5 176 ha) | fiche publiée ; **aucune couche SIG ouverte trouvée** ; fiche lorraine 2009 jumelle | non (non ouverte) ; piste : demander au CSA |
+| Atlas des tourbières de 1949, numérisé (dat@UBFC, 2021) | **images géoréférencées (TIFF)**, pas de polygones ; licence non lue | non |
+| Zones humides remarquables du SDAGE Rhin-Meuse 2016-2021 (data.gouv.fr) | jeu **linéaire**, périmètres issus d'inventaires départementaux et de ZNIEFF ; non examiné en détail | piste, **à vérifier** pour le 088 |
+| Inventaire des zones humides remarquables du Bas-Rhin (1995) | ancien, sur geo.data.gouv.fr (plateforme « plus maintenue ») | non |
+| Corine Land Cover 2018 (classe 412 « Tourbières ») | maille de 25 ha, précision de position 100 m (data.gouv.fr, licence `other-at` : source à citer, financement UE à mentionner) ; **non examiné en emprise** | non pour l'emprise (trop grossier pour des tourbières de 1 à 15 ha) ; **à vérifier** pour la GRECO D |
+| ZNIEFF / habitats Natura 2000 (INPN) | l'hôte `inpn.mnhn.fr` était refusé dans la session du 2026-11-16 (en-tête du document ; non retesté ici) ; non lus | piste |
+
+**Recommandation tourbeuse.** Garder la famille dans le code, alimentée par les notations de tourbe de la BD Charm (**`Tz`, `T` et `Tx-y`** : 088 `Tz` et `Tx-y`, 070 `T`, 090 `T`, 057 `Tz`) **et** la classe ZDH 3.1, mais **annoncer qu'elle est vide en D11** : la
+mesure du dev chiffrera 0 km², et le brief (critère `:241`, « justifié comme station azonale ») ne pourra pas s'y appuyer sur cette emprise. Pour les zones humides au
+sens large : **ZDH 1.1 + 2.1 + 3.2** (Alsace), **MPH** hors Alsace. Aucune couche ouverte de **polygones de tourbières** n'a été trouvée pour les Vosges lorraines.
+
+### 43.4 Éboulis
+
+| Question | Réponse | État / source |
+|---|---|---|
+| **Pourquoi** | Désigner les stations de sol instable, rocheux et peu évolué que ni le climat ni le relief lissé ne captent. | fiche 053 |
+| **Qui** | BRGM (même table que § 43.2). | vérifié |
+| **Quoi** | `E` « Eboulis, cryoclastes et éboulis assistés avec éventuellement, indication de la formation éboulée (Pléistocène à Holocène) » (Haut-Rhin, Tableau 3, p. 28, code 51) ; `JA` « Ancien cône d'avalanche » (code 50) ; `Cp` « Dépôts soliflués » ; `CFz` « Colluvions de fonds de vallons et vallées » ; `C` colluvions indifférenciées. **Seules `E` (et à la rigueur `JA`) désignent des éboulis ; `Cp`, `CFz`, `C` sont des dépôts de pente** (classés `colluvions_eboulis` par la règle 8 et 9.2, § 40, ce qui **mélange** les deux). | **vérifié** (Haut-Rhin) |
+| **Où / Combien** | Dans l'emprise, **recalcul `sf`** (`eb.R`) : **`E` 1,175 km², 7 polygones** ; `Cp` 1,052 ; `CFz` 0,335 ; `JA` absente (la GRECO D en porte une en 68 et en 88, `lithologie_notations.csv` : `JA`, `JAy-z`, `GPx-y`). La classe `colluvions_eboulis` seule : 2,56 km² (1,14 %, lecture du fichier du dépôt, non recalculée). Échelle 1/50 000 ; licence et accès : voir § 43.2. | **vérifié** (`sf`) |
+
+**`E` ne veut pas dire la même chose partout** (relevé du relecteur, DBF de la GRECO D). Dans le 054 et le 057, `E` désigne « éboulis, colluvions » mêlés ; il existe aussi `E-GP` (054) et
+`GEx-y` (088, complexe éboulis-moraines). **Dans D11, la description de `E` est la même dans le 067 et le 068** (« Eboulis, cryoclastes et éboulis assistés… »). Le masque `E` vaut donc tel quel en D11,
+mais **pas sans relecture des descriptions** sur le reste de la GRECO D.
+
+**BD TOPO (IGN), `detail_orographique` : pas de polygones d'éboulis.** Couche de **points** (`DescribeFeatureType` : `nature`, `nature_detaillee`,
+`precision_planimetrique`, géométrie `PointPropertyType`). Dans la boîte de l'emprise : 120 points (décompte du serveur), dont 51 de nature `Rochers` ; 50 de
+détail « Bloc rocheux isolé » ; **aucune nature « éboulis »** vue (répartition lue par le résumeur, **à vérifier**) ; précision planimétrique de 2,5 à 30 m. Le seul objet utile est le bloc isolé, pas la
+nappe d'éboulis. La classe `zone_de_vegetation` n'a pas de valeur d'éboulis dans les documents lus (liste complète des valeurs **non lue**, **à vérifier**). BD Forêt V2 : pas de classe d'éboulis (liste des 21 `code_tfv` de l'emprise, § 4).
+
+**OCS GE (IGN) : candidate à vérifier.** Nomenclature de couverture : `CS1.2.1.2` « Pierres (galets, éboulis…) » et `CS1.2.1.3` « Rochers (falaises, chaos rocheux…) » sous
+`CS1.2.1` « Sols nus » (relevé dans une page de recherche, **document officiel non ouvert**, **à vérifier**). Couches de la Géoplateforme nommées `OCSGE.COUVERTURE.2021-2023`, `OCSGE.COUVERTURE.2017-2020`,
+`OCSGE.COUVERTURE.2024-2026`, etc. (jeu data.gouv.fr « OCS GE », IGN, `lov2`, 26 ressources, modifié le 2026-10-22 ; **millésime 2024-2026 existe** dans les titres de ressources). **Non vérifié : présence du 067, 068, 088 dans ces millésimes ; accès WFS** (une requête WFS sur
+`OCSGE.COUVERTURE.2021-2023` a répondu 400, nom de couche WFS **inconnu** ; le chemin de téléchargement `geoservices.ign.fr/ocsge` redirige vers `cartes.gouv.fr`). Seuil de collecte et précision de
+position : **non lus**.
+
+**Recommandation éboulis.** Masque **BD Charm-50 `E` (+ `JA`)**, séparé des dépôts de pente (`Cp`, `CFz`, `C`) que la classe actuelle `colluvions_eboulis` réunit.
+Surface (`sf`) : 1,175 km² dans l'emprise (0,5 %), donc **loin du seuil de 1 % de la surface forestière** du critère `:241`, sauf justification comme station azonale. Seconde source à
+tester : OCS GE `CS1.2.1.2` (si disponible) et un **indice LiDAR** déjà calculé par le pipeline (pente forte et rugosité), à comparer à `E`.
+
+### 43.5 Tableau des couches retenues, avec licence
+
+| Famille | Couche retenue | Producteur | Licence | Accès | Échelle / précision | Millésime |
+|---|---|---|---|---|---|---|
+| Alluviale | BD Charm-50, `Fz*`, `Fy-zV`, `FyV` (et terrasses, cônes selon règle) | BRGM | `notspecified` sur data.gouv.fr ; métadonnée « aucune condition ne s'applique » (§ 5) | téléchargement par département (InfoTerre, à revérifier) | 1/50 000 | 2008 (harmonisation), fichiers 2019 |
+| Forêts humides (**pas un contrôle alluvial**, 6,376 km² découpée) | ZDH CIGAL, classe 1.1 | DDT 68 / CIGAL | Licence Ouverte 2.0 (copie DataGrandEst `notspecified` : écart noté) | WFS `ms:L_CIGAL_ZDH_068`, Atom shapefile | 1/10 000 | 2001-2008 |
+| Tourbeuse | BD Charm-50 `Tz`, `T`, `Tx-y` ; ZDH classe 3.1 (**vides en D11**) | BRGM ; DDT 68 / CIGAL | idem | idem | idem | idem |
+| Zones humides (large) | ZDH 1.1, 2.1, 3.2 ; hors Alsace : MPH 50 m | DDT 68 / CIGAL ; INRAE-Agrocampus | Licence Ouverte 2.0 ; MPH : Etalab selon PIGMA, **à vérifier** | WFS ; `MPH_FR.tif` | 1/10 000 ; 1/100 000 | 2001-2008 ; 2014 |
+| Éboulis | BD Charm-50 `E` (+ `JA`) | BRGM | idem alluviale | idem | 1/50 000 | idem |
+| Éboulis (contrôle) | OCS GE `CS1.2.1.2` (**à vérifier**) ; indice LiDAR du pipeline | IGN | `lov2` (jeu data.gouv.fr) | à établir | à lire | 2021-2023 et 2024-2026 (à vérifier) |
+
+### 43.6 Écarts relevés entre sources
+
+1. **Alluvions contre ZDH 1.1 :** BD Charm (6,728 km² de fonds de vallée ; 10,924 km² pour `F*`) contre ZDH 1.1 (6,376 km² découpée) : **couches presque disjointes** (recouvrement 0,30 km², Jaccard 0,024 avec les fonds de vallée, 0,028 avec `F*` ; 22 % de la ZDH 1.1 à moins de 250 m de `F*` ; `ov.R`). La ZDH 1.1 ne contrôle pas les alluvions ; ce qu'elle désigne est une question ouverte.
+2. **Tourbe :** BD Charm et ZDH concordent sur l'absence dans l'emprise ; elles ne prouvent pas l'absence réelle (seuils de collecte). **`Tx-y` (088, « Dépôts tourbeux ») est `non_classe / laisse` dans `lithologie_notations.csv` (§ 40)** alors que son libellé BRGM est une tourbe : reclassement au dev.
+7. **Licence de la ZDH :** Licence Ouverte 2.0 sur la fiche DDT 68 ; `notspecified` sur la copie DataGrandEst (id `67e3454d072f32777a388bdc`), qui publie pourtant le PDF de la Licence Ouverte Etalab.
+8. **`E` de la BD Charm :** « éboulis » en D11 (067 et 068 identiques), mais « éboulis, colluvions » mêlés dans le 054 et le 057 ; `E-GP` (054), `GEx-y` (088).
+3. **Licence MPH :** PIGMA (Etalab) contre GeoSAS et Pôle Lagunes (aucune) contre data.gouv.fr dérivé (`notspecified`).
+4. **Licence BD Charm-50 :** `notspecified` (data.gouv.fr) contre « aucune condition ne s'applique » (métadonnée BRGM) ; déjà notée au § 5.
+5. **Zones inondables DDT 68 :** archivé sur data.gouv.fr depuis le 2025-03-06 alors que le service WFS répondait 200 ; et seulement hors PPRI.
+6. **Classe `colluvions_eboulis` de la table lithologique (§ 40)** réunit éboulis vrais et dépôts de pente : 2,56 km² dans l'emprise contre 1,175 km² pour `E` seule.
+
+### 43.7 Récapitulatif des points « à vérifier »
+
+Couverture de la ZDH hors Haut-Rhin (067 et D12 ; copie régionale DataGrandEst `67e3454d072f32777a388bdc` à examiner) ; légende BD Charm du 067 et du 088 non lue (**`Tx-y` est une tourbe : tranché par le DBF**) ; accès futur au téléchargement BD Charm
+(les 7 archives sont dans `data/cache/bdcharm/`, ne bloque pas la mesure) ; nature des lieux désignés par la ZDH 1.1 (forêts humides de versant ?) ; couche PPRI du 068 et état du WFS des zones inondables
+DDT 68 ; licence du MPH ; valeurs de pixel et validation du MPH ; présence et WFS de l'OCS GE en 67, 68, 88, définition de `CS1.2.1.2`, seuil de collecte ; valeurs de `zone_de_vegetation` de la BD TOPO ;
+couches ZNIEFF / habitats Natura 2000 de l'INPN (hôte refusé) ; couche SIG de l'inventaire des tourbières d'Alsace (CSA).
+
+### 43.8 Ce que le dev pourra mesurer ensuite
+
+1. Surfaces par famille **dans la forêt** (BD Forêt, § 4 ; 165,7 km²) : dans l'emprise elles sont déjà recalculées (§ 43, reprise).
+2. Types de la carte du run 048 recouverts par chaque famille (recouvrement `types.tif` contre masques).
+3. Recouvrement BD Charm alluvions contre `HAND`/MRVBF du § 28 ; ce que désigne la ZDH 1.1 (topographie, position de versant), puisqu'elle ne recoupe pas les alluvions.
+4. Dans quelle mesure `E` coïncide avec un indice LiDAR (pente, rugosité) : validation indirecte de la famille éboulis.
+5. Surface de la classe 3.1 et des notations de tourbe (`Tz`, `T`, `Tx-y`) sur la **GRECO D** (BD Charm des 7 départements) si l'orchestrateur veut la tourbe hors emprise ; reclassement de `Tx-y` dans la table lithologique.
+6. Effet sur la règle azonale : classe prenant le pas sur le type, ou type annoté (à proposer, mesures à l'appui).
+
+## 44. microclima, mesoclim, microclimf (I. Maclean) : descendre la météo SAFRAN de 8 km à 20 m (mission 057, 2026-11-23)
+
+- **Décision éclairée :** le `dev` de la mission 057 doit-il mesurer l'un de ces paquets pour remplacer la météo
+  par nœud de 1 km de `hydric_stress_grid` (marches de 1 km) et faire suivre le relief à la température, au
+  rayonnement et à l'ETP ; et lequel mesurer en premier.
+- **Propriétaire :** Pascal (délégué à l'orchestrateur). **Rédigé par :** `acquereur`, mission 057, consulté le 2026-11-23.
+- **Outils de cette passe :** `WebFetch` (page convertie puis résumée par un petit modèle : les signatures ci-dessous
+  viennent des fichiers `man/*.Rd` et `R/*.R` du dépôt, lus ainsi, **non recoupés par l'exécution**) et lecture directe
+  des fichiers de l'installation locale de microclimf. **Pas de R ni de shell** dans cette passe : la commande
+  `packageDescription` / `getNamespaceExports` n'a pas été lancée ; `DESCRIPTION`, `NAMESPACE` et `INDEX` ont été lus dans
+  `~/R/x86_64-pc-linux-gnu-library/4.6/microclimf/`. Le texte des pages d'aide installées (`help/*.rdb`) est binaire : non lu.
+- **Écart relevé entre sources (sur la version) :** `DESCRIPTION` du dépôt et de l'installation locale : **2.0.0** ;
+  un résumé de recherche web (préprint) parle de **0.2.0**. Non tranché : retenir 2.0.0 (deux lectures concordantes du fichier), 0.2.0 **à vérifier**.
+- **Écart relevé entre sources (sur le pas de temps de microclimf) :** `DESCRIPTION` annonce « the models can be run
+  either in hourly or in daily time-increments » et « an interpolation method to derive hourly estimates from daily data is also
+  included » ; mais le `NAMESPACE` (23 exports, identique au dépôt et à l'installation locale), l'`INDEX` local, les pages
+  `runpointmodel`, `runmicro`, `soiltemp` (« hourly »), `checkinputs` et la vignette ne montrent **ni mode journalier ni
+  interpolation jour vers heure** ; `checkinputs` arrête si la météo ne couvre pas des jours entiers de 24 h. **Mode journalier : non
+  vérifié, probablement absent de la version publiée ; à vérifier en lisant le code C++ ou en demandant à l'auteur.**
+
+### 44.1 microclima
+
+| Point | Constat | Source | État |
+|---|---|---|---|
+| Auteurs, dépôt | Ilya M. D. Maclean (mainteneur), Jonathan Mosedale, Jonathan Bennie, James Duffy ; `https://github.com/ilyamaclean/microclima` (branche `master`, 209 commits) | `DESCRIPTION` (raw.githubusercontent.com) ; page GitHub | lu |
+| Version, licence | 0.1.0 (lue par le résumeur) ; GPL-2 | `DESCRIPTION` | version **à vérifier** ; licence lue |
+| Dernier commit | **2024-09-05** (« rnoaa stripped as a dependency »). Aucune « release » listée. Paquet **peu actif** | API GitHub `commits` | lu |
+| Référence | Maclean, Mosedale, Bennie (2019) *Microclima: an R package for modelling meso- and microclimate*, Methods Ecol. Evol. 10 : 280-290, doi `10.1111/2041-210X.13093` | Crossref ; README | lu |
+| Forçage météo | **Horaire** (`hourlydata`) et pluie journalière (`dailyprecip`) ; à défaut, télécharge NCEP/NCAR (`get_NCEP`, `hourlyNCEP`) ou NCEP-DOE. `weather.elev = "ncep"` ou ERA5 ou une altitude | `man/runauto.Rd`, `man/microclimaforNMR.Rd` | lu ; accepter une grille SAFRAN journalière : **non prévu**, il faudrait passer par une interpolation horaire (`hourlytemp`, **à vérifier**) |
+| MNT, couvert, sol | `r` ou `dem` (SpatRaster, cellules carrées, NA = mer) ; couvert par `l` (LAI), `x`, ou `habitat` ; albédos `albg`, `albr`, `albc` ; pas de sol | `man/runauto.Rd` | lu |
+| Fonctions clés | `runauto(r, dstart, dfinish, hgt = 0.05, l, x, habitat = NA, hourlydata = NA, dailyprecip = NA, use.raster = FALSE, coastal = TRUE, r.is.dem = TRUE, save = 0, albg = 0.15, albr = 0.15, albc = 0.23, mesoresolution = 100, zmin = 0, slope = NA, aspect = NA, windthresh = 4.5, emthresh = 0.78, reanalysis2 = FALSE, steps = 8, plot.progress = TRUE, continuous = TRUE, summarydata = TRUE, save.memory = FALSE, weather.elev = "ncep", cad.effects = TRUE, run.gads = 1)` ; `microclimaforNMR(lat, long, dstart, dfinish, l, x, coastal = TRUE, hourlydata = NA, dailyprecip = NA, dem = NA, demmeso = dem, albr = 0.15, resolution = 100, zmin = 0, slope = NA, aspect = NA, horizon = NA, svf = NA, difani = TRUE, windthresh = 4.5, emthresh = 0.78, reanalysis2 = FALSE, steps = 8, use.raster = TRUE, plot.progress = TRUE, tidyr = FALSE, weather.elev = "ncep", cad.effects = TRUE)` ; autres exports : `shortwavetopo`, `skyviewtopo`, `longwavetopo`, `lapserate`, `windcoef`, `basindelin`, `hourlytemp`, `get_dem` | `man/*.Rd`, `NAMESPACE` (64 exports) | lu |
+| Sorties | `runauto` : `temps` (température par cellule et par **heure**), `tmax`, `tmin`, `tmean`, `frosthours`. `microclimaforNMR` : `hourlyradwind` (rayonnement, facteur de vue du ciel, couvert, vent, pente, exposition), `tref`, `acoast`, `basins`, `flowacc`. **Pas d'ETP** ; rayonnement sur pente et exposition : **oui** (via `shortwavetopo`, `hourlyradwind`), sous forme horaire | `man/*.Rd` | lu |
+| Données externes | NCEP (NOAA, domaine public, à vérifier) ; MNT téléchargé depuis le registre AWS « Open Data » si `dem` absent (`get_dem`, licence **à vérifier**) ; base d'aérosols GADS (`run.gads`) | `man/microclimaforNMR.Rd`, `man/runauto.Rd` | licences **à vérifier** |
+| Coût annoncé | Aucun chiffre de surface ni de durée lu ; `cad.effects` et `coastal` « plus lents » | `man/*.Rd` | **à vérifier** |
+
+### 44.2 mesoclim
+
+| Point | Constat | Source | État |
+|---|---|---|---|
+| Auteurs, dépôt | Ilya Maclean (créateur, mainteneur), Alexandra Gardner, Jonathan Mosedale (Université d'Exeter) ; `https://github.com/ilyamaclean/mesoclim` (branche `main`, 335 commits) ; site `https://ilyamaclean.github.io/mesoclim` | `DESCRIPTION` ; README | lu |
+| Version, licence | 0.1.1 ; GPL-2 ; aucune « release » listée | `DESCRIPTION` ; page GitHub | version lue par le résumeur, **à vérifier** |
+| Dernier commit | **2026-10-01** (« Extend UKCP sample data to cover lizard50m.tif »), travail en cours (« coastal work in progress » le 2026-09-30) : **actif, pas stabilisé** | API GitHub `commits` | lu |
+| Référence | Aucune citation ni DOI trouvés dans le README, la page GitHub ni les vignettes | README | **à vérifier** (pas de publication de référence identifiée) |
+| Rôle | Descente d'échelle **mésoclimatique** (relief, drainage d'air froid, effet côtier), de la grille grossière à moins de 1 km, **sans** microclimat sous couvert ; descente temporelle jour vers heure ; correction de biais | README | lu |
+| Forçage météo | Variables **journalières** : `tmin`, `tmax`, `relhum`, `pres`, `swrad` (flux descendant, pas net), `lwrad`, `windspeed`, `winddir`, `prec` ; sources prévues : ERA5 (horaire, `era5toclimarray()`), UKCP18 RCM (12 km, journalier, `ukcp18toclimarray()`), NCEP (annoncé, section vide). Format `climdata` en liste de SpatRasters, vérifié par `checkinputs(..., tstep = "day")`. **Les unités ne sont pas dites** | vignettes `mesoclim_1_preparedata`, `mesoclim_2_spdscale` | lu ; **SAFRAN utilisable en principe** (grille journalière) mais **non prévu** : il faut fabriquer la liste d'entrée (voir 44.4) |
+| MNT, couvert, sol | Trois MNT : `dtmc` (grossier, grille météo), `dtmm` (1 km, effet côtier), `dtmf` (fin, 50 m dans l'exemple ; mer = NA) ; **température de surface de la mer** (`sst`) exigée par `spatialdownscale` (exemple : Tinker et al. 2024) ; **ni couvert ni sol** | vignette `mesoclim_2_spdscale` | lu ; `sst` pour un domaine continental **à vérifier** (annulable ou fictive ?) |
+| Fonctions clés | `spatialdownscale(climdata, sst, dtmf, dtmm, basins, wca, skyview, horizon, cad, coastal, thgto, whgto, include_tmean, rhmin, pksealevel, patchsim, terrainshade, precipmethod, fast, noraincut, toArrays)` ; `spatialdownscale_tiles(...)` (tuiles de 10 km² par défaut, avec `overlap` et `sz`) ; `temporaldownscale(climdaily, adjust = TRUE, srte = 0.09, relmin = 10, noraincut = 0)` ; `tempdaily_downscale()`, `swdownscale()`, `lwdownscale()`, `winddownscale()`, `relhumdownscale()`, `presdownscale()`, `precipdownscale()` ; `calculate_terrain_shading()`, `lapserate()`, `get_dem()`, `checkinputs()`, `biascorrect_climdata()` | vignettes ; index `https://ilyamaclean.github.io/mesoclim/reference/index.html` | lu (les types des arguments non lus : **à vérifier**) |
+| Sorties | Liste de SpatRasters pour les neuf variables ci-dessus, **journalières** à la maille fine (`mesoclimate` si `toArrays = FALSE`) ; température journalière min/max ; pas de sortie horaire sauf `temporaldownscale`. Rayonnement : `swdownscale` (**ombrage du relief** et facteur de vue du ciel, `terrainshade`) ; correction de pente et d'exposition **non décrite** (**à vérifier**). **Pas d'ETP** | vignettes | lu |
+| Données externes | ERA5 (Copernicus CDS : inscription et conditions d'usage ; licence Copernicus, **à vérifier** sur la page du jeu de données) ; UKCP18 (CEDA, jeton d'accès) ; `sst` ; MNT : pas de licence donnée par la vignette | vignette `mesoclim_1_preparedata` | lu pour l'accès ; licences **à vérifier** |
+| Coût annoncé | Exemple d'un mois sur la presqu'île du Lizard en tuiles : « 3-4 minutes » ; délimitation des bassins : « plusieurs minutes » sur une grande surface ; aucune durée pour 10 ans | vignette `mesoclim_2_spdscale` | lu, **non extrapolable** |
+
+### 44.3 microclimf
+
+| Point | Constat | Source | État |
+|---|---|---|---|
+| Auteurs, dépôt | Ilya M. D. Maclean (seul auteur et mainteneur) ; `https://github.com/ilyamaclean/microclimf` (branche `main`, 200 commits, 6 tickets ouverts) | `DESCRIPTION` ; page GitHub | lu (deux sources) |
+| Version, licence | **2.0.0** ; GPL (>= 2). Installée ici : même version, depuis GitHub (`RemoteSha` `d362ad9c4be43ab3241da5e325d1642e214f5cef`), compilée le 2026-06-30 avec R 4.6.1 | `DESCRIPTION` du dépôt ; `DESCRIPTION` local | lu ; écart de version : voir en tête |
+| Dernier commit | **2026-08-19** (« Add .Rbuildignore… ») : le dépôt a avancé depuis l'installation locale du 2026-06-30 | API GitHub `commits` | lu |
+| Référence | Maclean, I. M. D. (2026) *Microclimf: Fast modelling of microclimate across real landscapes in R*, Methods Ecol. Evol. 17 (4), doi `10.1111/2041-210x.70253` ; préprint EcoEvoRxiv doi `10.32942/X2BD17`. Validation sur le terrain : RMSE de 0,69 à 2,9 °C (forêts boréales et tropicales) | Crossref ; recherche web (préprint) | lu (pages de l'éditeur : accès refusé 403) ; pas de validation en France |
+| Forçage météo | **Horaire** : `obs_time` (**UTC**), `temp` (°C), `relhum` (%), `pres` (kPa), `swdown`, `difrad`, `lwdown` (W/m²), `windspeed` (m/s), `winddir` (°), `precip` (mm par heure ; si seulement le total journalier : jour / 24). Forme data.frame (un point) ou liste de SpatRasters (météo variable dans l'espace : `runpointmodela(climarrayr, tme, ...)`). **SAFRAN journalier : pas directement** ; il faudrait d'abord un passage à l'horaire (mesoclim `temporaldownscale`, ou à la main) | vignette `running-microclimf` ; `man/runpointmodel.Rd`, `man/runpointmodela.Rd` | lu |
+| MNT, couvert, sol | MNT en projection équivalente, x, y, z en mètres ; le couvert (`vegp` : `pai`, `hgt`, `x`, `gsmax`, `leafr`, `leaft`, `clump`, `leafd`) vient de `vegpfromhab()` (16 codes d'habitat) ou de l'utilisateur ; `pai` peut varier dans le temps ; sol (`soilc` : `soiltype` entier, `groundr`) vient de `soilcfromtype()` ; tous sur la grille du MNT | vignette ; `man/modelin.Rd` | lu |
+| Fonctions clés | `runpointmodel(weather, reqhgt = 0.05, dtm, vegp, soilc, runchecks = TRUE, zref = 2, windhgt = zref, soilm = NA, matemp = NA, dTmx = 25, maxiter = 20, yearG = TRUE, lat = NA, long = NA, vegp_p = NA, groundp_p = NA, soiltype = NA, mxhgt = NA)` ; `runpointmodela(climarrayr, tme, reqhgt = 0.05, dtm, vegp, soilc, matemp = NA, zref = 2, windhgt = 2, soilm = NA, dTmx = 25, maxiter = 20, yearG = TRUE)` ; `subsetpointmodel(pointmodel, tstep = "month", what = "tmax", days = NA, Tc = NA)` ; `runmicro(micropoint, reqhgt, vegp, soilc, dtm, dtmc = NA, altcorrect = 0, snow = FALSE, snowmod = NA, runchecks = TRUE, pai_a = NA, tfact = 1.5, out = rep(TRUE, 10), slr = NA, apr = NA, hor = NA, twi = NA, wsa = NA, svf = NA, method = "Cpp")` ; `runmicro_big(micropoint, reqhgt, pathout = getwd(), vegp, soilc, dtm, dtmc = NA, altcorrect = 0, tilesize = NA, toverlap = 0, writeasnc = FALSE, runchecks = TRUE, pai_a = NA, tfact = 1.5, out = rep(TRUE, 10))` ; `runbioclim(climdata, reqhgt, vegp, soilc, dtm, dtmc = NA, tme = NA, temp = "air", zref = 2, windhgt = zref, soilm = NA, runchecks = TRUE, altcorrect = 0, pai_a = NA, tfact = 1.5, out = rep(TRUE, 19), vegpisannual = TRUE)` ; `modelin(micropoint, vegp, soilc, dtm, dtmc = NA, altcorrect = 0, runchecks = TRUE)` ; `checkinputs(weather, vegp, soilc, dtm, windhgt = 2)` ; `vegpfromhab(habitats, hgts = NA, pai = NA, lat = NA, long = NA, tme = NA, clump0 = TRUE)` ; `soiltemp(micro, reqhgt = 0.05, pai_a = NA, tfact = 1.5)` ; `writetonc(mout, fileout, dtm, reqhgt, vars = NULL)` ; `resampleclimdata(climarrayr, dtm)` | `man/*.Rd`, `R/Cppwrappers.R`, `R/dataprep.R` ; 23 exports (`NAMESPACE` local : identique) | lu ; `help()` local non lu. L'argument `svf` de `runmicro` est nommé `sva` dans sa page d'aide (incohérence du dépôt) |
+| Sorties | `microout` : `Tz` (température de l'air à `reqhgt`, °C), `tleaf`, `T0` (sol), `relhum`, `soilm` (m³/m³, 10 cm), `windspeed`, `Rdirdown`, `Rdifdown`, `Rlwdown`, `Rswup`, `Rlwup` (W/m²), **par heure** et par cellule ; `runbioclim` : 19 variables bioclimatiques (BIO1-BIO19) ; netCDF4 par `writetonc`/`runmicro_big` (valeurs entières × 100). **Rayonnement par pente et exposition : oui** (rasters `slr`, `apr`, horizons `hor` en 24 directions, `svf`, calculés depuis le MNT). **Pas d'ETP** (ni de sortie nommée ETP) | vignette ; `man/runmicro.Rd`, `man/runbioclim.Rd` | lu |
+| Résolution typique | Exemple : péninsule du Lizard, environ 400 km², MNT de 10 m, météo de 1 km (environ 400 cellules) ; météo grossière avec MNT agrégé d'un facteur 10 pour `dtmc` ; `altcorrect` : 0 aucune, 1 gradient fixe 5 °C/100 m, 2 gradient variable selon l'humidité | vignette ; `man/runmicro.Rd` | lu |
+| Données externes | Aucune obligatoire dans le paquet (jeux d'exemple : `climdata`, `habitats`, `soilc`, `dtmcaerth` à 1 m, `albedo`, `snowenv`…). Source de météo suggérée : `mcera5`, `microclimdata` (ERA5) ; les licences de ces sources ne sont pas traitées ici. Le MNT, le couvert et le sol sont à fournir (en France : LiDAR HD, BD Forêt, SoilGrids : voir § 3, 4, 37) | vignette | lu ; licences ERA5 **à vérifier** |
+| Coût annoncé | Exemple du Lizard : « ~20 secondes » pour le modèle spatial et pour `runbioclim` (période et nombre d'heures **non précisés par le résumé**) ; tuiles `runmicro_big` pour la mémoire, `out` pour la réduire, méthode `"Cpp"` moins gourmande ; « takes quite a while » pour la grande zone. Le calcul se fait sur toutes les cellules et tous les pas de temps à la fois : la mémoire croît avec cellules × heures | vignette ; `DESCRIPTION` ; `man/runmicro_big.Rd` | lu ; **durée pour 15 × 15 km à 20 m et 10 ans : non annoncée, à mesurer** |
+
+### 44.4 Lien entre les trois paquets, et conclusion pour l'usage visé
+
+- **Filiation (lue dans `DESCRIPTION` de microclimf et dans les README) :** microclima (2019) est le premier ; microclimf
+  « builds on the microclima and microclimc packages » et contient tout ce qu'il faut sans les autres (« no other
+  microclimate package dependencies ») ; mesoclim est un **paquet distinct** : il ne fait que le mésoclimat (relief, drainage d'air
+  froid, côte) et prépare des entrées « suitable for subsequent microclimate modelling ». Il ne remplace ni l'un ni l'autre ;
+  microclimf **remplace en pratique** microclima pour le microclimat sous couvert (microclima est peu entretenu :
+  dernier commit en 2024). Pas de phrase d'auteur sur « qui remplace qui » : c'est une lecture, **à vérifier** auprès de l'auteur.
+- **Usage visé** (SAFRAN journalier à 8 km, 15 × 15 km, 10 ans, 20 m à 1 km ; 15 km / 20 m = 750 × 750 = **562 500 cellules**,
+  contre 225 cellules à 1 km ; 10 ans = 3 652 jours = **87 648 heures**) :
+  - **mesoclim** est le seul des trois à partir de données **journalières** (`tmin`, `tmax`, `relhum`, `pres`, `swrad`,
+    `lwrad`, `windspeed`, `winddir`, `prec`) et à rendre du journalier à la maille fine ; il corrige le relief (gradient,
+    ombrage, vent) sans couvert ni sol. Contre : conçu autour d'ERA5 et d'UKCP18, exige `sst` et trois MNT, développement en cours,
+    aucune publication de référence trouvée, aucune ETP, correction pente-exposition du rayonnement non décrite.
+  - **microclimf** est le plus abouti (publié 2026, validé par RMSE de 0,69 à 2,9 °C sous couvert) et sort le rayonnement par pente et
+    exposition, mais exige de l'**horaire**, calcule sous couvert (ce qui n'est pas la demande : la demande est la météo au-dessus
+    de la canopée) et la mémoire croît avec cellules × heures : 562 500 × 87 648 est hors de portée sans tuiles ni choix de jours
+    (`subsetpointmodel`, `runbioclim`). Aucune ETP.
+  - **microclima** : horaire, NCEP par défaut, plus ancien et peu actif ; **à écarter** pour cet usage.
+- **Variables SAFRAN manquantes ou à convertir** (colonnes de `QUOT_SIM2`, § 23) : `T`, `FF`, `Q`, `DLI`, `SSI`, `HU`, `ETP`,
+  `TINF_H`, `TSUP_H`, `PRELIQ`, `PRENEI`. Il n'y a **ni pression, ni direction du vent** ; `TINF_H` / `TSUP_H` seraient les
+  températures minimale et maximale du jour (**à vérifier** dans `sim-quotidienne-parametres-20260331.pdf`) ; `SSI` et `DLI` seraient
+  le rayonnement global et le rayonnement atmosphérique (**à vérifier**, unités comprises). La pression se déduit de l'altitude, la direction du vent
+  est à fixer ou à ignorer (conséquence sur l'effet d'abri **à mesurer**).
+- **ETP :** aucun des trois ne la produit. Elle se recalcule à la maille fine à partir de la température, du rayonnement et de l'humidité
+  descendus (formule à choisir par le `dev`), ou se corrige l'ETP SAFRAN par un rapport de rayonnement : décision de méthode, pas de donnée.
+- **Conclusion : mesoclim d'abord** (journalier, correction du relief, sans couvert, tuilable) pour remplacer la météo par nœud de 1 km
+  de `hydric_stress_grid`, **à condition que `sst` et la côte puissent être neutralisés** sur un domaine continental (**à vérifier**, premier
+  test du `dev`). microclimf n'est à mesurer qu'en second, sur quelques jours choisis, pour comparer le rayonnement par pente et exposition à celui de mesoclim.
+  Rien de ceci n'a été exécuté : toutes les affirmations sur le comportement sont des lectures de documentation.
+- **Règle des 700 m :** toute sortie de ces paquets à 20 m est une **variable fine** : interdite aux placettes IFN (carte seulement). **Licences :**
+  les trois paquets sont GPL ; ils ne sont pas dans `DESCRIPTION` du projet (décision préalable requise, mission 057).
+
+
+### 44.5 Mesure (mission 057, volet mesure, 2026-11-23) : mesoclim 0.1.1 exécuté
+
+Scripts hors pipeline : `/tmp/claude-1000/-home-pascal-dev-sylvostation/f16539d8-3284-498e-a03c-43d0475a9c2d/scratchpad/m057/`
+(`lib.R`, `01_prep.R` à `06_timing_d11.R`) ; rien dans `R/`, `_targets.R`, `config.yml`, `DESCRIPTION`, `data/sorties/`.
+Ce paragraphe est écrit au fil de l'eau : les sous-parties suivent l'ordre des mesures.
+
+**44.5.1 Mise en oeuvre : ce qui a marché (exécuté)**
+
+- Forçage : SAFRAN brut `QUOT_SIM2_<année>.csv.gz` (cache du projet, 497 mailles de la GRECO D, années 2017-2019). Le cache
+  `emprise_*.csv` du projet ne garde pas `TINF_H`, `TSUP_H`, `DLI` : relus dans le fichier brut.
+- Entrées de `spatialdownscale()` fabriquées : `tmin` = `TINF_H`, `tmax` = `TSUP_H`, `relhum` = `HU` (%), `prec` = `PRELIQ + PRENEI`
+  (mm), `windspeed` = `FF` (m/s, hauteur 10 m, `windheight_m = 10`), `swrad` = `SSI` × 10 000 / 86 400 (W/m²), `lwrad` = `DLI` × 10 000 / 86 400
+  (W/m²), `pres` (kPa) = atmosphère standard à l'altitude moyenne de la maille, `winddir` = 270° partout (SAFRAN n'a pas de direction). Les
+  unités de `SSI` et `DLI` (J/cm² par jour) sont **supposées** (moyennes 1 157 et 2 759 : plausibles en W/m² 134 et 319), **à vérifier** dans
+  `sim-quotidienne-parametres-20260331.pdf`. `TINF_H` / `TSUP_H` = minimum / maximum du jour : **à vérifier**.
+- Grille grossière : SpatRasters en **EPSG:27572** (grille native de SAFRAN, 8 000 m) ; MNT fin en **EPSG:2154**. `checkinputs()` passe ; mesoclim reprojette
+  seul. Altitude de maille = moyenne BD ALTI 250 m (`safran_cell_altitude()` du projet).
+- **`sst` : neutralisée sans difficulté.** `sst = NA` suffit : mesoclim écrit « Ignoring coastal effects as no valid sea surface temperature data
+  provided - assuming inland area » et passe `coastal = FALSE` (lu dans `tempdaily_downscale()`, puis exécuté). Aucune température de mer fictive à fabriquer. À vérifier : l'effet sur
+  le vent (`winddownscale()` exige encore `dtmm`, un MNT de 1 km : `aggregate(dtmf, ...)` suffit).
+- Ce qu'il faut savoir du code (lu) : la température fine = température de maille ramenée au niveau de la mer avec le **gradient humide de `lapserate()`**
+  (calculé jour par jour et maille par maille avec T, humidité, pression), interpolée bilinéairement, puis remontée à l'altitude fine
+  (`.tempelev()`). Même structure que la méthode actuelle (bilinéaire + gradient × dénivelé) ; seul le gradient change (physique, variable, contre
+  −0,486 °C/100 m estimé dans SAFRAN).
+
+**44.5.2 Point 1 : justesse (validation croisée par maille SAFRAN, exécuté)**
+
+Protocole (script `04_cv_temp.R`, `04b_cv_lapse.R`) : bloc de 15 × 16 mailles SAFRAN du massif vosgien et de la plaine d'Alsace
+(x 8 840 à 9 960, y 23 050 à 24 250 hm, Lambert II étendu ; l'est du domaine manque dans la BD ALTI), année **2018** (365 jours), MNT fin 500 m
+(BD ALTI 250 m agrégée). On retire une maille sur trois dans les deux directions (9 plans, mailles intérieures seulement : chaque maille retirée garde ses
+8 voisines), on la prédit, on compare à la valeur SAFRAN de la maille retirée. **182 mailles retirées, dont 15 « en relief »** (|altitude de la maille − moyenne
+de ses 4 voisines| > 100 m, même définition qu'en § 37.2). Mêmes mailles et mêmes jours pour toutes les méthodes. Erreurs en °C.
+
+- *actuel* : 4 voisines + G × dénivelé, G = −0,486 à −0,512 °C/100 m lu dans SAFRAN hors maille (la méthode de `hydric_stress_grid`) ;
+- *mesoclim* : `spatialdownscale` ramène chaque maille au niveau de la mer avec son gradient humide, interpole, remonte (code de `.tempelev()` de mesoclim, avec
+  `sst = NA`, `cad = FALSE`) ; la maille retirée est reconstituée par `.spatinterp()`, le remplisseur de trous de mesoclim ;
+- *gradient mesoclim, 4 voisines* : la méthode actuelle, mais avec le gradient humide de `lapserate()` : isole l'effet du seul gradient.
+
+| Variable | Méthode | RMSE journalière | RMSE de la moyenne annuelle | idem, 15 mailles en relief |
+|---|---|---|---|---|
+| T moyenne | bilinéaire (avant 039) | 0,444 | 0,299 | 0,746 |
+| T moyenne | **actuel** (gradient SAFRAN) | **0,356** | **0,138** | **0,197** |
+| T moyenne | mesoclim | 0,439 | 0,168 | 0,282 |
+| T moyenne | gradient mesoclim, 4 voisines | 0,363 | 0,145 | 0,238 |
+| T minimale (`TINF_H`) | actuel | 0,553 | 0,266 | 0,430 |
+| T minimale | mesoclim | 0,696 | 0,366 | 0,707 |
+| T minimale | gradient mesoclim, 4 voisines | 0,568 | 0,291 | 0,545 |
+| T maximale (`TSUP_H`) | actuel | 0,483 | 0,160 | 0,275 |
+| T maximale | mesoclim | 0,600 | 0,183 | 0,316 |
+| T maximale | gradient mesoclim, 4 voisines | 0,488 | 0,154 | 0,238 |
+
+Lecture : **mesoclim ne fait pas mieux que la méthode actuelle sur la température** (au mieux égal à 0,01 °C près sur l'erreur journalière quand on ne change que le gradient ;
+0,03 à 0,09 °C de plus sur la moyenne annuelle en relief). Le gradient humide de mesoclim vaut en moyenne **0,57 °C/100 m** (hiver 0,64, été 0,49 ; T minimale 0,60, maximale 0,53)
+contre 0,49 à 0,51 lu dans SAFRAN : il varie avec la saison comme SAFRAN, sans gain mesurable. La moitié de l'écart « mesoclim » contre « gradient mesoclim, 4 voisines » vient du remplisseur de trous (lissage plus fort
+que la moyenne de 4 voisines) : c'est une limite du protocole (mesoclim n'est pas fait pour retirer une maille intérieure), pas du paquet ; la comparaison honnête à retenir est la ligne
+« gradient mesoclim, 4 voisines ». **Limites :** une seule année ; 15 mailles en relief seulement (erreur de ±0,05 °C sur ces lignes) ; la référence est la maille SAFRAN elle-même (le même ordre d'idée
+qu'en 039), pas un thermomètre : aucun gain de justesse sous couvert ou à 20 m ne peut être lu ici.
+
+**44.6 Conclusion (2026-11-24, mission close)**
+
+- **mesoclim n'est pas retenu.** Il ne fait pas mieux que la méthode actuelle sur la température (§ 44.5.2), et il
+  ne produit pas d'ETP. microclima (horaire, sans ETP) et microclimf (horaire seulement, coût inconnu) restent écartés (§ 44).
+- **Les mesures 2 à 4 (marches de 1 km, coût, parts H) n'ont pas été faites** : mesoclim calcule la température comme la
+  méthode actuelle (interpolation entre mailles, puis correction par l'altitude) ; il ne peut donc pas effacer à lui seul des
+  marches qui viennent du découpage du calcul. Hypothèse à vérifier en mission 058 : les marches viennent des unités de calcul de
+  `hydric_stress_grid()` (une série météo, une correction d'altitude moyenne et des poids mensuels de k communs à toutes les cellules
+  d'un nœud de 1 km).
+- Décision de l'orchestrateur, acceptée par Pascal (« oui », 2026-11-24). Pipeline inchangé.
 ## 42. Emprise par commune : contour Admin Express et SER déduite (mission 043, 2026-11-29)
 
 | Point | État | Source / commande | Résultat |

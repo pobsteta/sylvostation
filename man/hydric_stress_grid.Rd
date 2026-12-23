@@ -24,7 +24,12 @@ hydric_stress_grid(
   node_res = 1000,
   t_lapse = NULL,
   alt_mailles = NULL,
-  interp_noeuds = c("bilineaire", "aucune")
+  etp_carte = c("penman", "safran_rapport"),
+  ru_decalages = NULL,
+  ru_plancher = 10,
+  dt_cellule = FALSE,
+  n_k_dt = 5L,
+  interp_noeuds = c("bilineaire", "aucune", "tables")
 )
 }
 \arguments{
@@ -69,13 +74,50 @@ ignorées (à vérifier). Exige \code{interpolation = "bilineaire"} et \code{alt
 
 \item{alt_mailles}{\code{data.frame} de \code{\link[=safran_cell_altitude]{safran_cell_altitude()}} (si \code{t_lapse}).}
 
+\item{etp_carte}{\code{"penman"} (défaut) : Penman de \code{biljouR} seul (comportement d'avant 054) ;
+\code{"safran_rapport"} (mission 054) : ETP SAFRAN modulée par le rapport de Penman, la bonne
+échelle par rapport aux bornes, non activée par défaut tant que la RU apprise est trop uniforme.}
+
+\item{ru_decalages}{\code{NULL} (défaut, RU ponctuelle seule) ou vecteur croissant de décalages
+(mm) de la RU, par exemple les quantiles des résidus de \code{\link[=ru_residual_law]{ru_residual_law()}} (mission 056) :
+l'Istress est aussi calculé pour la RU \code{max(ru + décalage, ru_plancher)} de chaque cellule,
+sur la même table BILJOU (seule la table (RU x k) est élargie, pas de nouvelle passe de
+calcul par décalage). Grille seulement. Les couches sont rendues dans l'attribut
+\code{grad_quantiles} (\code{gq01}... = -Istress, plus haut = plus humide).}
+
+\item{ru_plancher}{RU minimale (mm) des RU décalées (10 mm = pas des nœuds de RU,
+provisoire : à vérifier).}
+
+\item{dt_cellule}{\code{FALSE} (défaut, comportement d'avant 058) ou \code{TRUE} (mission 058) : la
+correction de température \code{t_lapse} et l'altitude de Penman sont celles de \strong{chaque cellule}
+et non de l'altitude moyenne de son nœud. Le nœud garde sa table BILJOU ; la table est
+complétée par deux tables d'écart, calculées pour les décalages de température extrêmes
+\verb{e = t_lapse x (z_cellule - z_nœud)} des cellules du nœud (aux \code{n_k_dt} classes de k les
+mieux espacées et au plat), puis l'Istress de la cellule reçoit la correction quadratique en
+\code{e} interpolée en k et en RU (l'effet de la température sur l'Istress est lisse). Exige
+\code{t_lapse}, \code{altitude} et \code{interpolation = "bilineaire"} ; sans objet pour des points.}
+
+\item{n_k_dt}{Nombre de classes de k où sont calculées les tables d'écart de \code{dt_cellule}
+(au moins 2 ; provisoire, à vérifier par l'écart aux cellules de contrôle).}
+
 \item{interp_noeuds}{\code{"bilineaire"} (défaut, mission 043, décision de Pascal du 2026-11-30) : l'Istress
 du plat de chaque nœud (base climatique, avant l'effet de \code{k}) est interpolé entre les centres
 des nœuds voisins, l'effet de \code{k} propre à la cellule s'y ajoute ; le poids d'un coin sans nœud voisin
 est réparti sur les coins présents, poids renormalisés (nombre de cellules concernées :
 \code{parametres$interp_bord}). \code{"aucune"} : un
-Istress constant par nœud (comportement d'avant). Sans effet si \code{interpolation = "proche"} ou
+(ou \code{FALSE}) : Istress constant par nœud (comportement d'avant). \code{"bilineaire"} est sans effet si \code{interpolation = "proche"} ou
 pour des \code{points}.
+\code{"tables"} (ou \code{TRUE}, mission 058) : l'Istress de chaque cellule
+est la moyenne, pondérée bilinéairement par la position de la cellule, des valeurs que lui
+donnent les tables des \strong{quatre nœuds les plus proches} (chacune évaluée au k, à la RU et à
+la température de la cellule, avec la météo du centre de son nœud) : la météo varie alors
+de façon continue d'une cellule à l'autre. Les classes de k, les RU et les décalages de
+température de la table d'un nœud sont ceux des cellules qui l'utilisent (les quatre carrés
+voisins), donc plus de classes et de passes BILJOU. Grille avec \code{interpolation = "bilineaire"}.
+Avec \code{"tables"}, l'attribut \code{ecart} compare la table du nœud \strong{propre} de chaque
+cellule de contrôle au calcul direct : il ne couvre pas l'erreur de l'interpolation spatiale
+entre nœuds ; et \code{n_noeuds_k} (attribut \code{mailles}) compte les classes de k des tables
+élargies aux carrés voisins, non celles des seules cellules du nœud.
 L'interpolation bilinéaire (aucune référence publiée lue) et ce pas de 1 km sont
 provisoires : à vérifier.}
 }
@@ -83,7 +125,8 @@ provisoires : à vérifier.}
 Grille : \code{SpatRaster} \code{is_topo}, \code{nj_topo}, \code{is_plat}, \code{k_sv}, \code{ru_maille},
 \code{grad_hydrique_carte} (= \code{-is_topo}, plus haut = plus humide). Points : \code{points} avec ces
 colonnes et \code{maille_safran}. Attributs \code{methode}, \code{k_methode}, \code{ecart}, \code{mailles},
-\code{parametres}, \code{sens}, \code{repli}.
+\code{parametres}, \code{sens}, \code{repli} ; avec \code{ru_decalages} : \code{grad_quantiles} (\code{SpatRaster}) et
+\code{ru_decalages} (liste \code{decalages}, \code{plancher}).
 }
 \description{
 Descente d'échelle de l'indice \code{Istress} de BILJOU (ADR 0006) par la méthode A de
@@ -103,6 +146,18 @@ Latitude et altitude de Penman sont pondérées de même (altitude moyenne des m
 chaque cellule prend la série de sa maille (comportement d'avant 033). La réserve utile
 reste celle de la maille la plus proche (\code{\link[=ru_by_safran_cell]{ru_by_safran_cell()}}).
 
+\strong{Marches de 1 km (mission 058).} Avec \code{t_lapse}, la température et l'altitude de Penman d'un
+nœud étaient celles de l'altitude \strong{moyenne} du nœud : toutes ses cellules partageaient la même
+correction, d'où une marche à la limite de deux nœuds (sur un extrait de D11, l'écart entre
+voisines est 2,1 fois plus fort au bord d'un nœud qu'à l'intérieur ; neutraliser la correction
+d'altitude seule le ramène à 1,4, la série météo du nœud à 2,0, les poids mensuels de k à 2,1).
+Avec \code{dt_cellule = TRUE}, chaque cellule reçoit sa propre correction (voir \code{dt_cellule}). La
+météo du nœud (pluie, rayonnement, température de base) reste constante par nœud : sa part dans
+la marche, faible sur un terrain humide (2,02 contre 2,13), atteint la moitié sur un terrain
+sec (extrait sud-est de D11 : 2,34 avec \code{dt_cellule}, 1,30 en plus d'une météo commune).
+Avec \code{interp_noeuds = "tables"} (ou \code{TRUE}), la valeur de chaque cellule est interpolée entre les quatre nœuds
+les plus proches (voir \code{interp_noeuds}), et la météo varie sans marche.
+
 Pour chaque cellule \code{x} de la grille, avec la météo de son nœud (ou de sa maille) :
 \enumerate{
 \item rayonnement du jour \code{d} : rg(x, d) = SSI(nœud, d) × 0,01 × k(x, mois de d)
@@ -111,13 +166,20 @@ Météo-France du 2026-03-31 ; k de \code{\link[=solar_factor]{solar_factor()}})
 « Rayonnement visible » : il est lu ici comme le rayonnement global de courte
 longueur d'onde, \strong{à vérifier} ; la hauteur du vent \code{FF} (10 m supposés par
 \code{biljouR}) est aussi \strong{à vérifier} ;
-\item ETP de Penman de \code{biljouR} (\code{\link[biljouR:safran_to_meteo]{biljouR::safran_to_meteo()}} avec \code{compute_pet = TRUE} :
-\code{penman_pet(T, rg, wind_to_2m(FF, 10), HU, doy, latitude, altitude)}) ; latitude du
+\item ETP du jour. \strong{Mission 054, \code{etp_carte = "safran_rapport"} (non défaut : la bonne échelle
+par rapport aux bornes, activée avec la correction de la RU apprise)} : l'ETP SAFRAN
+(\code{ETP_Q}, Penman-Monteith FAO-56) interpolée au nœud, multipliée par le rapport
+\verb{Penman(k, T corrigée, altitude du nœud) / Penman(k = 1, T SAFRAN, altitude des mailles)}, jour par jour, \code{Penman} étant \code{biljouR::penman_pet(T, rg, wind_to_2m(FF, 10), HU, doy, latitude, altitude)} ; la carte est ainsi sur la même échelle que les bornes des
+classes, calculées aux placettes avec l'ETP SAFRAN (le Penman de 1948 seul, sans
+résistance de surface, dépasse l'ETP SAFRAN de 16 à 20 \% sur les mailles de la GRECO D).
+Sans correction de température, le rapport vaut 1 pour k = 1 : l'ETP est l'ETP SAFRAN
+interpolée. Sans colonne \code{ETP}, repli signalé sur le Penman seul. \strong{\code{etp_carte = "penman"}} : ETP de Penman de \code{biljouR} (\code{\link[biljouR:safran_to_meteo]{biljouR::safran_to_meteo()}} avec
+\code{compute_pet = TRUE}), comportement d'avant 054 ; latitude du
 centre de la maille, altitude = moyenne de \code{altitude} dans la maille (\strong{provisoire}) ;
 \item \code{Istress(x)} = BILJOU(ETP(x), P(nœud), RU(maille)) ;
 \item \strong{plat de référence} (\code{is_plat}) par la même formule avec k = 1 : l'écart
-\code{is_topo - is_plat} est purement topographique (l'ETP SAFRAN, Penman-Monteith,
-n'est pas la référence).
+\code{is_topo - is_plat} est purement topographique (avec \code{etp_carte = "penman"}, l'ETP SAFRAN,
+Penman-Monteith, n'est pas la référence).
 }
 
 \strong{Table par nœud (ou par maille).} BILJOU ne tourne pas cellule par cellule (environ 2 s par

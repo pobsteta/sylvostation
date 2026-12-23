@@ -10,7 +10,7 @@ plot_types_table(
   thresholds,
   plot_types,
   plot_types_final,
-  training_ids,
+  oob = NULL,
   version = as.character(utils::packageVersion("sylvostation"))
 )
 }
@@ -25,13 +25,14 @@ seuil).}
 \item{plot_types, plot_types_final}{Tables \code{id_placette}, \code{type} avant et après les
 fusions (\code{\link[=apply_merges]{apply_merges()}}).}
 
-\item{training_ids}{Identifiants des placettes d'apprentissage du modèle trophique.}
+\item{oob}{Résultat de \code{\link[=greco_plot_values]{greco_plot_values()}} (une ligne par placette de \code{gradients},
+colonne \code{trophic} : prédiction hors sac), ou \code{NULL}.}
 
 \item{version}{Version de sylvostation écrite dans la table.}
 }
 \value{
 Un \code{data.frame} : \code{id_placette}, \code{campagne}, \code{idp}, \code{ser}, \code{greco}, les
-gradients, leurs classes (\verb{<gradient>_cl}), \code{type_avant_fusion}, \code{type}, \code{retenu},
+gradients, \code{trophic_oob}, leurs classes (\verb{<gradient>_cl}), \code{trophic_cl_oob}, \code{type_avant_fusion}, \code{type}, \code{retenu},
 \code{source_trophic}, \code{apprentissage_trophique}, \code{sylvostation_version}.
 }
 \description{
@@ -42,16 +43,17 @@ lue et aucune coordonnée n'est écrite. Une placette retenue sans valeur de gra
 reste dans la table, avec des \code{NA}.
 }
 \details{
-Le niveau trophique classé est la valeur \strong{observée} (flore) de la placette,
-\code{source_trophic = "flore_observee"} (\code{"aucune"} sans espèce à valeur indicatrice) :
-aucune placette n'est classée sur une prédiction du modèle.
-\code{apprentissage_trophique} dit si la placette a aussi servi à ajuster le modèle
-trophique, qui exige en plus la lithologie.
+La classe trophique d'une placette est tirée de sa valeur \strong{observée} (flore),
+\code{source_trophic = "flore_observee"} (\code{"aucune"} sans espèce à valeur indicatrice), comme
+dans \code{plot_types} du pipeline. La prédiction \strong{hors sac} du modèle trophique ne sert
+qu'à fixer les bornes (\code{\link[=greco_thresholds]{greco_thresholds()}}) ; elle est donnée à part dans \code{trophic_oob}
+(\code{NA} si la placette n'a pas servi au modèle, qui exige en plus la lithologie), sans
+entrer dans la classe ni dans \code{type} (\code{trophic_cl_oob} en donne la classe, à titre d'information). \code{apprentissage_trophique} dit si \code{trophic_oob} existe.
 }
 \examples{
 p <- data.frame(id_placette = "2020_1", CAMPAGNE = 2020, IDP = 1, SER = "C20",
                 GRECO = "C", retenu = TRUE)
 g <- data.frame(id_placette = "2020_1", trophic = 5)
 t <- data.frame(id_placette = "2020_1", type = "T2")
-plot_types_table(p, g, list(trophic = 4), t, t, training_ids = "2020_1")
+plot_types_table(p, g, list(trophic = 4), t, t, oob = data.frame(trophic = 5.2))
 }

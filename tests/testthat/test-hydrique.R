@@ -367,7 +367,7 @@ test_that("hydric_stress_grid : k = 1 donne le plat ; versant sud > plat > versa
   c0 <- centre_maille_l93(9640, 23690)
   k <- grille_k(c0[1], c0[2], rbind(K_SUD, 1, 1, K_NORD))
   ru <- data.frame(maille = "9640_23690", ru_mm = 100)
-  h <- hydric_stress_grid(k, ru, s, n_controle = 4)
+  h <- hydric_stress_grid(k, ru, s, n_controle = 4)   # defaut penman = ETP avant 054
   expect_s4_class(h, "SpatRaster")
   expect_identical(names(h), c("is_topo", "nj_topo", "is_plat", "k_sv", "ru_maille",
                                "grad_hydrique_carte"))
@@ -620,4 +620,263 @@ test_that("hydric_stress_grid : points directs = biljou_run", {
                                           ru$ru_mm[i], p)
     expect_equal(pr$is_plat[i], unname(ref1[1, "is"]), tolerance = 1e-12)
   }
+})
+
+test_that("hydric_stress_grid (mission 054) : k = 1 donne l'ETP SAFRAN interpolee ; k module l'ETP par le rapport de Penman", {
+  skip_if_not_installed("biljouR")
+  s <- safran12()
+  m <- sylvostation:::.mailles_safran(s)
+  a <- m[m$maille == "9640_23690", ]
+  c0 <- centre_maille_l93(9640, 23690)
+  ru <- data.frame(maille = a$maille, ru_mm = 100)
+  p <- list(lai_max = 6, forest_type = "broadleaved", budburst = 110, leaf_fall = 300)
+  sm <- s[s$LAMBX == a$LAMBX & s$LAMBY == a$LAMBY, ]
+  sm <- sm[order(sm$DATE), ]
+  # (1) k = 1 partout : ETP de la carte = ETP SAFRAN, donc BILJOU sur la colonne ETP
+  k1 <- grille_k(c0[1], c0[2], matrix(1, 4, 12))
+  h1 <- hydric_stress_grid(k1, ru, s, n_controle = 0, interpolation = "proche",
+                           etp_carte = "safran_rapport")
+  expect_identical(attr(h1, "parametres")$etp_carte, "safran_rapport")
+  met <- biljouR::safran_to_meteo(sm, cols = list(date = "DATE", rain_liq = "PRELIQ",
+                                                  rain_sol = "PRENEI", pet = "ETP"))
+  ref <- .biljou_ru_ref(met, 100, p)
+  v1 <- terra::values(h1)
+  expect_equal(unname(v1[, "is_topo"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-12)
+  expect_equal(unname(v1[, "is_plat"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-12)
+  # bilineaire au centre d'une maille : meme serie (poids 1 sur la maille)
+  hb <- hydric_stress_grid(k1, ru, s, n_controle = 0, etp_carte = "safran_rapport")
+  expect_equal(unname(terra::values(hb)[, "is_plat"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-9)
+  # (2) k = 1,3 partout : ETP = ETP SAFRAN x Penman(k) / Penman(k = 1), jour par jour
+  k13 <- grille_k(c0[1], c0[2], matrix(1.3, 4, 12))
+  h13 <- hydric_stress_grid(k13, ru, s, n_controle = 0, interpolation = "proche",
+                            etp_carte = "safran_rapport")
+  lat <- sf::st_coordinates(sf::st_transform(sf::st_sfc(sf::st_point(c0), crs = 2154), 4326))[2]
+  doy <- as.integer(format(as.Date(as.character(sm$DATE), "%Y%m%d"), "%j"))
+  mois <- as.integer(substr(as.character(sm$DATE), 5, 6))
+  pen <- function(kk) as.numeric(biljouR::penman_pet(
+    tmean = sm$T, rg = sylvostation:::.ssi_mj(sm$SSI) * kk, wind = biljouR::wind_to_2m(sm$FF, 10),
+    rh = sm$HU, doy = doy, latitude = lat, altitude = 0))
+  met13 <- met
+  rap <- pen(1.3) / pen(1)
+  rap[!is.finite(rap)] <- 1                 # jour sans rayonnement ni ETP : rapport 1
+  met13$pet <- sm$ETP * rap
+  ref13 <- .biljou_ru_ref(met13, 100, p)
+  v13 <- terra::values(h13)
+  expect_equal(unname(v13[, "is_topo"]), rep(unname(ref13[1, "is"]), 4), tolerance = 1e-12)
+  expect_equal(unname(v13[, "is_plat"]), rep(unname(ref[1, "is"]), 4), tolerance = 1e-12)
+  expect_gt(v13[1, "is_topo"], v13[1, "is_plat"])        # plus de rayonnement : plus contraint
+  # (3) retour a l'ancienne ETP possible ; colonne ETP absente : repli signale sur le Penman
+  hp <- hydric_stress_grid(k13, ru, s, n_controle = 0, interpolation = "proche",
+                           etp_carte = "penman")
+  expect_identical(attr(hp, "parametres")$etp_carte, "penman")
+  expect_false(isTRUE(all.equal(unname(terra::values(hp)[, "is_plat"]),
+                                unname(v13[, "is_plat"]))))
+  sans <- as.data.frame(s)
+  sans$ETP <- NULL
+  expect_warning(hs <- hydric_stress_grid(k13, ru, sans, n_controle = 0, interpolation = "proche",
+                                      etp_carte = "safran_rapport"),
+                 "ETP SAFRAN absente")
+  expect_equal(terra::values(hs), terra::values(hp))
+  expect_error(hydric_stress_grid(k13, ru, s, etp_carte = "autre"), "arg")
+})
+
+test_that("hydric_stress_grid (mission 054) : le defaut est penman, identique a l'explicite, different de safran_rapport", {
+  skip_if_not_installed("biljouR")
+  s <- safran12()
+  c0 <- centre_maille_l93(9640, 23690)
+  k <- grille_k(c0[1], c0[2], rbind(K_SUD, 1, 1, K_NORD))
+  ru <- data.frame(maille = "9640_23690", ru_mm = 100)
+  hd <- hydric_stress_grid(k, ru, s, n_controle = 0)
+  hp <- hydric_stress_grid(k, ru, s, n_controle = 0, etp_carte = "penman")
+  hr <- hydric_stress_grid(k, ru, s, n_controle = 0, etp_carte = "safran_rapport")
+  expect_identical(attr(hd, "parametres")$etp_carte, "penman")
+  expect_identical(terra::values(hd), terra::values(hp))      # strictement l'ancien calcul
+  expect_false(isTRUE(all.equal(terra::values(hd)[, "is_plat"], terra::values(hr)[, "is_plat"])))
+})
+
+
+# ---- classe hydrique probabiliste (mission 056) ----------------------------------
+
+test_that("hydric_stress_grid (mission 056) : les decalages de RU donnent l'Istress aux RU decalees, monotone", {
+  skip_if_not_installed("biljouR")
+  s <- safran12()
+  c0 <- centre_maille_l93(9640, 23690)
+  k <- grille_k(c0[1], c0[2], rbind(K_SUD, 1, 1, K_NORD))
+  ru <- k[[1]]
+  terra::values(ru) <- c(60, 80, 65, 100)
+  dec <- c(-30, 0, 40)
+  h <- hydric_stress_grid(k, ru, s, n_controle = 0, ru_decalages = dec)
+  gq <- attr(h, "grad_quantiles")
+  expect_s4_class(gq, "SpatRaster")
+  expect_identical(names(gq), c("gq01", "gq02", "gq03"))
+  v <- terra::values(gq)
+  # le decalage 0 redonne la carte ponctuelle (meme table, meme interpolation)
+  expect_equal(unname(v[, 2]), unname(terra::values(h)[, "grad_hydrique_carte"]), tolerance = 1e-12)
+  # plus de RU : plus humide (gradient croissant), partout
+  expect_true(all(v[, 1] < v[, 2] & v[, 2] < v[, 3]))
+  # la RU decalee d'une cellule = la carte ponctuelle d'une RU egale (noeuds de 10 mm : exact)
+  ru2 <- ru
+  terra::values(ru2) <- c(30, 50, 35, 70)
+  h2 <- hydric_stress_grid(k, ru2, s, n_controle = 0)
+  expect_equal(unname(v[, 1]), unname(terra::values(h2)[, "grad_hydrique_carte"]), tolerance = 1e-9)
+  # plancher : une RU decalee sous 10 mm est ramenee a 10 mm
+  h3 <- hydric_stress_grid(k, ru, s, n_controle = 0, ru_decalages = c(-500, 0), ru_plancher = 10)
+  ru3 <- ru
+  terra::values(ru3) <- rep(10, 4)
+  h4 <- hydric_stress_grid(k, ru3, s, n_controle = 0)
+  expect_equal(unname(terra::values(attr(h3, "grad_quantiles"))[, 1]),
+               unname(terra::values(h4)[, "grad_hydrique_carte"]), tolerance = 1e-9)
+  # sans decalage : comportement d'avant (pas d'attribut)
+  expect_null(attr(hydric_stress_grid(k, ru, s, n_controle = 0), "grad_quantiles"))
+  expect_equal(terra::values(h)[, c("is_topo", "k_sv")],
+               terra::values(hydric_stress_grid(k, ru, s, n_controle = 0))[, c("is_topo", "k_sv")],
+               tolerance = 1e-12)
+})
+
+test_that("hydric_stress_grid (mission 056) : controles des decalages", {
+  s <- safran12()
+  c0 <- centre_maille_l93(9640, 23690)
+  k <- grille_k(c0[1], c0[2], rbind(1, 1, 1, 1))
+  ru <- data.frame(maille = "9640_23690", ru_mm = 100)
+  expect_error(hydric_stress_grid(k, ru, s, ru_decalages = c(10, -10)), "croissant")
+  expect_error(hydric_stress_grid(k, ru, s, ru_decalages = c(NA, 1)), "croissant")
+  expect_error(hydric_stress_grid(k, ru, s, ru_decalages = 0:1, ru_plancher = -1), "ru_plancher")
+  g <- sf::st_as_sf(data.frame(x = c0[1], y = c0[2]), coords = c("x", "y"), crs = 2154)
+  g$loc_precision_m <- 5
+  expect_error(hydric_stress_grid(k, ru, s, points = g, ru_decalages = 0:1), "grille")
+})
+
+test_that("ru_residual_law : quantiles des residus, calage a 80 % sur des plis sans fuite", {
+  set.seed(42)
+  n <- 1000
+  cv <- list(predictions = data.frame(observe = 100 + rnorm(n, 0, 50), predit = 100, sd = 1,
+                                      pli = rep(1:5, length.out = n)),
+             plis = rep(1:5, length.out = n))
+  loi <- ru_residual_law(cv, k = 19)
+  expect_length(loi$decalages, 19)
+  expect_false(is.unsorted(loi$decalages))
+  expect_equal(loi$probs, (1:19 - 0.5) / 19)
+  expect_equal(loi$decalages[10], unname(stats::median(cv$predictions$observe - 100)), tolerance = 1e-9)
+  expect_gt(loi$couverture, 0.76)
+  expect_lt(loi$couverture, 0.84)
+  expect_equal(nrow(loi$calage), 5)
+  expect_equal(sum(loi$calage$n), n)
+  expect_error(ru_residual_law(cv, k = 2), "k")
+  expect_error(ru_residual_law(list(predictions = data.frame(a = 1)), 9), "spatial_cv")
+  expect_error(ru_residual_law(cv, niveau = 1.2), "niveau")
+})
+
+test_that("class_probabilities : somme 1, dans [0 ; 1], classe la plus probable, borne vers le haut", {
+  b <- c(-31.01, -18.29, -9.56)
+  g <- rbind(c(-40, -35, -32),              # H1 sure
+             c(-40, -20, -5),               # H1, H2, H4 ou 3 classes
+             c(-31.01, -18.29, -9.56),      # valeurs egales aux bornes : classes superieures
+             c(-12, -12, -12),              # H3 sure
+             c(NA, NA, NA))                 # hors carte
+  p <- class_probabilities(g, b)
+  expect_named(p, c("prob_H1", "prob_H2", "prob_H3", "prob_H4", "classe_h", "fiabilite_h",
+                    "grad_hydrique_classe"))
+  P <- as.matrix(p[1:4, 1:4])
+  expect_equal(unname(rowSums(P)), rep(1, 4))
+  expect_true(all(P >= 0 & P <= 1))
+  expect_equal(p$classe_h, c(1L, 1L, 2L, 3L, NA))
+  expect_equal(p$prob_H1[1], 1)
+  expect_equal(unlist(p[2, 1:4], use.names = FALSE), c(1, 1, 0, 1) / 3 * c(1, 1, 0, 1))
+  expect_equal(unlist(p[3, 1:4], use.names = FALSE), c(0, 1/3, 1/3, 1/3))   # valeur = borne : classe superieure
+  expect_equal(p$fiabilite_h, c(1, 1/3, 1/3, 1, NA))
+  expect_true(all(is.na(p[5, ])))
+  # cellule a RU connue et etroite (tous les quantiles egaux) : retombe sur la classe ponctuelle
+  g1 <- matrix(rep(c(-25, -15, -5, -35), each = 19), 4, 19, byrow = TRUE)
+  q <- class_probabilities(g1, b)
+  expect_equal(q$classe_h, findInterval(g1[, 1], b) + 1L)
+  expect_equal(q$fiabilite_h, rep(1, 4))
+  expect_equal(unname(rowSums(q[, 1:4])), rep(1, 4))
+  expect_error(class_probabilities(g, c(2, 1)), "bornes")
+})
+
+test_that("class_probabilities : SpatRaster en Lambert-93, un point connu tombe dans la bonne cellule", {
+  r <- terra::rast(xmin = 1015500, xmax = 1015600, ymin = 6793500, ymax = 6793600,
+                   resolution = 50, crs = "EPSG:2154", nlyrs = 4)
+  # 4 cellules (nord-ouest d'abord) ; 4 quantiles : -40 -> H1 ... 0 -> H4
+  terra::values(r) <- rbind(c(-40, -40, -40, -40), c(-25, -25, -25, -25),
+                            c(-12, -12, -12, -12), c(-12, -12, -5, -5))
+  p <- class_probabilities(r, c(-31.01, -18.29, -9.56))
+  expect_s4_class(p, "SpatRaster")
+  expect_identical(names(p), c("prob_H1", "prob_H2", "prob_H3", "prob_H4", "classe_h", "fiabilite_h",
+                              "grad_hydrique_classe"))
+  # point (x = est, y = nord) dans la cellule du sud-est : moitie H3, moitie H4
+  v <- terra::extract(p, cbind(1015575, 6793525))
+  expect_equal(unname(unlist(v[, c("prob_H3", "prob_H4")])), c(0.5, 0.5))
+  expect_equal(v$classe_h, 3L)                                                  # egalite : la plus seche
+  v2 <- terra::extract(p, cbind(1015525, 6793575))                              # nord-ouest
+  expect_equal(v2$classe_h, 1L)
+  expect_identical(terra::crs(p, describe = TRUE)$code, "2154")
+})
+
+
+test_that("class_probabilities (mission 056) : egalite seche, humide ou mediane ; probabilites inchangees", {
+  b <- c(-31.01, -18.29, -9.56)
+  g <- rbind(c(-40, -20, -5),                 # H1, H2, H4 a egalite ; quantile central en H2
+             c(-40, -40, -20, -5, -5) [1:3],  # H1 2/3, H2 1/3 : pas d'egalite
+             c(-40, -40, -5))                 # H1 2/3 : pas d'egalite
+  g <- g[c(1, 3), ]
+  s <- class_probabilities(g, b, egalite = "seche")
+  h <- class_probabilities(g, b, egalite = "humide")
+  m <- class_probabilities(g, b, egalite = "mediane")
+  expect_equal(s$classe_h, c(1L, 1L))
+  expect_equal(h$classe_h, c(4L, 1L))         # sans egalite : la meme classe
+  expect_equal(m$classe_h, c(2L, 1L))         # egalite : la classe du quantile central
+  expect_equal(as.matrix(s[, 1:4]), as.matrix(h[, 1:4]))
+  expect_equal(as.matrix(s[, 1:4]), as.matrix(m[, 1:4]))
+  # classe du quantile central hors des ex aequo : la plus proche, puis la plus seche
+  g5 <- matrix(c(-40, -40, -20, -5, -5), 1)    # H1 0,4 ; H2 0,2 ; H4 0,4 ; centre en H2
+  expect_equal(class_probabilities(g5, b, egalite = "mediane")$classe_h, 1L)
+  g5b <- matrix(c(-40, -40, -12, -5, -5), 1)   # centre en H3 : H4 plus proche que H1
+  expect_equal(class_probabilities(g5b, b, egalite = "mediane")$classe_h, 4L)
+  expect_equal(class_probabilities(g5b, b)$classe_h, 1L)           # defaut : seche
+  expect_error(class_probabilities(g5, b, egalite = "autre"), "arg")
+})
+
+test_that("class_probabilities (mission 056) : le gradient de la classe reste dans les bornes de la classe", {
+  b <- c(-31.01, -18.29, -9.56)
+  set.seed(3)
+  g <- t(apply(matrix(stats::rnorm(500 * 19, -20, 15), 500), 1, sort))
+  for (eg in c("seche", "humide", "mediane")) {
+    p <- class_probabilities(g, b, egalite = eg)
+    lo <- c(-Inf, b)[p$classe_h]
+    hi <- c(b, Inf)[p$classe_h]
+    expect_true(all(p$grad_hydrique_classe >= lo & p$grad_hydrique_classe < hi))
+    expect_equal(findInterval(p$grad_hydrique_classe, b) + 1L, p$classe_h)
+  }
+})
+
+test_that("cablage hydric_proba -> types, fiabilite par type et parts (mission 056)", {
+  b <- c(-31.01, -18.29, -9.56)
+  # 4 cellules (nord-ouest d'abord) a 4 quantiles : H1 sure, H2 sure, H3/H4 a egalite, H3 sure
+  r0 <- terra::rast(xmin = 1015500, xmax = 1015600, ymin = 6793500, ymax = 6793600,
+                    resolution = 50, crs = "EPSG:2154", nlyrs = 4)
+  terra::values(r0) <- rbind(rep(-40, 4), rep(-25, 4), c(-12, -12, -5, -5), rep(-12, 4))
+  pr <- class_probabilities(r0, b)
+  expect_equal(unname(terra::values(pr[["classe_h"]], mat = FALSE)), c(1L, 2L, 3L, 3L))
+  cells <- 1:4
+  grad <- data.frame(trophic = c(1, 1, 1, 1), hydric = terra::values(r0[[1]], mat = FALSE),
+                     bioclim = c(0, 0, 0, 0))
+  th <- list(trophic = 2, hydric = b, bioclim = 1)
+  ty <- discretise(grad, th, classes = list(hydric = terra::values(pr[["classe_h"]], mat = FALSE)[cells]))
+  expect_equal(ty$type, c("T1-H1-B1", "T1-H2-B1", "T1-H3-B1", "T1-H3-B1"))
+  # fiabilite de la composante H du type : probabilite moyenne de SA classe H
+  fh <- type_hydric_reliability(pr, cells, ty$type)
+  expect_equal(unname(fh[c("T1-H1-B1", "T1-H2-B1", "T1-H3-B1")]), c(1, 1, mean(c(0.5, 1))))
+  # type fusionne vers une autre classe H : la fiabilite est celle de la classe du type, pas de la cellule
+  fm <- type_hydric_reliability(pr, cells, c("T1-H1-B1", "T1-H2-B1", "T1-H4-B1", "T1-H4-B1"))
+  expect_equal(unname(fm["T1-H4-B1"]), mean(c(0.5, 0)))
+  expect_error(type_hydric_reliability(pr, 1:3, "a"), "même longueur")
+  # parts : esperance, classe la plus probable, placettes (GRECO et emprise)
+  sh <- hydric_class_shares(pr, cells, b, c(-40, -25, -12, -5), c(-40, -40, -12, NA))
+  expect_equal(sh$part_esperance, c(0.25, 0.25, 0.375, 0.125))
+  expect_equal(sh$part_plus_probable, c(0.25, 0.25, 0.5, 0))
+  expect_equal(sh$part_placettes_greco, rep(0.25, 4))
+  expect_equal(sh$part_placettes_emprise, c(2/3, 0, 1/3, 0))
+  expect_equal(sum(sh$part_esperance), 1)
+  expect_equal(sh$n_placettes_emprise[1], 3L)
 })

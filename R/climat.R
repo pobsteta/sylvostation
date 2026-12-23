@@ -285,6 +285,92 @@ safran_weights <- function(x, y, safran) {
   invisible(TRUE)
 }
 
+# Carres de 8 km centres sur (LAMBX, LAMBY) : LAMBX/LAMBY en hectometres, Lambert II etendu
+# (EPSG:27572), reprojetes en Lambert-93. `m` : resultat de .mailles_safran(). Retourne un sfc.
+.safran_carres <- function(m) {
+  sq <- lapply(seq_len(nrow(m)), function(i) {
+    x <- m$LAMBX[i] * 100
+    y <- m$LAMBY[i] * 100
+    sf::st_polygon(list(cbind(c(x - 4000, x + 4000, x + 4000, x - 4000, x - 4000),
+                              c(y - 4000, y - 4000, y + 4000, y + 4000, y - 4000))))
+  })
+  sf::st_transform(sf::st_sfc(sq, crs = 27572), 2154)
+}
+
+#' Polygones des mailles SAFRAN
+#'
+#' Carré de 8 km de chaque maille SAFRAN, centré sur `LAMBX`, `LAMBY` (hectomètres,
+#' Lambert II étendu EPSG:27572, comme dans [safran_cell_altitude()]) puis reprojeté en
+#' Lambert-93. Sert à tracer le contour des mailles sur les cartes du rapport.
+#'
+#' @param safran `data.frame` SIM2 (colonnes `LAMBX`, `LAMBY`).
+#' @return `sf` en EPSG:2154 : une ligne par maille, colonne `maille` (`"LAMBX_LAMBY"`) et
+#'   géométrie `geometry`.
+#' @examples
+#' s <- read_safran(system.file("extdata", "safran_sim2_12mailles_extrait.csv",
+#'                               package = "sylvostation"))
+#' safran_cell_polygons(s)
+#' @export
+safran_cell_polygons <- function(safran) {
+  if (!is.data.frame(safran) || !all(c("LAMBX", "LAMBY") %in% names(safran))) {
+    stop("`safran` doit avoir les colonnes LAMBX et LAMBY.", call. = FALSE)
+  }
+  m <- .mailles_safran(.safran_norm(safran))
+  sf::st_sf(maille = m$maille, geometry = .safran_carres(m))
+}
+
+#' Mailles SAFRAN qui touchent une emprise
+#'
+#' Garde les mailles dont le carré de 8 km **touche** l'emprise : intersection non vide, y
+#' compris un simple contact par un bord ou un coin. Sert au contour rouge des cartes du rapport
+#' (mission 044).
+#'
+#' @param mailles `sf` de [safran_cell_polygons()] (EPSG:2154).
+#' @param bbox Emprise : `bbox` de `sf` ou `SpatExtent` de `terra`, en **Lambert-93 (EPSG:2154)**,
+#'   x = est, y = nord.
+#' @return Le `sf` filtré (mêmes colonnes ; zéro ligne si aucune maille ne touche).
+#' @examples
+#' s <- read_safran(system.file("extdata", "safran_sim2_12mailles_extrait.csv",
+#'                               package = "sylvostation"))
+#' m <- safran_cell_polygons(s)
+#' b <- sf::st_bbox(m[1, ])
+#' safran_cells_touching(m, b)
+#' @export
+safran_cells_touching <- function(mailles, bbox) {
+  if (!inherits(mailles, "sf")) stop("`mailles` doit \u00eatre un `sf`.", call. = FALSE)
+  assert_crs_2154(mailles)
+  if (inherits(bbox, "SpatExtent")) bbox <- sf::st_bbox(bbox, crs = sf::st_crs(2154))
+  if (!inherits(bbox, "bbox")) stop("`bbox` doit \u00eatre une `bbox` sf ou une `SpatExtent`.", call. = FALSE)
+  if (is.na(sf::st_crs(bbox)) || !isTRUE(sf::st_crs(bbox)$epsg == 2154)) {
+    stop("`bbox` doit \u00eatre en Lambert-93 (EPSG:2154).", call. = FALSE)
+  }
+  zone <- sf::st_as_sfc(bbox)
+  mailles[lengths(sf::st_intersects(mailles, zone)) > 0, ]
+}
+
+#' Écrire le contour des mailles SAFRAN (GeoPackage)
+#'
+#' Écrit `<out_dir>/<ser_code>/safran_mailles.gpkg` (couche `safran_mailles`, EPSG:2154), lu
+#' par le rapport pour tracer le contour. Fonction d'écriture : seul effet de bord.
+#'
+#' @param mailles `sf` de [safran_cell_polygons()] ou de [safran_cells_touching()].
+#' @param out_dir,ser_code Dossier de sortie et code de la SER.
+#' @return Le chemin du fichier (invisible).
+#' @examples
+#' s <- read_safran(system.file("extdata", "safran_sim2_12mailles_extrait.csv",
+#'                               package = "sylvostation"))
+#' write_safran_mailles(safran_cell_polygons(s), tempdir(), "D11")
+#' @export
+write_safran_mailles <- function(mailles, out_dir, ser_code) {
+  if (!inherits(mailles, "sf")) stop("`mailles` doit \u00eatre un `sf`.", call. = FALSE)
+  assert_crs_2154(mailles)
+  dir <- file.path(out_dir, ser_code)
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  f <- file.path(dir, "safran_mailles.gpkg")
+  sf::st_write(mailles, f, layer = "safran_mailles", delete_dsn = TRUE, quiet = TRUE)
+  invisible(f)
+}
+
 #' Altitude moyenne des mailles SAFRAN
 #'
 #' Pour chaque maille SAFRAN de 8 km (carré centré sur `LAMBX`, `LAMBY`, en Lambert II
@@ -314,13 +400,7 @@ safran_cell_altitude <- function(safran, dem) {
   if (!inherits(dem, "SpatRaster")) stop("`dem` doit \u00eatre un SpatRaster.", call. = FALSE)
   assert_crs_2154(dem)
   m <- .mailles_safran(.safran_norm(safran))
-  sq <- lapply(seq_len(nrow(m)), function(i) {
-    x <- m$LAMBX[i] * 100
-    y <- m$LAMBY[i] * 100
-    sf::st_polygon(list(cbind(c(x - 4000, x + 4000, x + 4000, x - 4000, x - 4000),
-                              c(y - 4000, y - 4000, y + 4000, y + 4000, y - 4000))))
-  })
-  v <- terra::vect(sf::st_transform(sf::st_sfc(sq, crs = 27572), 2154))
+  v <- terra::vect(.safran_carres(m))
   z <- terra::extract(dem[[1]], v, fun = mean, na.rm = TRUE)[, 2]
   cv <- terra::extract(dem[[1]], v, fun = function(x, ...) mean(!is.na(x)))[, 2]
   z[!is.finite(z)] <- NA_real_

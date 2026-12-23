@@ -17,7 +17,10 @@ Le sous-tableau de \code{cells}.
 \description{
 Retient, parmi les cellules du masque d'application (\code{cells}, colonne \code{cell} = numéro de
 cellule du raster), celles que le masque d'apprentissage (MHC > 5 m) couvre : seules elles
-fixent les seuils (mission 201, ADR 0009). Sans masque d'apprentissage (\code{NULL}), toutes.
+fixent les seuils (mission 201, ADR 0009). Les seuils sont donc appris sur le
+\strong{recouvrement} du MHC > 5 m et du masque d'application ; les cellules au MHC > 5 m hors du
+masque d'application (haies, parcs, jardins : arbres hors forêt) sont écartées
+volontairement (décision de Pascal, 2026-12-07). Sans masque d'apprentissage (\code{NULL}), toutes.
 }
 \examples{
 m <- terra::rast(nrows = 2, ncols = 2, vals = c(1, NA, 1, NA))

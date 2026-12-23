@@ -155,3 +155,61 @@ test_that("cles de la mission 039 : defauts (arbitrages du 2026-11-20) et contro
   expect_equal(read_config(f)$bilan_lateral_coef, cfg$bilan_lateral_coef)
   expect_false(read_config(f)$bilan_lateral)
 })
+
+test_that("etp_carte (mission 054) : penman par defaut, safran_rapport accepte, autre refuse", {
+  expect_identical(read_config(ecrire_config())$etp_carte, "penman")
+  expect_identical(read_config(ecrire_config(list(etp_carte = "safran_rapport")))$etp_carte, "safran_rapport")
+  expect_error(read_config(ecrire_config(list(etp_carte = "turc"))), "etp_carte")
+})
+
+
+test_that("hydrique_classe et hydrique_k (mission 056) : ponctuelle et 19 par defaut, valeurs controlees", {
+  cfg <- read_config(ecrire_config())
+  expect_identical(cfg$hydrique_classe, "ponctuelle")
+  expect_identical(cfg$hydrique_k, 19L)
+  expect_identical(read_config(ecrire_config(list(hydrique_classe = "probabiliste")))$hydrique_classe,
+                   "probabiliste")
+  expect_error(read_config(ecrire_config(list(hydrique_classe = "floue"))), "hydrique_classe")
+  expect_error(read_config(ecrire_config(list(hydrique_k = 2))), "hydrique_k")
+  expect_error(read_config(ecrire_config(list(hydrique_k = 9.5))), "hydrique_k")
+})
+
+
+test_that("hydric_dt_cellule (mission 058) : faux par defaut, vrai dans config.yml, booleen exige", {
+  expect_false(read_config(ecrire_config())$hydric_dt_cellule)
+  expect_true(read_config(ecrire_config(list(hydric_dt_cellule = TRUE)))$hydric_dt_cellule)
+  expect_error(read_config(ecrire_config(list(hydric_dt_cellule = "oui"))), "hydric_dt_cellule")
+  f <- testthat::test_path("..", "..", "config.yml")
+  if (file.exists(f)) expect_true(read_config(f)$hydric_dt_cellule)
+})
+
+test_that("hydric_interp_noeuds : bilineaire par defaut et dans config.yml (fusion 341), booleens gardes", {
+  expect_identical(read_config(ecrire_config())$hydric_interp_noeuds, "bilineaire")
+  expect_true(read_config(ecrire_config(list(hydric_interp_noeuds = TRUE)))$hydric_interp_noeuds)
+  expect_error(read_config(ecrire_config(list(hydric_interp_noeuds = 1))), "hydric_interp_noeuds")
+  f <- testthat::test_path("..", "..", "config.yml")
+  if (file.exists(f)) expect_identical(read_config(f)$hydric_interp_noeuds, "bilineaire")
+})
+
+test_that("hydrique_egalite (mission 056) : seche par defaut, humide et mediane acceptees, autre refuse", {
+  expect_identical(read_config(ecrire_config())$hydrique_egalite, "seche")
+  for (v in c("humide", "mediane")) {
+    expect_identical(read_config(ecrire_config(list(hydrique_egalite = v)))$hydrique_egalite, v)
+  }
+  expect_error(read_config(ecrire_config(list(hydrique_egalite = "aleatoire"))), "hydrique_egalite")
+})
+
+test_that("retour arriere (mission 056) : ponctuelle + penman est le couple d'avant, valide par read_config", {
+  cfg <- read_config(ecrire_config(list(hydrique_classe = "ponctuelle", etp_carte = "penman")))
+  expect_identical(cfg$hydrique_classe, "ponctuelle")
+  expect_identical(cfg$etp_carte, "penman")
+  # ce sont aussi les valeurs par defaut de read_config() : une config sans ces cles redonne la carte d'avant
+  d <- read_config(ecrire_config())
+  expect_identical(c(d$hydrique_classe, d$etp_carte), c("ponctuelle", "penman"))
+  # config.yml du depot : le couple documente avec ses deux cles
+  # (config.yml est exclu du paquet construit : absent sous R CMD check)
+  skip_if_not(file.exists(testthat::test_path("..", "..", "config.yml")))
+  txt <- paste(readLines(file.path(testthat::test_path("..", ".."), "config.yml"), encoding = "UTF-8"),
+               collapse = "\n")
+  expect_match(txt, "hydrique_classe: ponctuelle` ET `etp_carte: penman", fixed = TRUE)
+})

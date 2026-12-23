@@ -803,12 +803,13 @@ test_that("evidence_table_real : ligne 6 bis de la carte hydrique de 25 m (missi
   expect_identical(l$etat, "non exécuté")
   expect_identical(l$dans_ce_run, "non")
   f <- list(offline = TRUE, ser_code = "D11", methode_hydrique_carte = "biljou_topo",
-            k_methode = "r.sun", ru_origine = "9640_23610 : 68 mm, placettes de la maille",
+            k_methode = "r.sun", ru_carte = "maille", ru_origine = "9640_23610 : 68 mm, placettes de la maille",
             n_controle = 4, ecart_moyen_abs = 0.06, ecart_max_abs = 0.16)
   e <- evidence_table_real(f)
   l <- e[grepl("6 bis", e$etape), ]
   expect_identical(l$etat, "réel réduit")
-  for (motif in c("RU de référence par maille SAFRAN", "non modulée par la topographie",
+  # mode maille : la RU de maille, dite telle quelle (mission 049)
+  for (motif in c("RU de la maille SAFRAN, provisoire", "jamais modulée", "(d) RU uniforme par maille",
                   "0.06", "0.16", "Placettes IFN : Istress sans k", "même échelle",
                   "TWI, MRVBF et hauteur_reseau", "Istress seul", "ciel clair",
                   "hors de la marge de MNT", "rg/rso", "aucune validation française")) {
@@ -817,8 +818,12 @@ test_that("evidence_table_real : ligne 6 bis de la carte hydrique de 25 m (missi
   expect_true(any(grepl("Composante régionale seulement", e$detail)))
   expect_true(any(grepl("validation croisée", e$detail[grepl("^10", e$etape)])))
   expect_true(all(e$etat[e$dans_ce_run == "oui"] == "réel réduit"))
-  expect_true(grepl("seuils de la carte hydrique", l$detail, fixed = TRUE))
+  expect_true(grepl("bornes hydriques sont les quartiles", l$detail, fixed = TRUE))
   expect_true(grepl("merge_rare", l$detail, fixed = TRUE))
+  # mission 048 : classement des placettes sur la valeur trophique observee, dit a l'etat de preuve
+  l11 <- e$detail[grepl("^11\\. ", e$etape)]
+  expect_true(grepl("valeur trophique observée (flore)", l11, fixed = TRUE))
+  expect_true(grepl("classes extrêmes plus peuplées", l11, fixed = TRUE))
   # toute autre méthode que biljou_topo : état « repli »
   for (m in c("biljou_climatique", "climatique_etp_safran", "repli_ru")) {
     f$methode_hydrique_carte <- m
@@ -829,6 +834,65 @@ test_that("evidence_table_real : ligne 6 bis de la carte hydrique de 25 m (missi
   }
   f$methode_hydrique_carte <- "biljou_climatique"
   expect_match(evidence_table_real(f)$detail[grepl("6 bis", e$etape)], "GRASS absent")
+})
+
+test_that("evidence_table_real : le texte de la ligne 6 bis suit etp_carte (mission 054)", {
+  f <- list(offline = TRUE, ser_code = "D11", methode_hydrique_carte = "biljou_topo",
+            k_methode = "r.sun", ru_carte = "maille", ru_origine = "9640_23610 : 68 mm, x")
+  d6 <- function(f) {
+    e <- evidence_table_real(f)
+    e$detail[grepl("6 bis", e$etape)]
+  }
+  f$etp_carte <- "safran_rapport"
+  a <- d6(f)
+  expect_match(a, "ETP SAFRAN interpol", fixed = TRUE)
+  expect_match(a, "RU apprise est trop uniforme", fixed = TRUE)
+  expect_match(a, "r = 0,05", fixed = TRUE)
+  f$etp_carte <- "penman"
+  b <- d6(f)
+  expect_false(grepl("RU apprise est trop uniforme", b, fixed = TRUE))
+  expect_match(b, "16 \u00e0 20 % au-dessus", fixed = TRUE)   # ecart connu declare
+  expect_match(b, "compens\u00e9 par hasard", fixed = TRUE)
+  expect_match(b, "ETP de Penman (biljouR)", fixed = TRUE)
+})
+
+test_that("evidence_table_real : texte de la RU suit ru_carte (apprise ou maille, mission 049)", {
+  f <- list(offline = TRUE, ser_code = "D11", methode_hydrique_carte = "biljou_topo",
+            k_methode = "r.sun", ru_origine = "9640_23610 : 68 mm, placettes de la maille")
+  d6 <- function(f) {
+    e <- evidence_table_real(f)
+    e$detail[grepl("6 bis", e$etape)]
+  }
+  f$ru_carte <- "apprise"
+  a <- d6(f)
+  expect_match(a, "RU apprise", fixed = TRUE)
+  expect_match(a, "complétée par la RU de la maille SAFRAN", fixed = TRUE)
+  expect_match(a, "ru_fill_by_cell", fixed = TRUE)
+  expect_match(a, "9640_23610 : 68 mm", fixed = TRUE)
+  expect_match(a, "(d) RU apprise (modèle régional, provisoire), complétée par la RU de maille là où elle manque",
+               fixed = TRUE)
+  expect_match(a, "BILJOU(ETP, P et RU de la carte (RU apprise", fixed = TRUE)
+  expect_match(a, "RU de la placette contre RU apprise de la cellule", fixed = TRUE)
+  # les formulations propres au mode maille ont disparu
+  expect_false(grepl("RU uniforme par maille", a, fixed = TRUE))
+  expect_false(grepl("P et RU de la maille SAFRAN)", a, fixed = TRUE))
+  expect_false(grepl("contre médiane de la maille", a, fixed = TRUE))
+  f$ru_carte <- "maille"
+  m <- d6(f)
+  expect_match(m, "RU de la carte : RU de la maille SAFRAN", fixed = TRUE)
+  expect_match(m, "uniforme par maille, jamais modul", fixed = TRUE)
+  expect_match(m, "(d) RU uniforme par maille, provisoire", fixed = TRUE)
+  expect_match(m, "BILJOU(ETP, P et RU de la maille SAFRAN)", fixed = TRUE)
+  expect_match(m, "RU de la placette contre médiane de la maille", fixed = TRUE)
+  expect_false(grepl("RU apprise (for", m, fixed = TRUE))
+  # fait absent : formule neutre, ni mode apprise ni mode maille
+  f$ru_carte <- NULL
+  n <- d6(f)
+  expect_match(n, "RU de la carte non renseignée (fait ru_carte absent)", fixed = TRUE)
+  expect_match(n, "(d) RU de la carte non renseignée (fait ru_carte absent)", fixed = TRUE)
+  expect_false(grepl("RU uniforme par maille", n, fixed = TRUE))
+  expect_false(grepl("RU apprise", n, fixed = TRUE))
+  expect_false(grepl("médiane de la maille", n, fixed = TRUE))
 })
 
 test_that("write_hydric_grid : COG ou GeoTIFF, prefixe synth_, masque forestier", {
@@ -883,6 +947,9 @@ test_that("write_types_gpkg_real : table jointe aux polygones, aucune couche san
 
 # --- run complet hors ligne : réseau, reprise, point connu --------------------------------
 test_that("mode réel hors ligne : 0 appel réseau, reprise après interruption, point dans la bonne cellule", {
+  # targets récent refuse de lire un store contenant du code tar_format() hors session
+  # interactive (invite de confirmation) : le store lu ici est celui que ce test a créé.
+  withr::local_envvar(TAR_ASK = "false")
   skip_on_cran()
   skip_if_not_installed("targets")
   skip_if_not_installed("withr")
@@ -999,6 +1066,9 @@ test_that("_targets.R : seule la valeur 1 de SYLVOSTATION_LIDAR_FORCE force le r
 })
 
 test_that("_targets.R : une clé sans rapport ne périme pas lidar_files, lidar_buffer_m la périme (032)", {
+  # targets récent refuse de lire un store contenant du code tar_format() hors session
+  # interactive (invite de confirmation) : le store lu ici est celui que ce test a créé.
+  withr::local_envvar(TAR_ASK = "false")
   skip_on_cran()
   skip_if_not_installed("targets")
   skip_if_not_installed("withr")
@@ -1092,6 +1162,38 @@ test_that("calibration_counts : entonnoir des effectifs, chute a l'etape climat 
   expect_true(is.na(r$perdues[1]))
   r0 <- calibration_counts(ifn, g, list(trophic = 2, hydric = 1))
   expect_false(any(grepl("lithologie|apprentissage trophique", r0$etape)))
+})
+
+
+test_that("evidence_table_real : la ligne 6 bis dit la classe hydrique probabiliste et son calage (mission 056)", {
+  f <- list(offline = TRUE, ser_code = "D11", methode_hydrique_carte = "biljou_topo",
+            k_methode = "r.sun", ru_carte = "apprise", ru_origine = "9640_23610 : 68 mm, x",
+            etp_carte = "safran_rapport")
+  d6 <- function(f) {
+    e <- evidence_table_real(f)
+    e$detail[grepl("6 bis", e$etape)]
+  }
+  a <- d6(f)                                               # ponctuelle : texte d'avant
+  expect_match(a, "RU apprise est trop uniforme", fixed = TRUE)
+  expect_false(grepl("probabiliste", a, fixed = TRUE))
+  f$hydrique_classe <- "probabiliste"
+  f$hydrique_k <- 19
+  f$ru_loi_couverture <- 0.796
+  b <- d6(f)
+  expect_match(b, "Classe hydrique probabiliste (mission 056)", fixed = TRUE)
+  expect_match(b, "19 quantiles", fixed = TRUE)
+  expect_match(b, "79,6 %", fixed = TRUE)
+  expect_match(b, "ETP de ce run : `etp_carte: safran_rapport`", fixed = TRUE)
+  expect_false(grepl("est le d\u00e9faut", b, fixed = TRUE))
+  expect_match(b, "-0,09", fixed = TRUE)
+  expect_match(b, "vérifier hors de la GRECO D", fixed = TRUE)
+  expect_false(grepl("penche la carte vers l'humide", b, fixed = TRUE))
+  # demandee mais non appliquee (hors ligne, sans RU apprise) : dit, sans avertissement
+  f$hydrique_classe <- "ponctuelle"
+  f$hydrique_classe_demandee <- "probabiliste"
+  d <- d6(f)
+  expect_match(d, "demand\u00e9e (mission 056) mais non appliqu\u00e9e", fixed = TRUE)
+  expect_match(d, "classe hydrique ponctuelle", fixed = TRUE)
 })
 
 # --- Mission 195 : emprise et masque fournis en fichier -----------------------------------

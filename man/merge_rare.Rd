@@ -44,8 +44,8 @@ compte moins de \code{n_min} placettes (1 \% et 15 d'après le brief, valeurs
 étendu d'abord, avec le type le plus proche (distance euclidienne entre
 combinaisons de classes, dans l'espace des colonnes \code{gradients}) ; en cas
 d'égalité de distance, le plus étendu. Les surfaces et effectifs sont recalculés
-après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont
-à traiter à part, hors de cette fonction.
+après chaque fusion. Les stations azonales (alluviales, tourbeuses, éboulis) sont retirées
+des types ensuite, hors de cette fonction (\code{\link[=apply_azonal]{apply_azonal()}}, mission 055).
 }
 \examples{
 set.seed(1)

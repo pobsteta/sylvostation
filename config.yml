@@ -69,6 +69,35 @@ hydric_n_controle: 30
 # pour BILJOU ; aucune correction d'altitude. RU de maille : médiane de l'emprise si la
 # maille compte moins de ru_min_placettes placettes IFN.
 safran_interpolation: bilineaire
+# ETP de la carte hydrique (mission 054). safran_rapport = ETP SAFRAN interpolée x rapport
+# Penman(k, T corrigée) / Penman(k = 1, T SAFRAN) : c'est la BONNE échelle par rapport aux bornes
+# des classes (calculées aux placettes avec l'ETP SAFRAN). Activé en même temps que la correction
+# de la RU (mission 056, décision de Pascal du 2026-11-22) : seul, il rendait la carte trop humide
+# (r = 0,05 ; mesure 054 : H1/H2/H3/H4 = 5/30/45/19 % contre 35/30/25/10 % pour les placettes).
+# La valeur par défaut de read_config() reste penman (Penman de biljouR seul, avant 054).
+etp_carte: safran_rapport
+# Mission 058 : la température corrigée du relief et l'altitude de Penman sont celles de CHAQUE cellule
+# (corrections d'écart interpolées en k et en RU sur la table du nœud), non de l'altitude moyenne de
+# son nœud de 1 km, qui faisait des marches de 1 km. RETOUR ARRIÈRE : false (carte d'avant 058 :
+# même altitude, donc même correction, pour toutes les cellules d'un nœud).
+hydric_dt_cellule: true
+# Interpolation entre nœuds de 1 km. bilineaire (mission 043, règle la plus récente, fusion 341) :
+# l'Istress du plat est interpolé entre les centres des nœuds, l'effet de k de la cellule s'ajoute.
+# tables (mission 058) : moyenne des tables des 4 nœuds les plus proches. aucune : constant par nœud.
+hydric_interp_noeuds: bilineaire
+# Mission 056 (décision de Pascal du 2026-11-22, « B ») : la RU apprise n'a pas de compétence locale ;
+# la carte donne la loi de la RU (quantiles des résidus de la validation croisée par blocs), la
+# probabilité de chaque classe H et la classe la plus probable, avec une carte de fiabilité.
+# RETOUR ARRIÈRE : le couple `hydrique_classe: ponctuelle` ET `etp_carte: penman`, et lui seul,
+# redonne la carte d'avant la mission 056 (RU apprise ponctuelle, Penman seul). `ponctuelle` avec
+# `safran_rapport` donne la carte d'avant 056 mais à l'échelle de l'ETP SAFRAN : trop humide (054).
+hydrique_classe: probabiliste
+hydrique_k: 19          # quantiles équiprobables de la RU (niveaux (j - 0,5) / k)
+# Égalité entre deux classes de même probabilité maximale (15 % des cellules en D11) :
+#   seche = la plus sèche (valeur actuelle) ; humide = la plus humide ;
+#   mediane = la classe ex aequo la plus proche de celle qui contient la RU médiane de la loi.
+# Décision de Pascal du 2026-11-22 : la plus sèche (seche), par prudence pour le choix des essences.
+hydrique_egalite: seche
 # NB (mission 035) : en mode « proche », la maille est reconstruite par un raster de 1 km reprojeté :
 # 3,8 % des placettes de la GRECO D (109 sur 2 894) reçoivent la maille voisine (jusqu'à 2,5 °C d'écart).
 hydric_node_res_m: 1000
@@ -156,6 +185,11 @@ gbif_method: search
 # Masque forestier : MHC > forest_height_m sur au moins la moitié de la cellule (resolution_m).
 forest_mask: true
 forest_height_m: 5
+# Stations azonales (mission 055, règle de Pascal du 2026-11-22 ; docs/referentiels.md § 43) : true = les
+# alluvions de fond de vallée (BD Charm-50) et les tourbes (BD Charm-50, ZDH CIGAL 3.1) forment des
+# classes « alluviale » et « tourbeuse » qui prennent le pas sur le type ; les autres alluvions, les
+# forêts humides (ZDH 1.1) et les éboulis (BD Charm-50 E) annotent le type. false = état d'avant 055.
+azonal: true
 cache_dir: data/cache
 # Entrées optionnelles : absentes = signalées dans l'état de preuve, jamais remplacées.
 gnss_path: null

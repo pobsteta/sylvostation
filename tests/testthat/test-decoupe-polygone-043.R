@@ -76,3 +76,14 @@ test_that("mesh_cell_counts : cellules renseignees par maille SAFRAN, dans le po
   masque <- g; terra::values(masque) <- rep(c(1, NA), length.out = terra::ncell(g))
   expect_equal(sum(mesh_cell_counts(g, masque, m$maille)), sum(!is.na(terra::values(masque, mat = FALSE))))
 })
+
+# fusion 341 : la surface avant retrait azonal (mission 055) est recomptee dans le meme polygone
+test_that("clip_type_table : raster_avant recompte les surfaces avant retrait dans le polygone", {
+  z <- cas_decoupe()
+  m <- polygon_mask(z$g, z$poly)
+  z$tt$area_ha_avant_retrait <- 99
+  z$tt$part_surface_avant_retrait <- 1
+  tt <- clip_type_table(z$tt, z$id, z$cells, z$tipo, "a", m, raster_avant = z$id)
+  expect_equal(tt$area_ha_avant_retrait, tt$area_ha)
+  expect_equal(tt$part_surface_avant_retrait, tt$part_surface)
+})
