@@ -41,6 +41,12 @@
 <h2 class="pkg-version" data-toc-text="2026.11.0" id="sylvostation-2026110-développement">sylvostation 2026.11.0 (développement)<a class="anchor" aria-label="anchor" href="#sylvostation-2026110-d%C3%A9veloppement"></a></h2>
 <p>Versionnage calendaire <code>AAAA.MM.N</code> : voir <code>README.md</code> (« Versions et releases ») et <code>docs/adr/0005-version-calendaire-release-automatique.md</code>. Le <code>N</code> de <code>DESCRIPTION</code> reste à 0 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le changelog de chaque release est généré à partir des commits depuis le tag précédent.</p>
 <div class="section level3">
+<h3 id="mission--classe-de-station-par-placette-ifn-2026-11-0">Mission 337 : classe de station par placette IFN<a class="anchor" aria-label="anchor" href="#mission--classe-de-station-par-placette-ifn-2026-11-0"></a></h3>
+<ul><li>
+<strong>Nouvelle sortie <code>placettes_types.csv</code></strong> (mode réel) : une ligne par placette IFN retenue de la GRECO entière, avec gradients, classes, type avant et après fusion, <code>source_trophic</code> (<code>flore_observee</code> : la classe vient de la flore), <code>trophic_oob</code> (prédiction hors sac, qui fixe les bornes) et version. Aucune coordonnée. <code>seuils_types.csv</code> existait déjà (mission 048).</li>
+<li>Fonction <code><a href="../reference/plot_types_table.html">plot_types_table()</a></code>.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="fusion-des-missions-à-avec-main-mission-2026-11-0">Fusion des missions 045 à 060 avec <code>main</code> (mission 341)<a class="anchor" aria-label="anchor" href="#fusion-des-missions-%C3%A0-avec-main-mission-2026-11-0"></a></h3>
 <ul><li>Les seuils des types viennent des quartiles des placettes de la GRECO ; le masque d’apprentissage (mission 201) définit toujours le domaine et les cellules extrapolées.</li>
 <li>

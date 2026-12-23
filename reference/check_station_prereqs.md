@@ -49,5 +49,5 @@ Chaque prérequis manquant donne une erreur de classe
 ``` r
 d <- tempfile(); dir.create(d)
 try(check_station_prereqs(d))  # erreur de classe sylvostation_prerequis_script
-#> Error : Le dépôt /tmp/RtmpnF8z61/file27442d31eb4b ne contient pas `_targets.R` : il faut le dépôt cloné, le paquet installé ne l'a pas.
+#> Error : Le dépôt /tmp/RtmpTU3CqQ/file253f1ef06dbb ne contient pas `_targets.R` : il faut le dépôt cloné, le paquet installé ne l'a pas.
 ```

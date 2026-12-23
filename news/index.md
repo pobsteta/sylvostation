@@ -9,6 +9,17 @@ releases ») et
 écrit le compteur du mois dans le tarball. Le changelog de chaque
 release est généré à partir des commits depuis le tag précédent.
 
+### Mission 337 : classe de station par placette IFN
+
+- **Nouvelle sortie `placettes_types.csv`** (mode réel) : une ligne par
+  placette IFN retenue de la GRECO entière, avec gradients, classes,
+  type avant et après fusion, `source_trophic` (`flore_observee` : la
+  classe vient de la flore), `trophic_oob` (prédiction hors sac, qui
+  fixe les bornes) et version. Aucune coordonnée. `seuils_types.csv`
+  existait déjà (mission 048).
+- Fonction
+  [`plot_types_table()`](https://pobsteta.github.io/sylvostation/reference/plot_types_table.md).
+
 ### Fusion des missions 045 à 060 avec `main` (mission 341)
 
 - Les seuils des types viennent des quartiles des placettes de la GRECO

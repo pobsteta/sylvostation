@@ -33,5 +33,5 @@ assert_not_synthetic(paths, entree = "entrée")
 f <- tempfile("synth_gnss_", fileext = ".csv")
 writeLines("id,x,y", f)
 try(assert_not_synthetic(f, "gnss_path"))
-#> Error : Mode réel : `gnss_path` désigne un jeu synthétique (préfixe synth_) : /tmp/RtmpnF8z61/synth_gnss_2744716a6245.csv. Une entrée absente se déclare (retirer la clé), elle ne se remplace pas.
+#> Error : Mode réel : `gnss_path` désigne un jeu synthétique (préfixe synth_) : /tmp/RtmpTU3CqQ/synth_gnss_253f537535c.csv. Une entrée absente se déclare (retirer la clé), elle ne se remplace pas.
 ```

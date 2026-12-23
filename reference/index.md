@@ -439,9 +439,6 @@ Typologie, caractérisation et clé
   : Valeur de chaque gradient aux placettes IFN, sur l'échelle de la
   carte
 
-- [`thresholds_table()`](https://pobsteta.github.io/sylvostation/reference/thresholds_table.md)
-  : Table des seuils de la typologie
-
 - [`learning_cells()`](https://pobsteta.github.io/sylvostation/reference/learning_cells.md)
   : Cellules du masque d'apprentissage
 
@@ -463,6 +460,12 @@ Typologie, caractérisation et clé
   Appliquer les fusions de
   [`merge_rare()`](https://pobsteta.github.io/sylvostation/reference/merge_rare.md)
   à un vecteur de types
+
+- [`plot_types_table()`](https://pobsteta.github.io/sylvostation/reference/plot_types_table.md)
+  : Classe de station de chaque placette IFN retenue
+
+- [`thresholds_table()`](https://pobsteta.github.io/sylvostation/reference/thresholds_table.md)
+  : Table des seuils de la typologie
 
 - [`type_raster()`](https://pobsteta.github.io/sylvostation/reference/type_raster.md)
   : Raster des types à partir des types de cellules
