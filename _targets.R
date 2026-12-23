@@ -930,6 +930,10 @@ if (!isTRUE(cfg$demo)) {
       t[!t %in% type_legend$type] <- NA
       data.frame(id_placette = plot_types$id_placette, type = t, stringsAsFactors = FALSE)
     }),
+    # classe de chaque placette retenue de la GRECO, ecrite dans placettes_types.csv (mission 337)
+    tar_target(placettes_types, sylvostation::plot_types_table(
+      ifn$placettes, ifn_gradients, thresholds, plot_types, plot_types_final,
+      oob = placettes_greco)),
     # parts de surface des classes H (mission 056) : en esperance des probabilites, en classe la
     # plus probable, et aux placettes IFN de la GRECO (bornes GRECO appliquees a l'Istress sans k)
     tar_target(hydric_parts, if (is.null(hydric_proba)) NULL else {
@@ -1125,6 +1129,7 @@ if (!isTRUE(cfg$demo)) {
     }),
     tar_target(outputs, {
       tabs <- list(types = type_table_sortie, seuils_types = sylvostation::thresholds_table(thresholds),
+                   placettes_types = placettes_types,
                    especes_indicatrices = indicator, fertilite = fertility,
                    cle_terrain = key_lines, cle_resume = key_summary,
                    validation_stats = val_stats,

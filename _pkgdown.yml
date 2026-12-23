@@ -195,13 +195,14 @@ reference:
       - default_thresholds
       - greco_thresholds
       - greco_plot_values
-      - thresholds_table
       - learning_cells
       - learned_range
       - flag_out_of_domain
       - discretise
       - merge_rare
       - apply_merges
+      - plot_types_table
+      - thresholds_table
       - type_raster
       - real_type_legend
       - azonal_families
