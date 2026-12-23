@@ -5,6 +5,14 @@ Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases �
 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
 changelog de chaque release est généré à partir des commits depuis le tag précédent.
 
+## Mission 337 : classe de station par placette IFN
+
+- **Nouvelle sortie `placettes_types.csv`** (mode réel) : une ligne par placette IFN retenue de la
+  GRECO entière, avec gradients, classes, type avant et après fusion, `source_trophic`,
+  `apprentissage_trophique` et version. Aucune coordonnée.
+- **Nouvelle sortie `seuils_types.csv`** (mode réel) : bornes de la typologie en pleine précision.
+- Fonctions `plot_types_table()` et `thresholds_table()`.
+
 ## Mission 316 : point d'entrée de lancement (ADR 0007 de nemetonplateforme)
 
 - **Nouveau :** `run_station(depot, config, store)` lance le pipeline dans le dossier du dépôt

@@ -127,6 +127,19 @@ test_that("mode réel : l'état de preuve est écrit sans préfixe et ne contien
 })
 
 # --- 2. entrées optionnelles absentes : signalées, jamais remplacées ---------------
+test_that("mode réel : placettes_types.csv et seuils_types.csv sont écrits (mission 337)", {
+  s <- sorties_reel()
+  p <- lire_csv(file.path(s$dir, "placettes_types.csv"))
+  expect_equal(anyDuplicated(p$id_placette), 0L)
+  expect_true(all(p$retenu))
+  expect_false(any(c("XL", "YL", "x", "y") %in% names(p)))
+  # le décompte par type est celui de la table des types
+  t <- lire_csv(file.path(s$dir, "types.csv"))
+  expect_equal(as.integer(table(factor(p$type, t$type))), t$n_placettes)
+  s_ <- lire_csv(file.path(s$dir, "seuils_types.csv"))
+  expect_setequal(s_$gradient, c("trophic", "hydric", "bioclim"))
+})
+
 test_that("GNSS absent : critère 'non atteint (entrée absente)' dans l'état de preuve", {
   s <- sorties_reel()
   l <- texte_lignes(lire_csv(file.path(s$dir, "etat_de_preuve.csv")))

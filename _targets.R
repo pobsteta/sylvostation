@@ -839,6 +839,10 @@ if (!isTRUE(cfg$demo)) {
       t[!t %in% type_legend$type] <- NA
       data.frame(id_placette = plot_types$id_placette, type = t, stringsAsFactors = FALSE)
     }),
+    # classe de chaque placette retenue de la GRECO, ecrite dans placettes_types.csv (mission 337)
+    tar_target(placettes_types, sylvostation::plot_types_table(
+      ifn$placettes, ifn_gradients, thresholds, plot_types, plot_types_final,
+      training_ids = train$trophic$id_placette)),
     tar_target(type_table, {
       id <- type_map$raster
       f <- terra::freq(id)
@@ -987,6 +991,9 @@ if (!isTRUE(cfg$demo)) {
     }),
     tar_target(outputs, {
       tabs <- list(types = type_table_sortie, especes_indicatrices = indicator, fertilite = fertility,
+                   placettes_types = placettes_types,
+                   seuils_types = sylvostation::thresholds_table(thresholds, source = paste(
+                     "quantiles des cellules de la carte (masque d'apprentissage), provisoires")),
                    cle_terrain = key_lines, cle_resume = key_summary,
                    validation_stats = val_stats,
                    fusions_types = attr(merged, "merges"),

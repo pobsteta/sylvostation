@@ -192,6 +192,8 @@ reference:
       - discretise
       - merge_rare
       - apply_merges
+      - plot_types_table
+      - thresholds_table
       - type_raster
       - real_type_legend
       - cluster_check
