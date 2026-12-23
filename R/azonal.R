@@ -256,7 +256,7 @@ azonal_layers <- function(geol, zdh = NULL, template) {
 #'   forêt) et `surfaces` (une ligne par famille : surface dans l'emprise et sous forêt).
 #' @examples
 #' tpl <- terra::rast(nrows = 2, ncols = 2, xmin = 1007000, xmax = 1007040, ymin = 6790000,
-#'                    ymax = 6790040, crs = "EPSG:2154")
+#'                    ymax = 6790040, crs = "EPSG:2154", vals = 1)
 #' tm <- type_raster(tpl, 1:4, c("a", "a", "b", "b"))
 #' ly <- c(tpl * 0, tpl * 0, tpl * 0, tpl * 0, tpl * 0)
 #' names(ly) <- azonal_families()$code

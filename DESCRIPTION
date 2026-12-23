@@ -46,6 +46,7 @@ Suggests:
     mgcv,
     nemeton (>= 2026.12.23),
     permute,
+    png,
     pkgdown,
     pkgload,
     quarto,

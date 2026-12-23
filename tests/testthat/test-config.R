@@ -207,6 +207,8 @@ test_that("retour arriere (mission 056) : ponctuelle + penman est le couple d'av
   d <- read_config(ecrire_config())
   expect_identical(c(d$hydrique_classe, d$etp_carte), c("ponctuelle", "penman"))
   # config.yml du depot : le couple documente avec ses deux cles
+  # (config.yml est exclu du paquet construit : absent sous R CMD check)
+  skip_if_not(file.exists(testthat::test_path("..", "..", "config.yml")))
   txt <- paste(readLines(file.path(testthat::test_path("..", ".."), "config.yml"), encoding = "UTF-8"),
                collapse = "\n")
   expect_match(txt, "hydrique_classe: ponctuelle` ET `etp_carte: penman", fixed = TRUE)
