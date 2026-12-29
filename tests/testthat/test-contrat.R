@@ -82,7 +82,7 @@ test_that("« NON VALIDÉ » et le commit voyagent dans les métadonnées GDAL d
   for (cog in c(FALSE, TRUE)) {
     write_outputs(out, "C20", s$types, s$legend, s$gradients, uncertainty = s$uncertainty,
                   cog = cog, contrat = s$contrat)
-    for (f in c("types", "gradients", "incertitude")) {
+    for (f in c("type_station", "gradients", "incertitude")) {
       m <- terra::metags(terra::rast(file.path(out, "C20", paste0("synth_", f, ".tif"))))
       v <- stats::setNames(m$value, m$name)
       expect_equal(v[["VALIDATION_STATUT"]], "NON VALIDE")

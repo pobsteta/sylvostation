@@ -229,7 +229,7 @@ test_that("mode réel : toutes les sorties spatiales sont en EPSG:2154", {
 # --- 5. couverture des types ---------------------------------------------------------
 test_that("mode réel : chaque type de la légende couvre >= 1 % des cellules non NA ou est azonal", {
   s <- sorties_reel()
-  f_tif <- s$files[grepl("(^|/)types\\.tif$", s$files)]
+  f_tif <- s$files[grepl("(^|/)type_station\\.tif$", s$files)]
   expect_length(f_tif, 1)
   f_leg <- s$files[grepl("(^|/)legende_types\\.csv$", s$files)]
   expect_length(f_leg, 1)
