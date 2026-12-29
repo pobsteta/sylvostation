@@ -26,10 +26,10 @@ if (any(grepl("^synth_", list.files(dossier)))) {
   stop("Sorties synthétiques (préfixe synth_) : l'article ne montre que le run réel.")
 }
 chemin <- function(f) file.path(dossier, f)
-stopifnot(file.exists(chemin("types.tif")), file.exists(chemin("hydrique.tif")),
+stopifnot(file.exists(chemin("type_station.tif")), file.exists(chemin("hydrique.tif")),
           file.exists(chemin("incertitude.tif")), file.exists(chemin("etat_de_preuve.csv")))
 
-types <- rast(chemin("types.tif"))
+types <- rast(chemin("type_station.tif"))
 hydro <- rast(chemin("hydrique.tif"))
 incer <- rast(chemin("incertitude.tif"))
 for (r in list(types, hydro, incer)) {

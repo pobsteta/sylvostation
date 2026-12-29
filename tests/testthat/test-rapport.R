@@ -63,7 +63,7 @@ test_that("latex_disponible() rend un logique unique (TRUE ou FALSE, jamais NA)"
 
 test_that("fixture : un point connu tombe dans la bonne cellule de la grille (EPSG:2154)", {
   d <- sorties_rapport()
-  ty <- terra::rast(file.path(d, "synth_types.tif"))
+  ty <- terra::rast(file.path(d, "synth_type_station.tif"))
   expect_error(assert_crs_2154(ty), NA)
   # x = est 1007010, y = nord 6790010 : coin sud-ouest, ligne 4, colonne 1, cellule 13
   cel <- terra::cellFromXY(ty, cbind(1007010, 6790010))
@@ -422,4 +422,15 @@ test_that("contour_classe : contour vectoriel a tampon, jamais plus loin que le 
   lig <- which(rowSums(noir) > 0)
   yb <- 6802000 - lig / 600 * 2000
   expect_true(all(yb > 6801160 - 55 & yb < 6801220 + 55))
+})
+
+test_that("rendre_rapport : sans type_station.tif, arrêt clair avant toute copie ou suppression (mission 384)", {
+  e <- rendre_src()
+  d <- tempfile("ancien_nom")
+  dir.create(d)
+  file.create(file.path(d, c("types.tif", "rapport.pdf")))
+  expect_error(e$rendre_rapport(d, "", "D11", TRUE, modele = modele_rapport()),
+               "type_station\\.tif absent de .*ancien_nom.* \\(ancien nom : types\\.tif\\)\\. Voir docs/pipeline\\.md\\.")
+  expect_true(file.exists(file.path(d, "rapport.pdf")))
+  expect_false(file.exists(file.path(d, "rapport.qmd")))
 })

@@ -1,7 +1,7 @@
 Package: sylvostation
 Type: Package
 Title: Catalogue de Stations Forestières par Sylvoécorégion
-Version: 2026.11.0
+Version: 2026.12.8.9000
 Authors@R: person("Équipe", "sylvostation", role = c("aut", "cre"),
     email = "contact@example.org")
 Description: Fonctions et pipeline pour produire, à partir du seul code d'une

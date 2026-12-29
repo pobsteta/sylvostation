@@ -5,7 +5,7 @@
 #  - pilotage/missions/016-mode-reel.md, rubrique « Contrat avec les tests d'acceptation de
 #    017 » : `offline: true` (config) = mode réel sans réseau sur les extraits de inst/extdata ;
 #    les tests lancent `demo: false, offline: true` (jamais de téléchargement) ; sorties
-#    etat_de_preuve.csv, types.tif, rapport.qmd, rapport.html ; libellés exacts
+#    etat_de_preuve.csv, type_station.tif, rapport.qmd, rapport.html ; libellés exacts
 #    « non atteint (entrée absente) » (GNSS) et « sautée (entrée absente) » (référence) ;
 #    colonne logique `azonal` dans legende_types.csv ; clés `gnss_path`, `reference_path`,
 #    `max_tiles` ; SYLVOSTATION_REEL_DIR = dossier de travail déjà exécuté (config.yml,
@@ -229,7 +229,7 @@ test_that("mode réel : toutes les sorties spatiales sont en EPSG:2154", {
 # --- 5. couverture des types ---------------------------------------------------------
 test_that("mode réel : chaque type de la légende couvre >= 1 % des cellules non NA ou est azonal", {
   s <- sorties_reel()
-  f_tif <- s$files[grepl("(^|/)types\\.tif$", s$files)]
+  f_tif <- s$files[grepl("(^|/)type_station\\.tif$", s$files)]
   expect_length(f_tif, 1)
   f_leg <- s$files[grepl("(^|/)legende_types\\.csv$", s$files)]
   expect_length(f_leg, 1)

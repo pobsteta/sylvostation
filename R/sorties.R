@@ -160,7 +160,7 @@ write_outputs <- function(out_dir, ser_code, types, type_legend, gradients,
   # rasters
   tp <- types
   names(tp) <- "type_id"
-  f <- chemin("types.tif"); noter(f, .write_raster_cog(tp, f, cog, balises))
+  f <- chemin("type_station.tif"); noter(f, .write_raster_cog(tp, f, cog, balises))
   f <- chemin("gradients.tif"); noter(f, .write_raster_cog(gradients, f, cog, balises))
   if (!is.null(uncertainty)) {
     f <- chemin("incertitude.tif"); noter(f, .write_raster_cog(uncertainty, f, cog, balises))

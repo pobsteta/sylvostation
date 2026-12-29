@@ -473,3 +473,32 @@ L'IC est conditionnel aux prédictions hors pli figées. Le local prend les mêm
 `trophique_climat`) plus des variables fines nommées (cible `vars_fines` : terrain fin non vide, sols), écrites dans
 `variables_locales` (`local_trophic_vars()`). Seuils :
 valeur provisoire, sans source, à vérifier (`config.yml`) ; justification : `docs/referentiels.md` § 41.
+
+## `types.tif` devient `type_station.tif` : magasin déjà calculé (mission 384)
+
+Pour utiliser une carte déjà produite : renommer `types.tif` en `type_station.tif`, sans rien lancer. Au prochain `tar_make()` du bon magasin, `outputs` et `rapport` seront refaits, eux seuls.
+
+« Eux seuls » vaut si rien d'autre n'était périmé : le vérifier avec `tar_outdated()` (ci-dessous).
+`outputs` réécrit toutes les sorties : une retouche faite à la main dans ces fichiers est perdue.
+
+Pour refaire les sorties sans renommer : `targets` ne suit pas le code du paquet, `outputs` reste « à
+jour » avec `types.tif` et il faut l'invalider. Toujours nommer le magasin (`store =`) : sans lui,
+`targets` vise un magasin vide et relancerait tout, LiDAR compris. Exemple de Marsannay, dans une
+session R ouverte à la racine du dépôt :
+
+```r
+Sys.setenv(SYLVIGENESE_DIR = "~/dev/sylvigenese", SYLVOSTATION_CONFIG = "config-marsannay.yml")
+devtools::load_all()
+magasin <- "data/marsannay/_targets"
+targets::tar_invalidate(outputs, store = magasin)
+targets::tar_outdated(store = magasin, callr_function = NULL)
+# attendu : rapport_modele_fichiers, outputs, rapport
+targets::tar_make(store = magasin, callr_function = NULL)
+```
+
+**Ne pas lancer `tar_make()` si `tar_outdated()` cite autre chose que ces trois cibles** (vérifier
+d'abord le magasin et la configuration). Un ancien `types.tif` resté sur le disque se supprime à la
+main. Sans `type_station.tif`, le rapport s'arrête sans rien copier ni effacer.
+
+Essai du 2026-12-29 : pipeline de démonstration (`synth_`), magasin temporaire, calculé avec l'ancien
+code. Le mode réel et le magasin de Marsannay n'ont pas été essayés.

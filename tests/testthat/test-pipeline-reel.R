@@ -999,7 +999,7 @@ test_that("mode réel hors ligne : 0 appel réseau, reprise après interruption,
   out <- file.path(cfg$out_dir, cfg$ser_code)
 
   # point connu : x = 1 015 540 (est), y = 6 793 540 (nord), Lambert-93
-  ty <- terra::rast(file.path(out, "types.tif"))
+  ty <- terra::rast(file.path(out, "type_station.tif"))
   expect_error(assert_crs_2154(ty), NA)
   e <- terra::ext(ty)
   expect_equal(c(e$xmin, e$ymax) %% cfg$resolution_m, c(xmin = 0, ymax = 0))

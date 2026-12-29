@@ -66,3 +66,14 @@ release à chaque push (versions vides, bruit).
 
 Dépôt marculus (`.github/workflows/ci.yml`, `release.yml`, `.github/scripts/*.sh` sur `origin/main`) ;
 fiche `pilotage/missions/012-release-versionnage.md`.
+
+## Note du 2026-12-29 (décision de Pascal, mission 384)
+
+« Oui, passe-les aux mêmes règles que nemeton. » La décision ci-dessus reste écrite ; elle n'est plus
+appliquée sur ces points : la version n'est plus calculée par la CI et une fusion ne publie plus
+d'elle-même. `DESCRIPTION` porte `AAAA.M.N.9000` entre deux releases ; `release.yml` ne publie que si
+elle porte une version stable `AAAA.M.N` sans tag existant (`.github/scripts/version-stable.sh`).
+Le mois s'écrit sans zéro. La CI échoue si une version stable diffère de la tête de `NEWS.md`.
+Le format `vAAAA.M.N`, la CI verte préalable, le tarball et le badge sont conservés. Les scripts
+`version-calendaire.sh` et `release-necessaire.sh` sont retirés avec leurs tests. Prix : publier
+demande un geste humain.

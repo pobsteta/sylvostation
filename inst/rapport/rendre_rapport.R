@@ -23,6 +23,11 @@ rendre_rapport <- function(dossier, prefixe, ser_code, hors_ligne,
                            modele = system.file("rapport", "rapport.qmd", package = "sylvostation"),
                            pdf_disponible = latex_disponible) {
   dossier <- normalizePath(dossier)
+  # avant toute copie ou suppression : une sortie sous l'ancien nom ne doit rien détruire
+  if (!file.exists(file.path(dossier, paste0(prefixe, "type_station.tif")))) {
+    stop(prefixe, "type_station.tif absent de ", dossier, " (ancien nom : ", prefixe,
+         "types.tif). Voir docs/pipeline.md.", call. = FALSE)
+  }
   qmd <- file.path(dossier, "rapport.qmd")
   file.copy(modele, qmd, overwrite = TRUE)
   parametres <- list(dossier = dossier, prefixe = prefixe, ser_code = ser_code,
