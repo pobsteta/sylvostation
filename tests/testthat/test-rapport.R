@@ -63,7 +63,7 @@ test_that("latex_disponible() rend un logique unique (TRUE ou FALSE, jamais NA)"
 
 test_that("fixture : un point connu tombe dans la bonne cellule de la grille (EPSG:2154)", {
   d <- sorties_rapport()
-  ty <- terra::rast(file.path(d, "synth_types.tif"))
+  ty <- terra::rast(file.path(d, "synth_type_station.tif"))
   expect_error(assert_crs_2154(ty), NA)
   # x = est 1007010, y = nord 6790010 : coin sud-ouest, ligne 4, colonne 1, cellule 13
   cel <- terra::cellFromXY(ty, cbind(1007010, 6790010))

@@ -76,6 +76,9 @@ portes sont franchies par l'orchestrateur et tracées au journal.
 ## Règles techniques communes
 
 - **Le suffixe `.9000` est réservé au développement et ne bouge pas** : entre deux releases, `DESCRIPTION` porte `….9000` et y reste ; jamais `.9001`, `.9002`, etc. (règle de Pascal du 2026-12-05, commune à tous les projets).
+- **Versions comme nemeton** (ADR 0005) : `NEWS.md` tenu par version (section en tête) ; release
+  seulement quand `DESCRIPTION` porte une version stable `AAAA.M.N` ; après une release, repasser à
+  `AAAA.M.N.9000`.
 - **Pas de code sans tests.** Commande de tests : `.claude/test-command`.
 - **Formats ouverts, logiciels libres** de préférence (test du successeur).
 - **Jamais de push direct sur `main`.** Tout passe par une PR. En délégation, seule la

@@ -27,10 +27,7 @@ jobs:
           fetch-depth: 0
 
       - name: Tester la décision de release
-        run: .github/scripts/test-release-necessaire.sh
-
-      - name: Tester le calcul de version calendaire
-        run: .github/scripts/test-version-calendaire.sh
+        run: .github/scripts/test-version-stable.sh
 
       - name: Tester le badge de couverture
         run: .github/scripts/test-badge-couverture.sh

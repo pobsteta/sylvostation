@@ -177,9 +177,9 @@ carte_continue <- function(r, titre, col = grDevices::hcl.colors(50, "YlGnBu", r
   titre_carte(titre, r)
   echelle_nord(r)
 }
-# Résolution de la grille : lue sur types.tif (resolution_m de config.yml), jamais figée.
-maille <- if (raster_ok("types.tif")) {
-  paste0(format(terra::res(lire_raster("types.tif"))[1], trim = TRUE), " m")
+# Résolution de la grille : lue sur type_station.tif (resolution_m de config.yml), jamais figée.
+maille <- if (raster_ok("type_station.tif")) {
+  paste0(format(terra::res(lire_raster("type_station.tif"))[1], trim = TRUE), " m")
 } else "la résolution de la grille"
 legende_crs <- paste0("Lambert-93 (EPSG:2154), mètres ; x = est, y = nord ; cellules de ", maille, " ; ",
                       "nord vers le haut.")
@@ -188,10 +188,10 @@ legende_crs <- paste0("Lambert-93 (EPSG:2154), mètres ; x = est, y = nord ; cel
 ```{r}
 #| include: false
 # Part des lignes ou le type change en franchissant une limite verticale de noeud (1 km, origine = coin
-# de la grille) contre ailleurs ; NULL si types.tif absent. Hypothese : noeuds alignes sur la grille.
+# de la grille) contre ailleurs ; NULL si type_station.tif absent. Hypothese : noeuds alignes sur la grille.
 coutures <- function() {
-  if (!raster_ok("types.tif")) return(NULL)
-  t <- lire_raster("types.tif"); m <- terra::as.matrix(t, wide = TRUE)
+  if (!raster_ok("type_station.tif")) return(NULL)
+  t <- lire_raster("type_station.tif"); m <- terra::as.matrix(t, wide = TRUE)
   res <- terra::res(t)[1]
   # part (moyenne, des deux cotes) des lignes ou colonnes de cellules dont le type change en franchissant
   # une limite de noeud, contre les autres limites ; `d` : matrice des changements entre cellules voisines
@@ -503,8 +503,8 @@ chaque carte. Les cellules hors forêt (masque forestier) sont vides.
 
 ```{r}
 #| results: asis
-if (raster_ok("types.tif")) {
-  r <- lire_raster("types.tif")
+if (raster_ok("type_station.tif")) {
+  r <- lire_raster("type_station.tif")
   nz <- sum(!is.na(terra::values(r, mat = FALSE)))
   cat("**Boîte de calcul** : ", terra::ncol(r), " x ", terra::nrow(r), " cellules (",
       round((terra::xmax(r) - terra::xmin(r)) / 1000, 2), " km x ",
@@ -537,7 +537,7 @@ faire.
 #| fig-height: 6.9
 #| fig-width: 6.5
 #| fig-cap: !expr 'paste0("Carte des types de stations. ", legende_crs)'
-tp <- lire_raster("types.tif")
+tp <- lire_raster("type_station.tif")
 leg <- lire("legende_types")
 tp_f <- terra::as.factor(tp)
 # libellé court à côté du code (mission 047) ; sans colonne de libellé (ancienne sortie) : le code seul

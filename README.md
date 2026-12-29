@@ -76,17 +76,13 @@ Sans eux, la couche `mrvbf` reste à `NA` avec un avertissement.
 
 ## Versions et releases
 
-Chaque fusion dans `main` est testée par la CI (`R CMD check`, tests des scripts shell). Si la
-CI est verte et que le paquet a changé, une release est publiée automatiquement, avec une
-**version calendaire** `vAAAA.MM.N` : `AAAA.MM` = année et mois (UTC), `N` = compteur du mois,
-sans zéro de remplissage, qui repart à 1 chaque mois (`v2026.11.1`, `v2026.11.2`, puis
-`v2026.12.1`). Le tag annoté est posé sur le commit testé ; la release joint le tarball
-`sylvostation_AAAA.MM.N.tar.gz` (`R CMD build`) et le changelog des commits depuis le tag
-précédent. Rien ne part si seuls `pilotage/`, `docs/`, les `*.md`, le badge ou `tests/` ont
-changé. Dans le dépôt, `DESCRIPTION` porte `Version: AAAA.MM.0` (valeur de développement) ; la
-version publiée est réécrite à la construction du tarball. Installer une version :
+Mêmes règles que nemeton. Entre deux releases, `DESCRIPTION` porte `AAAA.M.N.9000` (dernier tag
+suivi de `.9000`, jamais `.9001`). Pour publier, écrire la version stable `AAAA.M.N` dans
+`DESCRIPTION` et en tête de `NEWS.md`, puis fusionner dans `main` : après une CI verte, le tag
+`vAAAA.M.N` est posé et la release joint le tarball `R CMD build`. Une version `.9000` ne publie
+rien. Installer une version :
 
-    remotes::install_github("pobsteta/sylvostation@v2026.11.1")
+    remotes::install_github("pobsteta/sylvostation@v2026.12.8")
 
 Décision : `docs/adr/0005-version-calendaire-release-automatique.md`.
 

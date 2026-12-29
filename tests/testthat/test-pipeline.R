@@ -32,14 +32,14 @@ test_that("le pipeline démo s'exécute de bout en bout et écrit des sorties sy
     # tout fichier de sortie des données est préfixé synth_ (le rapport et son modèle sont des documents)
     donnees <- setdiff(fichiers, c("rapport.html", "rapport.pdf", "rapport.qmd"))
     expect_true(all(startsWith(donnees, "synth_")))
-    for (f in c("synth_types.tif", "synth_gradients.tif", "synth_incertitude.tif",
+    for (f in c("synth_type_station.tif", "synth_gradients.tif", "synth_incertitude.tif",
                 "synth_types.gpkg", "synth_types.csv", "synth_etat_de_preuve.csv",
                 "synth_validation_stats.csv", "synth_cle_terrain.csv")) {
       expect_true(f %in% fichiers, info = f)
     }
 
     # Grille en Lambert-93, origine multiple de 20 m (resolution_m), et un point connu dans la bonne cellule.
-    ty <- terra::rast(file.path(d, "synth_types.tif"))
+    ty <- terra::rast(file.path(d, "synth_type_station.tif"))
     expect_error(assert_crs_2154(ty), NA)
     expect_equal(terra::xmin(ty) %% cfg$resolution_m, 0)
     expect_equal(terra::ymin(ty) %% cfg$resolution_m, 0)

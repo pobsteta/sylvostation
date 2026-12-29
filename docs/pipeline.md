@@ -473,3 +473,26 @@ L'IC est conditionnel aux prédictions hors pli figées. Le local prend les mêm
 `trophique_climat`) plus des variables fines nommées (cible `vars_fines` : terrain fin non vide, sols), écrites dans
 `variables_locales` (`local_trophic_vars()`). Seuils :
 valeur provisoire, sans source, à vérifier (`config.yml`) ; justification : `docs/referentiels.md` § 41.
+
+## `types.tif` devient `type_station.tif` : magasin déjà calculé (mission 384)
+
+`outputs` suit ses fichiers en `format = "file"`, et `targets` ne suit pas le code du paquet : après
+mise à jour, `outputs` reste « à jour » avec `types.tif`, mais `rapport` (modèle modifié) est relancé
+et **échoue** faute de `type_station.tif`. Après avoir réinstallé le paquet :
+
+```r
+targets::tar_invalidate(outputs)   # avec le même SYLVOSTATION_CONFIG et le même magasin
+targets::tar_outdated()            # attendu : rapport_modele_fichiers, outputs, rapport
+targets::tar_make()
+```
+
+Seules l'écriture des sorties et le rapport sont refaits, à partir des objets en magasin. Si
+`tar_outdated()` cite d'autres étapes, elles étaient déjà périmées pour une autre raison : les voir
+avant de lancer. Supprimer ensuite à la main l'ancien `types.tif`, qui reste sur le disque.
+
+**Renommer le fichier à la main** ne remplace pas cela : `targets` voit un fichier suivi disparu et
+relance `outputs` puis `rapport`, qui réécrivent `type_station.tif` et les autres sorties (les
+retouches faites à la main sont perdues). Aucune étape amont n'est relancée.
+
+Essai du 2026-12-29 : pipeline de démonstration (`synth_`), magasin temporaire, calculé avec l'ancien
+code. Le mode réel n'a pas été essayé ; il a la même chaîne `outputs` puis `rapport`.

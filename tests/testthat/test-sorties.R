@@ -25,7 +25,7 @@ test_that("write_outputs écrit rasters, GeoPackage et CSV préfixés synth_ dan
   expect_true(all(startsWith(list.files(d), "synth_")))
   expect_true(all(file.exists(w$fichier)))
   expect_setequal(basename(w$fichier),
-                  c("synth_types.tif", "synth_gradients.tif", "synth_incertitude.tif",
+                  c("synth_type_station.tif", "synth_gradients.tif", "synth_incertitude.tif",
                     "synth_types.gpkg", "synth_types.csv", "synth_etat_de_preuve.csv",
                     "synth_legende_types.csv"))
   # raster relu : EPSG:2154, valeurs conservées ; le point (est 1007010, nord 6790010)
@@ -55,17 +55,18 @@ test_that("write_outputs sans balise synthétique : pas de préfixe ; COG quand 
   s <- fabrique_sorties()
   out <- tempfile("sorties")
   w <- write_outputs(out, "D11", s$types, s$legend, s$gradients, synthetic = FALSE)
-  expect_true(file.exists(file.path(out, "D11", "types.tif")))
+  expect_true(file.exists(file.path(out, "D11", "type_station.tif")))
+  expect_false(file.exists(file.path(out, "D11", "types.tif")))  # ancien nom : aucun repli (mission 384)
   expect_false(any(startsWith(basename(w$fichier), "synth_")))
-  fmt <- w$format[basename(w$fichier) == "types.tif"]
+  fmt <- w$format[basename(w$fichier) == "type_station.tif"]
   if ("COG" %in% terra::gdal(drivers = TRUE)$name) {
     expect_equal(fmt, "COG")
-    expect_true(any(grepl("LAYOUT=COG", terra::describe(file.path(out, "D11", "types.tif")))))
+    expect_true(any(grepl("LAYOUT=COG", terra::describe(file.path(out, "D11", "type_station.tif")))))
   } else {
     expect_equal(fmt, "GTiff")
   }
   w2 <- write_outputs(tempfile("sorties"), "D11", s$types, s$legend, s$gradients, cog = FALSE)
-  expect_equal(w2$format[grepl("types.tif", w2$fichier)], "GTiff")
+  expect_equal(w2$format[grepl("type_station.tif", w2$fichier)], "GTiff")
 })
 
 test_that("write_outputs refuse les entrées invalides sans rien écrire", {

@@ -1,9 +1,12 @@
-# sylvostation 2026.11.0 (développement)
+# sylvostation 2026.12.8.9000
 
-Versionnage calendaire `AAAA.MM.N` : voir `README.md` (« Versions et releases ») et
-`docs/adr/0005-version-calendaire-release-automatique.md`. Le `N` de `DESCRIPTION` reste à 0
-en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le
-changelog de chaque release est généré à partir des commits depuis le tag précédent.
+## Mission 384 : `type_station.tif` et versions comme nemeton
+
+- **Rupture** : la carte des types s'appelle `type_station.tif` (`synth_type_station.tif` en
+  démonstration), sans repli sur l'ancien nom. `types.gpkg`, `types.csv` et `legende_types.csv`
+  ne changent pas. Sur un magasin `targets` déjà calculé, voir `docs/pipeline.md`.
+- Versions : `DESCRIPTION` porte la version de développement `….9000` ; une release ne part que pour
+  une version stable `AAAA.M.N` écrite à la main (ADR 0005, note du 2026-12-29).
 
 ## Mission 337 : classe de station par placette IFN
 

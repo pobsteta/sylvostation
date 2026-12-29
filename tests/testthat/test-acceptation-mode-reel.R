@@ -5,7 +5,7 @@
 #  - pilotage/missions/016-mode-reel.md, rubrique « Contrat avec les tests d'acceptation de
 #    017 » : `offline: true` (config) = mode réel sans réseau sur les extraits de inst/extdata ;
 #    les tests lancent `demo: false, offline: true` (jamais de téléchargement) ; sorties
-#    etat_de_preuve.csv, types.tif, rapport.qmd, rapport.html ; libellés exacts
+#    etat_de_preuve.csv, type_station.tif, rapport.qmd, rapport.html ; libellés exacts
 #    « non atteint (entrée absente) » (GNSS) et « sautée (entrée absente) » (référence) ;
 #    colonne logique `azonal` dans legende_types.csv ; clés `gnss_path`, `reference_path`,
 #    `max_tiles` ; SYLVOSTATION_REEL_DIR = dossier de travail déjà exécuté (config.yml,
