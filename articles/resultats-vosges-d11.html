@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">sylvostation</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.8.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -81,13 +81,13 @@ Cette carte ne doit pas servir à décider sur le terrain.</p>
 <p>Les chiffres du run, tels quels :</p>
 <table class="table">
 <thead><tr>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Mesure
 </th>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Obtenu
 </th>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Cible ou repère
 </th>
 </tr></thead>
@@ -257,13 +257,13 @@ même calculée.</p>
 n’entre dans ce dépôt ni dans ce site.</p>
 <table class="table">
 <thead><tr>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Source
 </th>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Volume dans ce run
 </th>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Licence
 </th>
 </tr></thead>
@@ -469,25 +469,25 @@ hydrique (<code>H</code>) et bioclimatique (<code>B</code>).</p>
 <p><img src="figures/types.png" class="r-plt" alt="Carte des quatre types de stations sur les cellules forestières de 20 m ; les contours sont des rectangles qui suivent la maille climatique." width="100%"></p>
 <table class="table">
 <thead><tr>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Type
 </th>
-<th style="text-align:right;">
+<th scope="col" style="text-align:right;">
 Surface (ha)
 </th>
-<th style="text-align:right;">
+<th scope="col" style="text-align:right;">
 Part de la forêt
 </th>
-<th style="text-align:right;">
+<th scope="col" style="text-align:right;">
 Placettes IFN
 </th>
-<th style="text-align:right;">
+<th scope="col" style="text-align:right;">
 Trophique
 </th>
-<th style="text-align:right;">
+<th scope="col" style="text-align:right;">
 Hydrique
 </th>
-<th style="text-align:right;">
+<th scope="col" style="text-align:right;">
 Bioclimat
 </th>
 </tr></thead>
@@ -625,16 +625,16 @@ hydrique n’a pas d’incertitude propre.</p>
 texte de détail est abrégé ici ; il est complet dans le rapport.</p>
 <table class="table">
 <thead><tr>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Étape
 </th>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 État
 </th>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Dans ce run
 </th>
-<th style="text-align:left;">
+<th scope="col" style="text-align:left;">
 Détail
 </th>
 </tr></thead>
@@ -947,7 +947,7 @@ exige le réseau, plusieurs gigaoctets de LiDAR et GRASS GIS pour le
 MRVBF.</li>
 <li>Les figures de cette page sont produites par
 <code>inst/scripts/figures_article_vosges.R</code> depuis les sorties du
-run (<code>types.tif</code>, <code>hydrique.tif</code>,
+run (<code>type_station.tif</code>, <code>hydrique.tif</code>,
 <code>incertitude.tif</code>, tables CSV) ; l’article ne recalcule
 rien.</li>
 <li>Le rapport complet du run (HTML et PDF, <code>rapport.qmd</code>)

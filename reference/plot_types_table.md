@@ -88,5 +88,5 @@ plot_types_table(p, g, list(trophic = 4), t, t, oob = data.frame(trophic = 5.2))
 #>   trophic_cl_oob type_avant_fusion type retenu source_trophic
 #> 1              2                T2   T2   TRUE flore_observee
 #>   apprentissage_trophique sylvostation_version
-#> 1                    TRUE            2026.11.0
+#> 1                    TRUE       2026.12.8.9000
 ```

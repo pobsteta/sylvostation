@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">sylvostation</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.8.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,23 +38,31 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.11.0" id="sylvostation-2026110-développement">sylvostation 2026.11.0 (développement)<a class="anchor" aria-label="anchor" href="#sylvostation-2026110-d%C3%A9veloppement"></a></h2>
-<p>Versionnage calendaire <code>AAAA.MM.N</code> : voir <code>README.md</code> (« Versions et releases ») et <code>docs/adr/0005-version-calendaire-release-automatique.md</code>. Le <code>N</code> de <code>DESCRIPTION</code> reste à 0 en développement ; la release automatique y écrit le compteur du mois dans le tarball. Le changelog de chaque release est généré à partir des commits depuis le tag précédent.</p>
+<h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="sylvostation-20261289000">sylvostation 2026.12.8.9000<a class="anchor" aria-label="anchor" href="#sylvostation-20261289000"></a></h2>
 <div class="section level3">
-<h3 id="mission--classe-de-station-par-placette-ifn-2026-11-0">Mission 337 : classe de station par placette IFN<a class="anchor" aria-label="anchor" href="#mission--classe-de-station-par-placette-ifn-2026-11-0"></a></h3>
+<h3 id="mission--type_stationtif-et-versions-comme-nemeton-2026-12-8-9000">Mission 384 : <code>type_station.tif</code> et versions comme nemeton<a class="anchor" aria-label="anchor" href="#mission--type_stationtif-et-versions-comme-nemeton-2026-12-8-9000"></a></h3>
+<ul><li>
+<strong>Rupture</strong> : la carte des types s’appelle <code>type_station.tif</code> (<code>synth_type_station.tif</code> en démonstration), sans repli sur l’ancien nom. <code>types.gpkg</code>, <code>types.csv</code> et <code>legende_types.csv</code> ne changent pas. Sur un magasin <code>targets</code> déjà calculé, voir <code>docs/pipeline.md</code>.</li>
+<li>Versions : <code>DESCRIPTION</code> porte la version de développement <code>….9000</code> ; une release ne part que pour une version stable <code>AAAA.M.N</code> écrite à la main (ADR 0005, note du 2026-12-29).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="2026.12.8" id="sylvostation-2026128">sylvostation 2026.12.8<a class="anchor" aria-label="anchor" href="#sylvostation-2026128"></a></h2>
+<div class="section level3">
+<h3 id="mission--classe-de-station-par-placette-ifn-2026-12-8">Mission 337 : classe de station par placette IFN<a class="anchor" aria-label="anchor" href="#mission--classe-de-station-par-placette-ifn-2026-12-8"></a></h3>
 <ul><li>
 <strong>Nouvelle sortie <code>placettes_types.csv</code></strong> (mode réel) : une ligne par placette IFN retenue de la GRECO entière, avec gradients, classes, type avant et après fusion, <code>source_trophic</code> (<code>flore_observee</code> : la classe vient de la flore), <code>trophic_oob</code> (prédiction hors sac, qui fixe les bornes) et version. Aucune coordonnée. <code>seuils_types.csv</code> existait déjà (mission 048).</li>
 <li>Fonction <code><a href="../reference/plot_types_table.html">plot_types_table()</a></code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fusion-des-missions-à-avec-main-mission-2026-11-0">Fusion des missions 045 à 060 avec <code>main</code> (mission 341)<a class="anchor" aria-label="anchor" href="#fusion-des-missions-%C3%A0-avec-main-mission-2026-11-0"></a></h3>
+<h3 id="fusion-des-missions-à-avec-main-mission-2026-12-8">Fusion des missions 045 à 060 avec <code>main</code> (mission 341)<a class="anchor" aria-label="anchor" href="#fusion-des-missions-%C3%A0-avec-main-mission-2026-12-8"></a></h3>
 <ul><li>Les seuils des types viennent des quartiles des placettes de la GRECO ; le masque d’apprentissage (mission 201) définit toujours le domaine et les cellules extrapolées.</li>
 <li>
 <code>hydric_interp_noeuds</code> vaut désormais <code>bilineaire</code> (mission 043) par défaut ; <code>tables</code> (ou <code>true</code>) donne l’interpolation de la mission 058, <code>aucune</code> (ou <code>false</code>) la retire. Ceci remplace ce que la section de la mission 058 ci-dessous dit du défaut.</li>
 <li>Les classes azonales sont découpées sur le polygone de l’emprise comme les autres livrables.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--plus-de-marches-de-km-dans-la-carte-hydrique-2026-11-0">Mission 058 : plus de marches de 1 km dans la carte hydrique<a class="anchor" aria-label="anchor" href="#mission--plus-de-marches-de-km-dans-la-carte-hydrique-2026-11-0"></a></h3>
+<h3 id="mission--plus-de-marches-de-km-dans-la-carte-hydrique-2026-12-8">Mission 058 : plus de marches de 1 km dans la carte hydrique<a class="anchor" aria-label="anchor" href="#mission--plus-de-marches-de-km-dans-la-carte-hydrique-2026-12-8"></a></h3>
 <p>Deux clés de <code>config.yml</code>, vraies, qui effacent les carrés de 1 km (classe la plus probable, fiabilité, Istress) ; <code>false</code> redonne la carte d’avant.</p>
 <ul><li>
 <code>hydric_dt_cellule</code> (<code>hydric_stress_grid(dt_cellule = TRUE)</code>) : la température corrigée du relief et l’altitude de Penman sont celles de <strong>chaque cellule</strong>, non de l’altitude moyenne de son nœud de 1 km. Deux tables d’écart (décalages extrêmes de température du nœud, 5 classes de k et le plat) donnent une correction quadratique interpolée en k et en RU.</li>
@@ -66,7 +74,7 @@
 <strong>D11 entier</strong> : rapport 2,86 -&gt; <strong>1,11</strong> (forêt 2,69 -&gt; 1,10) ; classe H qui change au bord d’un nœud 24,6 % -&gt; 13,4 % (intérieur 12,9 %) ; parts H1-H4 et fiabilité moyenne inchangées à 0,4 point près ; <code>hydric_grid</code> 1 727 s -&gt; 2 543 s (x 1,47) ; <code>dt_cellule</code> seul : rapport 1,81, 2 034 s (x 1,18). Détail dans <code>pilotage/missions/058-carres-1km-hydrique.md</code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--la-classe-hydrique-et-sa-fiabilité-à-partir-de-la-loi-de-la-ru-2026-11-0">Mission 056 : la classe hydrique et sa fiabilité, à partir de la loi de la RU<a class="anchor" aria-label="anchor" href="#mission--la-classe-hydrique-et-sa-fiabilit%C3%A9-%C3%A0-partir-de-la-loi-de-la-ru-2026-11-0"></a></h3>
+<h3 id="mission--la-classe-hydrique-et-sa-fiabilité-à-partir-de-la-loi-de-la-ru-2026-12-8">Mission 056 : la classe hydrique et sa fiabilité, à partir de la loi de la RU<a class="anchor" aria-label="anchor" href="#mission--la-classe-hydrique-et-sa-fiabilit%C3%A9-%C3%A0-partir-de-la-loi-de-la-ru-2026-12-8"></a></h3>
 <p>Décision de Pascal du 2026-11-22 (« B »). La RU apprise n’a pas de compétence locale ; la carte donne désormais sa <strong>loi</strong> en chaque cellule, la <strong>probabilité de chaque classe H</strong>, la classe la plus probable et une carte de <strong>fiabilité</strong>.</p>
 <ul><li>
 <code><a href="../reference/ru_residual_law.html">ru_residual_law()</a></code> : loi de la RU = prédiction + quantiles des résidus de la validation croisée spatiale par blocs (<code>ru_cv</code>), 19 quantiles équiprobables. Choisie contre trois variantes sur la GRECO D (calage de l’intervalle à 80 % en validation croisée par blocs, quantiles tirés des autres plis) : résidus globaux 79,6 % (blocs de 41 km) et 80,1 % (8 358 m) ; par lithologie 78,5 % ; normalisés par l’écart-type de la forêt 79,9 % ; forêt de quantiles 78,9 % (blocs de 41 km). Les résidus globaux sont retenus (les plus simples, aussi bien calés).</li>
@@ -86,7 +94,7 @@
 <li>Limites : la loi est la même partout (à vérifier hors GRECO D) et ne contient pas l’incertitude du climat ni du relief ; 15 % des cellules ont une égalité exacte entre deux classes (à égalité, la plus sèche) ; plancher de RU 10 mm provisoire.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--letp-de-la-carte-hydrique-est-letp-safran-modulée-par-le-relief-2026-11-0">Mission 054 : l’ETP de la carte hydrique est l’ETP SAFRAN modulée par le relief<a class="anchor" aria-label="anchor" href="#mission--letp-de-la-carte-hydrique-est-letp-safran-modul%C3%A9e-par-le-relief-2026-11-0"></a></h3>
+<h3 id="mission--letp-de-la-carte-hydrique-est-letp-safran-modulée-par-le-relief-2026-12-8">Mission 054 : l’ETP de la carte hydrique est l’ETP SAFRAN modulée par le relief<a class="anchor" aria-label="anchor" href="#mission--letp-de-la-carte-hydrique-est-letp-safran-modul%C3%A9e-par-le-relief-2026-12-8"></a></h3>
 <ul><li>
 <code><a href="../reference/hydric_stress_grid.html">hydric_stress_grid()</a></code> : nouvel argument <code>etp_carte</code> (<code>"penman"</code> par défaut, l’ancien calcul, la carte est strictement inchangée ; ou <code>"safran_rapport"</code>). ETP de la carte en <code>safran_rapport</code> = ETP SAFRAN interpolée × Penman(k, T corrigée, altitude du nœud) / Penman(k = 1, T SAFRAN, altitude des mailles), jour par jour : la carte est sur la même échelle que les bornes des classes (calculées aux placettes avec l’ETP SAFRAN), au lieu de 16 à 20 % au-dessus (diagnostic 052). Pour k = 1 sans correction de température, l’ETP est l’ETP SAFRAN interpolée. Sans colonne <code>ETP</code>, repli signalé sur le Penman seul. Placettes, bornes, modèle régional et typologie inchangés.</li>
 <li>
@@ -112,7 +120,7 @@
 <li>Non fait : <code>lithologie_notations.csv</code> inchangé (<code>Tx-y</code> reste <code>non_classe</code>, la tourbe passe par le masque azonal) ; <code>E-GP</code>, <code>GEx-y</code>, <code>JA</code> non retenus ; zones inondables, MPH, OCS GE non branchés.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--le-rapport-suit-son-modèle-titres-des-cartes-lisibles-2026-11-0">Mission 051 : le rapport suit son modèle, titres des cartes lisibles<a class="anchor" aria-label="anchor" href="#mission--le-rapport-suit-son-mod%C3%A8le-titres-des-cartes-lisibles-2026-11-0"></a></h3>
+<h3 id="mission--le-rapport-suit-son-modèle-titres-des-cartes-lisibles-2026-12-8">Mission 051 : le rapport suit son modèle, titres des cartes lisibles<a class="anchor" aria-label="anchor" href="#mission--le-rapport-suit-son-mod%C3%A8le-titres-des-cartes-lisibles-2026-12-8"></a></h3>
 <ul><li>
 <code>_targets.R</code> : nouvelle cible <code>rapport_modele_fichiers</code> (<code>format = "file"</code> sur <code>rapport.qmd</code> et <code>rendre_rapport.R</code>), dont dépend <code>rapport</code>. Une modification du modèle rend <code>rapport</code> périmé (<code>tar_outdated</code>) et <code>tar_make</code> le recalcule ; jusqu’ici <code>targets</code> ne suivait pas le modèle (lu par <code><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file()</a></code>), et un rapport périmé passait pour à jour. Marche avec le paquet chargé par <code><a href="https://pkgload.r-lib.org/reference/load_all.html" class="external-link">pkgload::load_all()</a></code> comme installé.</li>
 <li>Rapport : le titre des cartes en panneaux (hydrique, écart-type, applicabilité, gradients) est posé par <code>titre_carte()</code> au-dessus du bord haut de la carte, centré, plus petit ; il ne recouvre plus l’étiquette haute de l’axe y. Figure des gradients : hauteur 2,8 au lieu de 3,4 (moins de blanc). Aucun calcul, seuil ni couleur ne change.</li>
@@ -121,20 +129,20 @@
 </ol></li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--couleurs-des-types-lisibles-par-les-daltoniens-2026-11-0">Mission 050 : couleurs des types lisibles par les daltoniens<a class="anchor" aria-label="anchor" href="#mission--couleurs-des-types-lisibles-par-les-daltoniens-2026-11-0"></a></h3>
+<h3 id="mission--couleurs-des-types-lisibles-par-les-daltoniens-2026-12-8">Mission 050 : couleurs des types lisibles par les daltoniens<a class="anchor" aria-label="anchor" href="#mission--couleurs-des-types-lisibles-par-les-daltoniens-2026-12-8"></a></h3>
 <ul><li>
 <code><a href="../reference/type_colours.html">type_colours()</a></code> : nouvelles valeurs (teinte, clarté et chroma), cherchées pour maximiser l’écart de couleur (ΔE, CIELAB) entre types voisins en vision normale et simulée deutan, protan, tritan. Sur les 25 types du run 048 : ΔE &gt;= 10 entre types voisins dans les quatre visions (avant : 1,5 en deutan), &gt;= 7 entre deux types quelconques (avant : 1,5). La couleur seule ne sépare pas tous les types non voisins ; la carte du rapport écrit donc aussi le numéro du type (colonne <code>id</code> de la légende) sur ses plages, repère qui ne dépend pas de la couleur, et la légende donne ce numéro. Aucun calcul, seuil ni libellé ne change.</li>
 <li>Le bioclimat décale aussi la clarté (de +14 à -9) : en vision normale, la lecture « teinte = trophique, clarté = hydrique » est affaiblie, prix de la lisibilité pour les daltoniens. 32 des 64 couleurs sont hors gamut sRGB et recalées (<code>fixup = TRUE</code>) : le chroma affiché n’est pas celui du code. T2 va du saumon au rose.</li>
 <li>Rapport : les numéros ne sont plus posés sur la flèche du nord ni sur la barre d’échelle, et tous les numéros calculés sont dessinés (zone de découpe rétablie après <code>echelle_nord()</code>). La légende, à part sous la carte, est sur une colonne en corps d’au moins 7 points à l’impression (mesuré dans le PDF).</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--défauts-du-rapport-du-run-2026-11-0">Mission 049 : défauts du rapport du run 048<a class="anchor" aria-label="anchor" href="#mission--d%C3%A9fauts-du-rapport-du-run-2026-11-0"></a></h3>
+<h3 id="mission--défauts-du-rapport-du-run-2026-12-8">Mission 049 : défauts du rapport du run 048<a class="anchor" aria-label="anchor" href="#mission--d%C3%A9fauts-du-rapport-du-run-2026-12-8"></a></h3>
 <ul><li>Carte des types du rapport : la légende passe sous la carte, sur deux colonnes, et chaque libellé est lu en entier (il sortait de la page à droite).</li>
 <li>Nouvelle fonction <code><a href="../reference/type_colours.html">type_colours()</a></code> : une couleur par type (teinte = trophique, clarté = hydrique, saturation = bioclimat), plus séparée que l’ancienne palette <code>Dark 3</code> pour 25 types ; le rapport en porte une copie (test d’égalité).</li>
 <li>État de preuve (étape 6 bis et limite d) : le texte dit la RU réellement utilisée, RU apprise complétée par la RU de maille là où elle manque, ou RU de maille si <code>ru_carte: maille</code>, formule neutre si le fait <code>ru_carte</code> de <code><a href="../reference/evidence_table_real.html">evidence_table_real()</a></code> est absent. Aucun calcul ne change.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--classes-par-gradient-bornes-calculées-sur-la-greco-2026-11-0">Mission 048 : 4 classes par gradient, bornes calculées sur la GRECO<a class="anchor" aria-label="anchor" href="#mission--classes-par-gradient-bornes-calcul%C3%A9es-sur-la-greco-2026-11-0"></a></h3>
+<h3 id="mission--classes-par-gradient-bornes-calculées-sur-la-greco-2026-12-8">Mission 048 : 4 classes par gradient, bornes calculées sur la GRECO<a class="anchor" aria-label="anchor" href="#mission--classes-par-gradient-bornes-calcul%C3%A9es-sur-la-greco-2026-12-8"></a></h3>
 <ul><li>Les trois gradients (trophique, hydrique, bioclimat) sont découpés en <strong>4 classes</strong> (<code><a href="../reference/default_thresholds.html">default_thresholds()</a></code> : 4, 4, 4 par défaut ; avant : 4, 3, 2).</li>
 <li>Nouvelle fonction <code><a href="../reference/greco_thresholds.html">greco_thresholds()</a></code> : en mode réel, les bornes sont les <strong>quartiles des placettes IFN de toute la GRECO</strong> (et non des cellules de l’emprise), pour qu’un même code de type veuille dire la même chose dans toutes les SER d’une GRECO. Valeur aux placettes (<code><a href="../reference/greco_plot_values.html">greco_plot_values()</a></code>) : prédiction hors sac du modèle pour le trophique, <code>-Istress</code> calculé sans relief fin pour l’hydrique, score de <code><a href="../reference/apply_bioclim.html">apply_bioclim()</a></code> pour le bioclimat (règle des 700 m respectée). Mode démonstration : quantiles des cellules, comme avant, en 4 classes.</li>
 <li>Nouvelle sortie <code>seuils_types.csv</code> (<code><a href="../reference/thresholds_table.html">thresholds_table()</a></code> : gradient, bornes, source, nombre de placettes) ; le rapport dit d’où viennent les bornes ; <code>libelle_statut</code> de <code><a href="../reference/type_labels.html">type_labels()</a></code> le dit aussi. Les libellés suivent (vocabulaire <code>n = 4</code>).</li>
@@ -143,7 +151,7 @@
 <li>Limite connue : la carte hydrique (relief fin) est plus dispersée que les placettes ; ses classes extrêmes ne pèsent pas 25 % de l’emprise (mesures dans la PR).</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--un-libellé-à-côté-du-code-de-chaque-type-2026-11-0">Mission 047 : un libellé à côté du code de chaque type<a class="anchor" aria-label="anchor" href="#mission--un-libell%C3%A9-%C3%A0-c%C3%B4t%C3%A9-du-code-de-chaque-type-2026-11-0"></a></h3>
+<h3 id="mission--un-libellé-à-côté-du-code-de-chaque-type-2026-12-8">Mission 047 : un libellé à côté du code de chaque type<a class="anchor" aria-label="anchor" href="#mission--un-libell%C3%A9-%C3%A0-c%C3%B4t%C3%A9-du-code-de-chaque-type-2026-12-8"></a></h3>
 <ul><li>Nouvelles fonctions exportées <code><a href="../reference/type_labels.html">type_labels()</a></code>, <code><a href="../reference/gradient_info.html">gradient_info()</a></code>, <code><a href="../reference/read_type_vocabulary.html">read_type_vocabulary()</a></code> et <code><a href="../reference/key_type_lines.html">key_type_lines()</a></code> : chaque type reçoit <code>libelle_court</code> (légendes de carte), <code>libelle_long</code> (tables, fiches, clé) et <code>libelle_statut</code> (« provisoire, seuils par quantiles »), de la forme <code>Richesse du sol : pauvre (2/4, indice moyen 4,6) · Alimentation en eau : faible (1/3, Istress moyen 39,8) · Climat : chaud (2/2, score moyen 0,851)</code>.</li>
 <li>Les mots (nom du gradient pour le forestier, un mot par rang selon le nombre de classes, 2 à
 <ol start="6" style="list-style-type: decimal"><li>sont dans <code>inst/extdata/vocabulaire_types.csv</code>, pas dans le code : version <strong>neutre et provisoire</strong>, à régler avec Pascal. Aucun nom écologique n’est inventé. Le sens d’un gradient et l’unité de sa moyenne ne sont écrits que s’ils sont établis par le code (<code><a href="../reference/gradient_info.html">gradient_info()</a></code>) ; sinon le libellé dit « classe k sur n ». Le bioclimat est lu dans <code>bioclim_axis$sens</code>.</li>
@@ -151,7 +159,7 @@
 <li>Les libellés sont écrits dans <code>legende_types.csv</code>, <code>types.csv</code>, les polygones de <code>types.gpkg</code>, sous la clé terrain, dans la légende de la carte des types, le tableau des types et les fiches du rapport. Un type qui a absorbé des types rares le dit. Aucun seuil, classe, fusion ni modèle n’est changé.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--suites-du-run-réel-rapport-et-validation-2026-11-0">Mission 046 : suites du run réel 044 (rapport et validation)<a class="anchor" aria-label="anchor" href="#mission--suites-du-run-r%C3%A9el-rapport-et-validation-2026-11-0"></a></h3>
+<h3 id="mission--suites-du-run-réel-rapport-et-validation-2026-12-8">Mission 046 : suites du run réel 044 (rapport et validation)<a class="anchor" aria-label="anchor" href="#mission--suites-du-run-r%C3%A9el-rapport-et-validation-2026-12-8"></a></h3>
 <ul><li>Légende « mailles SAFRAN (8 km) » déplacée dans la marge basse des cartes : plus de chevauchement avec la barre d’échelle ni de données cachées.</li>
 <li>Texte de la carte hydrique : dit ce que la carte utilise (RU apprise depuis la mission 039, médiane par maille SAFRAN en repli), au lieu de « RU uniforme par maille ».</li>
 <li>Nouvelle fonction exportée <code><a href="../reference/r2_block_ci.html">r2_block_ci()</a></code> (IC du R² par bootstrap de blocs, 1 000 tirages, 95 %) ; <code><a href="../reference/validate_stats.html">validate_stats()</a></code> et <code><a href="../reference/validation_table.html">validation_table()</a></code> reçoivent <code>donnees</code> (points Lambert-93 de chaque validation) et écrivent <code>r2_ic_bas</code>, <code>r2_ic_haut</code>, <code>niveau_ic</code> dans <code>validation_stats.csv</code> ; le rapport affiche une colonne « IC 95 % du R² ». Les IC de 035 n’avaient jamais été câblés au pipeline (scripts de session, non versés).</li>
@@ -159,18 +167,18 @@
 <li>Nouvelles fonctions <code><a href="../reference/safran_cells_touching.html">safran_cells_touching()</a></code> (filtre des mailles qui touchent l’emprise) et <code><a href="../reference/write_safran_mailles.html">write_safran_mailles()</a></code> (écriture du GeoPackage), extraites de <code>_targets.R</code> et testées.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--contour-rouge-des-mailles-safran-sur-les-cartes-du-rapport-2026-11-0">Mission 044 : contour rouge des mailles SAFRAN sur les cartes du rapport<a class="anchor" aria-label="anchor" href="#mission--contour-rouge-des-mailles-safran-sur-les-cartes-du-rapport-2026-11-0"></a></h3>
+<h3 id="mission--contour-rouge-des-mailles-safran-sur-les-cartes-du-rapport-2026-12-8">Mission 044 : contour rouge des mailles SAFRAN sur les cartes du rapport<a class="anchor" aria-label="anchor" href="#mission--contour-rouge-des-mailles-safran-sur-les-cartes-du-rapport-2026-12-8"></a></h3>
 <ul><li>Nouvelle fonction exportée <code><a href="../reference/safran_cell_polygons.html">safran_cell_polygons()</a></code> (sf, EPSG:2154, colonne <code>maille</code>) ; le code des carrés de 8 km est factorisé avec <code><a href="../reference/safran_cell_altitude.html">safran_cell_altitude()</a></code> (aucun calcul changé).</li>
 <li>Cible <code>safran_mailles</code> (mailles qui touchent l’emprise) et export <code>safran_mailles.gpkg</code> dans le dossier de sortie.</li>
 <li>Le rapport (HTML et PDF) trace sur chaque carte raster le contour rouge, sans remplissage, des mailles, légende « mailles SAFRAN (8 km) » ; sans SAFRAN (mode démo), pas de contour.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--point-dentrée-de-lancement-adr-de-nemetonplateforme-2026-11-0">Mission 316 : point d’entrée de lancement (ADR 0007 de nemetonplateforme)<a class="anchor" aria-label="anchor" href="#mission--point-dentr%C3%A9e-de-lancement-adr-de-nemetonplateforme-2026-11-0"></a></h3>
+<h3 id="mission--point-dentrée-de-lancement-adr-de-nemetonplateforme-2026-12-8">Mission 316 : point d’entrée de lancement (ADR 0007 de nemetonplateforme)<a class="anchor" aria-label="anchor" href="#mission--point-dentr%C3%A9e-de-lancement-adr-de-nemetonplateforme-2026-12-8"></a></h3>
 <ul><li>
 <strong>Nouveau :</strong> <code>run_station(depot, config, store)</code> lance le pipeline dans le dossier du dépôt (dossier courant et <code>SYLVOSTATION_CONFIG</code> de l’appelant rétablis) et rend <code>sortie</code>, <code>ser</code>, <code>contrat</code> (sinon <code>NA</code> et la raison de la ligne « 16 bis »), <code>duree_s</code> ; <code><a href="../reference/check_station_prereqs.html">check_station_prereqs()</a></code> (erreurs de classe <code>sylvostation_prerequis_*</code>) ; <code>station_progress(store)</code> (lecture seule du magasin). Les options <code>targets</code> sont remises à zéro avant et après le calcul (des options héritées d’un appel précédent faisaient refaire les cibles). Annulation : à la charge de l’appelant, sur son propre processus. Voir le README, « Lancer depuis une autre application ».</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--contrat-station-gradientsjson-adr-de-nemetonplateforme-2026-11-0">Mission 311 : contrat <code>station-gradients.json</code> (ADR 0007 de nemetonplateforme)<a class="anchor" aria-label="anchor" href="#mission--contrat-station-gradientsjson-adr-de-nemetonplateforme-2026-11-0"></a></h3>
+<h3 id="mission--contrat-station-gradientsjson-adr-de-nemetonplateforme-2026-12-8">Mission 311 : contrat <code>station-gradients.json</code> (ADR 0007 de nemetonplateforme)<a class="anchor" aria-label="anchor" href="#mission--contrat-station-gradientsjson-adr-de-nemetonplateforme-2026-12-8"></a></h3>
 <ul><li>
 <strong>Nouveau :</strong> <code>write_outputs(contrat = )</code> écrit <code>station-gradients.json</code> (<code>synth_</code> si synthétique) à côté de <code>gradients.tif</code> (schéma <code>station-gradients-v1</code> du cœur nemeton &gt;= 2026.12.23 : SER, emprise, masque et empreinte SHA-256, grille avec origine, producteur, date UTC, validation, bandes, axe de <code>bioclim</code>) et pose dans les trois GeoTIFF les balises GDAL <code>VALIDATION_STATUT</code> (« NON VALIDE »), <code>COMMIT</code>, <code>PRODUCTEUR</code>, <code>SCHEMA</code>, <code>SCHEMA_VERSION</code> ; les noms de bandes sont les descriptions de bandes. Fonctions : <code><a href="../reference/write_station_contract.html">write_station_contract()</a></code>, <code><a href="../reference/mask_fingerprint.html">mask_fingerprint()</a></code>, <code><a href="../reference/producer_commit.html">producer_commit()</a></code>.</li>
 <li>Le pipeline réel passe <code>contrat_station</code> (accord de clé et critère de <code><a href="../reference/build_key.html">build_key()</a></code>, part extrapolée, masque, axe de <code><a href="../reference/bioclim_axis.html">bioclim_axis()</a></code>) ; une valeur absente donne un avertissement et pas de contrat.</li>
@@ -178,33 +186,33 @@
 <li>Dépendances : <code>Depends: R (&gt;= 4.5.0)</code> (<code><a href="https://rdrr.io/r/tools/sha256sum.html" class="external-link">tools::sha256sum()</a></code>), <code>jsonlite</code> en <code>Imports</code> ; <code>nemeton (&gt;= 2026.12.23)</code> en <code>Suggests</code> (tests de validation).</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--deux-masques-seuils-appris-sur-le-mhc--m-adr-2026-11-0">Mission 201 : deux masques, seuils appris sur le MHC &gt; 5 m (ADR 0009)<a class="anchor" aria-label="anchor" href="#mission--deux-masques-seuils-appris-sur-le-mhc--m-adr-2026-11-0"></a></h3>
+<h3 id="mission--deux-masques-seuils-appris-sur-le-mhc--m-adr-2026-12-8">Mission 201 : deux masques, seuils appris sur le MHC &gt; 5 m (ADR 0009)<a class="anchor" aria-label="anchor" href="#mission--deux-masques-seuils-appris-sur-le-mhc--m-adr-2026-12-8"></a></h3>
 <ul><li>
 <strong>Nouveau :</strong> masque d’<strong>apprentissage</strong> (MHC &gt; 5 m, cible <code>forest_apprentissage</code>) pour les seuils, masque d’<strong>application</strong> (<code>forest_mask_fichier</code> s’il existe, sinon le MHC) pour la carte, les gradients et l’incertitude. <code><a href="../reference/learning_cells.html">learning_cells()</a></code>, <code><a href="../reference/learned_range.html">learned_range()</a></code>, <code><a href="../reference/flag_out_of_domain.html">flag_out_of_domain()</a></code> ; couches <code>extrapole</code> et <code>hors_masque_apprentissage</code> dans <code>incertitude.tif</code> ; ligne 9 de l’état de preuve : les deux masques et la part des cellules hors apprentissage.</li>
 <li>
 <strong>Inchangé :</strong> sans <code>forest_mask_fichier</code>, résultat identique (test de non-régression).</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--carte-de-station-de-marsannay-la-côte-2026-11-0">Mission 195 : carte de station de Marsannay-la-Côte<a class="anchor" aria-label="anchor" href="#mission--carte-de-station-de-marsannay-la-c%C3%B4te-2026-11-0"></a></h3>
+<h3 id="mission--carte-de-station-de-marsannay-la-côte-2026-12-8">Mission 195 : carte de station de Marsannay-la-Côte<a class="anchor" aria-label="anchor" href="#mission--carte-de-station-de-marsannay-la-c%C3%B4te-2026-12-8"></a></h3>
 <ul><li>
 <strong>Nouveau :</strong> emprise lue dans un fichier (<code>commune: {insee, buffer_m, fichier, couche}</code> ; <code>get_commune(layer =)</code>), masque forestier fourni en fichier (<code>forest_mask_fichier</code>, <code>forest_mask_couche</code>, <code><a href="../reference/forest_mask_file.html">forest_mask_file()</a></code>) qui prime sur le MHC &gt; 5 m, <code>config-marsannay.yml</code>, <code>tests/testthat/setup.R</code> (<code>TAR_ASK = "false"</code>).</li>
 <li>
 <strong>Résultat (non validé) :</strong> SER C20 (99,6 % de l’emprise), 20 types ; 175 cellules de forêt sur 17 335 (1,0 %) sans type, contre 5 141 (29,7 %) avec le seul masque MHC &gt; 5 m.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--emprise-par-commune-mode-réel-sur-la-greco-c-2026-11-0">Mission 043 : emprise par commune, mode réel sur la GRECO C<a class="anchor" aria-label="anchor" href="#mission--emprise-par-commune-mode-r%C3%A9el-sur-la-greco-c-2026-11-0"></a></h3>
+<h3 id="mission--emprise-par-commune-mode-réel-sur-la-greco-c-2026-12-8">Mission 043 : emprise par commune, mode réel sur la GRECO C<a class="anchor" aria-label="anchor" href="#mission--emprise-par-commune-mode-r%C3%A9el-sur-la-greco-c-2026-12-8"></a></h3>
 <ul><li><p><strong>Nouveau :</strong> <code>emprise: commune</code> dans <code>config.yml</code> (<code>commune: {insee, buffer_m}</code>) : contour Admin Express par <code><a href="../reference/get_commune.html">get_commune()</a></code>, SER <strong>déduite</strong> du contour par <code><a href="../reference/deduce_ser.html">deduce_ser()</a></code> (un contour sur plusieurs SER est signalé), <code><a href="../reference/commune_extent.html">commune_extent()</a></code>, <code><a href="../reference/commune_context.html">commune_context()</a></code>, <code><a href="../reference/write_commune_summary.html">write_commune_summary()</a></code> (<code>commune.csv</code> à côté des sorties). <code>config-couchey.yml</code> ; clé <code>base:</code> de <code><a href="../reference/read_config.html">read_config()</a></code> ; variable <code>SYLVOSTATION_CONFIG</code> pour <code>_targets.R</code>.</p></li>
 <li><p><strong>Corrections de mémoire et de réseau</strong> (le mode réel n’avait jamais tourné sur une GRECO entière autre que la D) : délai de téléchargement relevé à 3 600 s, reprise des lectures SoilGrids, <code><a href="../reference/read_safran.html">read_safran()</a></code> en numérique, <code>.climat_mailles()</code>, <code>.t_mailles()</code>, <code>.mailles_safran()</code>, interpolation bilinéaire du climat par poids creux, BILJOU aux placettes par blocs, <code><a href="../reference/soilgrids_cu.html">soilgrids_cu()</a></code> par blocs (paramètre interne <code>.bloc</code>) ; mêmes valeurs, verrouillées par <code>tests/testthat/test-equivalence-043.R</code> (anciennes versions gardées dans <code>helper-ancien-043.R</code>) ; rapport : commune, SER déduite, GRECO non calibrée. Repli de <code><a href="https://rspatial.github.io/terra/reference/toMemory.html" class="external-link">terra::toMemory()</a></code> (terra &lt; 1.8) ; tolérance de 1e-6 m sur la maille minimale du climat ; compatibilité GRASS 8.3 (<code>--tmp-location</code> au lieu de <code>--tmp-project</code>, <code>.grass_tmp_flag()</code>) ; <code>.predict_df()</code> charge <code>ranger</code> (un modèle relu par <code>readRDS</code> ne trouvait pas <code>predict.ranger</code>).</p></li>
 <li><p><strong>Amendement 2 (décisions de Pascal du 2026-11-30) :</strong> <code>hydric_stress_grid(interp_noeuds = "bilineaire")</code> (défaut ; <code>"aucune"</code> garde l’ancien comportement) interpole entre les centres des nœuds de <code>node_res</code> l’Istress du plat (k = 1) du nœud ; l’effet de k propre à la cellule s’y ajoute. <code><a href="../reference/real_dem_margin.html">real_dem_margin()</a></code> et <code><a href="../reference/real_solar_factor.html">real_solar_factor()</a></code> : <code>r.sun</code> sur un MNT élargi (200 m, provisoire) puis découpé, pour que les cellules du bord aient un k. Poids renormalisés quand un nœud voisin manque. Ces deux changements (interpolation entre nœuds par défaut, MNT élargi) s’appliquent aussi en mode SER, pas seulement en mode commune. Tests : <code>test-interpolation-noeuds-043.R</code>.</p></li>
 <li><p><strong>Livrables découpés sur le polygone de l’emprise</strong> (décision de Pascal, 2026-11-30) : <code><a href="../reference/polygon_mask.html">polygon_mask()</a></code>, <code><a href="../reference/clip_raster.html">clip_raster()</a></code>, <code><a href="../reference/clip_type_table.html">clip_type_table()</a></code> ; les cellules hors du polygone servent au calcul (voisinage, interpolation entre nœuds, relief) mais sortent des rasters, des surfaces et des tables. Mode SER : rien n’est découpé (masque <code>NULL</code>). Tests : <code>test-decoupe-polygone-043.R</code>.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--bioclimat-et-ru-plus-fins-2026-11-0">Mission 039 : bioclimat et RU plus fins<a class="anchor" aria-label="anchor" href="#mission--bioclimat-et-ru-plus-fins-2026-11-0"></a></h3>
+<h3 id="mission--bioclimat-et-ru-plus-fins-2026-12-8">Mission 039 : bioclimat et RU plus fins<a class="anchor" aria-label="anchor" href="#mission--bioclimat-et-ru-plus-fins-2026-12-8"></a></h3>
 <ul><li>
 <strong>Changement d’interface :</strong> <code><a href="../reference/lateral_balance.html">lateral_balance()</a></code> exige désormais <code>coef</code> (sans valeur par défaut) ; les coefficients du tableau 20 de Piedallu et al. (2006), à vérifier, sont lus dans <code>config.yml</code> (<code>bilan_lateral_coef</code>, valeur par défaut de <code><a href="../reference/read_config.html">read_config()</a></code>). Mission 039b.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--grille-de-m-adr-2026-11-0">Mission 025 : grille de 20 m (ADR 0007)<a class="anchor" aria-label="anchor" href="#mission--grille-de-m-adr-2026-11-0"></a></h3>
+<h3 id="mission--grille-de-m-adr-2026-12-8">Mission 025 : grille de 20 m (ADR 0007)<a class="anchor" aria-label="anchor" href="#mission--grille-de-m-adr-2026-12-8"></a></h3>
 <ul><li>
 <code>resolution_m: 20</code> (au lieu de 25), grille en Lambert-93 dont les bords sont des multiples de 20 m.</li>
 <li>Noms de sortie sans résolution : le fichier <code>hydrique_25m.tif</code> s’appelle désormais <code>hydrique.tif</code> (et <code>synth_hydrique.tif</code>) ; la couche <code>grad_hydrique_25m</code> s’appelle <code>grad_hydrique_carte</code> (<code>FINE_VARIABLES</code>). Les anciens noms ne sont plus produits.</li>

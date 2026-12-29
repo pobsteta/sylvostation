@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">sylvostation</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.8.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -107,8 +107,8 @@
 <div class="section level2">
 <h2 id="versions-et-releases">Versions et releases<a class="anchor" aria-label="anchor" href="#versions-et-releases"></a>
 </h2>
-<p>Chaque fusion dans <code>main</code> est testée par la CI (<code>R CMD check</code>, tests des scripts shell). Si la CI est verte et que le paquet a changé, une release est publiée automatiquement, avec une <strong>version calendaire</strong> <code>vAAAA.MM.N</code> : <code>AAAA.MM</code> = année et mois (UTC), <code>N</code> = compteur du mois, sans zéro de remplissage, qui repart à 1 chaque mois (<code>v2026.11.1</code>, <code>v2026.11.2</code>, puis <code>v2026.12.1</code>). Le tag annoté est posé sur le commit testé ; la release joint le tarball <code>sylvostation_AAAA.MM.N.tar.gz</code> (<code>R CMD build</code>) et le changelog des commits depuis le tag précédent. Rien ne part si seuls <code>pilotage/</code>, <code>docs/</code>, les <code>*.md</code>, le badge ou <code>tests/</code> ont changé. Dans le dépôt, <code>DESCRIPTION</code> porte <code>Version: AAAA.MM.0</code> (valeur de développement) ; la version publiée est réécrite à la construction du tarball. Installer une version :</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"pobsteta/sylvostation@v2026.11.1"</span>)</span></code></pre></div>
+<p>Mêmes règles que nemeton. Entre deux releases, <code>DESCRIPTION</code> porte <code>AAAA.M.N.9000</code> (dernier tag suivi de <code>.9000</code>, jamais <code>.9001</code>). Pour publier, écrire la version stable <code>AAAA.M.N</code> dans <code>DESCRIPTION</code> et en tête de <code>NEWS.md</code>, puis fusionner dans <code>main</code> : après une CI verte, le tag <code>vAAAA.M.N</code> est posé et la release joint le tarball <code>R CMD build</code>. La CI échoue si la version stable diffère de la tête de <code>NEWS.md</code>. <strong>Attendre que la release soit sortie avant de repasser en <code>.9000</code>.</strong> Une version <code>.9000</code> ne publie rien. Installer une version :</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"pobsteta/sylvostation@v2026.12.8"</span>)</span></code></pre></div>
 <p>Décision : <code>docs/adr/0005-version-calendaire-release-automatique.md</code>.</p>
 <p>Licence : GPL-3.</p>
 </div>

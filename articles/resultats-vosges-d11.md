@@ -204,7 +204,7 @@ complétée avec ses résultats.
   le réseau, plusieurs gigaoctets de LiDAR et GRASS GIS pour le MRVBF.
 - Les figures de cette page sont produites par
   `inst/scripts/figures_article_vosges.R` depuis les sorties du run
-  (`types.tif`, `hydrique.tif`, `incertitude.tif`, tables CSV) ;
+  (`type_station.tif`, `hydrique.tif`, `incertitude.tif`, tables CSV) ;
   l’article ne recalcule rien.
 - Le rapport complet du run (HTML et PDF, `rapport.qmd`) est produit par
   la cible `rapport` du pipeline ; il n’est pas joint à la release du
