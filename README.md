@@ -79,7 +79,8 @@ Sans eux, la couche `mrvbf` reste à `NA` avec un avertissement.
 Mêmes règles que nemeton. Entre deux releases, `DESCRIPTION` porte `AAAA.M.N.9000` (dernier tag
 suivi de `.9000`, jamais `.9001`). Pour publier, écrire la version stable `AAAA.M.N` dans
 `DESCRIPTION` et en tête de `NEWS.md`, puis fusionner dans `main` : après une CI verte, le tag
-`vAAAA.M.N` est posé et la release joint le tarball `R CMD build`. Une version `.9000` ne publie
+`vAAAA.M.N` est posé et la release joint le tarball `R CMD build`. La CI échoue si la version stable
+diffère de la tête de `NEWS.md`. **Attendre que la release soit sortie avant de repasser en `.9000`.** Une version `.9000` ne publie
 rien. Installer une version :
 
     remotes::install_github("pobsteta/sylvostation@v2026.12.8")

@@ -423,3 +423,14 @@ test_that("contour_classe : contour vectoriel a tampon, jamais plus loin que le 
   yb <- 6802000 - lig / 600 * 2000
   expect_true(all(yb > 6801160 - 55 & yb < 6801220 + 55))
 })
+
+test_that("rendre_rapport : sans type_station.tif, arrêt clair avant toute copie ou suppression (mission 384)", {
+  e <- rendre_src()
+  d <- tempfile("ancien_nom")
+  dir.create(d)
+  file.create(file.path(d, c("types.tif", "rapport.pdf")))
+  expect_error(e$rendre_rapport(d, "", "D11", TRUE, modele = modele_rapport()),
+               "type_station\\.tif absent de .*ancien_nom.* \\(ancien nom : types\\.tif\\)\\. Voir docs/pipeline\\.md\\.")
+  expect_true(file.exists(file.path(d, "rapport.pdf")))
+  expect_false(file.exists(file.path(d, "rapport.qmd")))
+})

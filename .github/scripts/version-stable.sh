@@ -1,12 +1,20 @@
 #!/bin/sh
 # Décide de la publication d'après la Version de DESCRIPTION, comme nemeton (ADR 0005).
-# Usage : version-stable.sh [DESCRIPTION]
-# Écrit « vAAAA.M.N » si la version est stable et sans tag, sinon « pas de release : <raison> ».
+# Usage : version-stable.sh [DESCRIPTION [NEWS.md]]
+# Écrit « vAAAA.M.N » si la version est stable et sans tag, sinon « pas de release : <raison> », code 0.
+# Code 1 : version stable différente de la tête de NEWS.md.
 set -eu
 v=$(sed -n 's/^Version:[[:space:]]*//p' "${1:-DESCRIPTION}" | tr -d '[:space:]')
-if ! printf '%s\n' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+if ! printf '%s\n' "$v" | grep -Eq '^[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$'; then
   echo "pas de release : version non stable ($v)"
-elif git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+  exit 0
+fi
+tete=$(grep -m1 '^# ' "${2:-NEWS.md}" || true)
+if [ "$tete" != "# sylvostation $v" ]; then
+  echo "erreur : DESCRIPTION porte $v, la tête de NEWS.md est « $tete »" >&2
+  exit 1
+fi
+if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
   echo "pas de release : le tag v$v existe déjà"
 else
   echo "v$v"

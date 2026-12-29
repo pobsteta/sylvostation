@@ -26,7 +26,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Tester la décision de release
+      - name: Tester la règle de publication et la cohérence des versions
         run: .github/scripts/test-version-stable.sh
 
       - name: Tester le badge de couverture

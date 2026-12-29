@@ -8,6 +8,8 @@
 - Versions : `DESCRIPTION` porte la version de développement `….9000` ; une release ne part que pour
   une version stable `AAAA.M.N` écrite à la main (ADR 0005, note du 2026-12-29).
 
+# sylvostation 2026.12.8
+
 ## Mission 337 : classe de station par placette IFN
 
 - **Nouvelle sortie `placettes_types.csv`** (mode réel) : une ligne par placette IFN retenue de la

@@ -476,23 +476,29 @@ valeur provisoire, sans source, à vérifier (`config.yml`) ; justification : `d
 
 ## `types.tif` devient `type_station.tif` : magasin déjà calculé (mission 384)
 
-`outputs` suit ses fichiers en `format = "file"`, et `targets` ne suit pas le code du paquet : après
-mise à jour, `outputs` reste « à jour » avec `types.tif`, mais `rapport` (modèle modifié) est relancé
-et **échoue** faute de `type_station.tif`. Après avoir réinstallé le paquet :
+Pour utiliser une carte déjà produite : renommer `types.tif` en `type_station.tif`, sans rien lancer. Au prochain `tar_make()` du bon magasin, `outputs` et `rapport` seront refaits, eux seuls.
+
+« Eux seuls » vaut si rien d'autre n'était périmé : le vérifier avec `tar_outdated()` (ci-dessous).
+`outputs` réécrit toutes les sorties : une retouche faite à la main dans ces fichiers est perdue.
+
+Pour refaire les sorties sans renommer : `targets` ne suit pas le code du paquet, `outputs` reste « à
+jour » avec `types.tif` et il faut l'invalider. Toujours nommer le magasin (`store =`) : sans lui,
+`targets` vise un magasin vide et relancerait tout, LiDAR compris. Exemple de Marsannay, dans une
+session R ouverte à la racine du dépôt :
 
 ```r
-targets::tar_invalidate(outputs)   # avec le même SYLVOSTATION_CONFIG et le même magasin
-targets::tar_outdated()            # attendu : rapport_modele_fichiers, outputs, rapport
-targets::tar_make()
+Sys.setenv(SYLVIGENESE_DIR = "~/dev/sylvigenese", SYLVOSTATION_CONFIG = "config-marsannay.yml")
+devtools::load_all()
+magasin <- "data/marsannay/_targets"
+targets::tar_invalidate(outputs, store = magasin)
+targets::tar_outdated(store = magasin, callr_function = NULL)
+# attendu : rapport_modele_fichiers, outputs, rapport
+targets::tar_make(store = magasin, callr_function = NULL)
 ```
 
-Seules l'écriture des sorties et le rapport sont refaits, à partir des objets en magasin. Si
-`tar_outdated()` cite d'autres étapes, elles étaient déjà périmées pour une autre raison : les voir
-avant de lancer. Supprimer ensuite à la main l'ancien `types.tif`, qui reste sur le disque.
-
-**Renommer le fichier à la main** ne remplace pas cela : `targets` voit un fichier suivi disparu et
-relance `outputs` puis `rapport`, qui réécrivent `type_station.tif` et les autres sorties (les
-retouches faites à la main sont perdues). Aucune étape amont n'est relancée.
+**Ne pas lancer `tar_make()` si `tar_outdated()` cite autre chose que ces trois cibles** (vérifier
+d'abord le magasin et la configuration). Un ancien `types.tif` resté sur le disque se supprime à la
+main. Sans `type_station.tif`, le rapport s'arrête sans rien copier ni effacer.
 
 Essai du 2026-12-29 : pipeline de démonstration (`synth_`), magasin temporaire, calculé avec l'ancien
-code. Le mode réel n'a pas été essayé ; il a la même chaîne `outputs` puis `rapport`.
+code. Le mode réel et le magasin de Marsannay n'ont pas été essayés.
