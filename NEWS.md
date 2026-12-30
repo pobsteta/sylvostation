@@ -1,5 +1,16 @@
 # sylvostation 2026.12.8.9000
 
+## Mission 416 : la station à partir du seul contour d'une forêt
+
+- `station_from_contour()` : contour, dossier de travail, cache partagé ; configuration préparée,
+  masque de forêt de la BD Forêt V2, chaîne lancée sans dépôt cloné, livrable au contrat.
+- `plan_station()` : sylvoécorégion, dalles LiDAR, place, cache, régions déjà essayées (D11, C20), et un
+  refus clair hors de France, sans forêt ou sans LiDAR HD.
+- `prepare_station_dir()`, `reuse_station_files()` (dalles, MNT et MHC de l'appelant).
+- `compare_station_carhab()` : verdicts par unité selon `docs/regle-carhab-par-unite.md`, écrite avant
+  tout résultat. CarHab est une prédiction ; rien n'est calé dessus.
+- `run_station()` et les configurations existantes sont inchangés (ADR 0010).
+
 ## Mission 384 : `type_station.tif` et versions comme nemeton
 
 - **Rupture** : la carte des types s'appelle `type_station.tif` (`synth_type_station.tif` en

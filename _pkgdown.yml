@@ -50,6 +50,11 @@ reference:
       - run_station
       - check_station_prereqs
       - station_progress
+      - station_from_contour
+      - plan_station
+      - prepare_station_dir
+      - reuse_station_files
+      - compare_station_carhab
 
   - title: "1. Emprise, grille et dalles LiDAR"
     contents:
