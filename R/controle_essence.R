@@ -591,6 +591,10 @@ fetch_bdforet <- function(bbox, cache_dir = file.path("data", "cache", "bdforet"
     if (nrow(x) < 5000L) break
     debut <- debut + 5000L
   }
+  if (!length(pages)) {  # aucune formation dans l'emprise
+    return(sf::st_sf(code_tfv = character(0), tfv = character(0), essence = character(0),
+                     geometry = sf::st_sfc(crs = 2154)))
+  }
   out <- do.call(rbind, pages)
   sf::st_crs(out) <- 2154
   out
