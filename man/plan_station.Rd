@@ -19,7 +19,9 @@ plan_station(contour, dossier, cache, sources = NULL)
 Une liste : \code{statut} (\code{"ok"}, \code{"contour_illisible"}, \code{"hors_france"}, \code{"sans_foret"},
 \code{"sans_lidar"}, \code{"service_indisponible"}), \code{message}, puis si \code{"ok"} : \code{contour}, \code{foret}
 (EPSG:2154), \code{ser}, \code{ser_parts}, \code{plusieurs_ser}, \code{ser_essayee}, \code{dalles}, \code{n_dalles},
-\code{place_estimee_mo} (estimation), \code{place_libre_mo}, \code{donnees_en_cache}, \code{departements}.
+\code{part_lidar} (part du contour couverte par les dalles), \code{place_estimee_mo} (dalles) et
+\code{place_donnees_mo} (données nationales absentes du cache), estimations, \code{place_libre_mo},
+\code{place_insuffisante} (avec avertissement), \code{donnees_en_cache}, \code{departements}.
 }
 \description{
 Sylvoécorégion, dalles LiDAR HD et place, données nationales déjà en cache, place libre.

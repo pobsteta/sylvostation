@@ -19,12 +19,14 @@ compare_station_carhab(
 
 \item{unites}{Polygones des unités (\code{sf}).}
 
-\item{reference}{Placettes de la région : colonnes \code{grad_trophique}, \code{grad_hydrique}, ou \code{NULL}.}
+\item{reference}{Placettes de la région classées par la chaîne (\code{\link[=greco_plot_values]{greco_plot_values()}}) : colonnes
+\code{trophic} (prédiction hors sac) et \code{hydric}, ou \code{NULL}.}
 
 \item{methode_hydrique}{\code{"repli_ru"} rend l'eau non comparable.}
 }
 \value{
-Liste : \code{unites} (\code{sf}, un verdict par unité et par axe) et \code{desaccords}.
+Liste : \code{unites} (\code{sf} : les colonnes de l'appelant, \code{rang_unite}, un verdict par axe ;
+une colonne de même nom qu'un résultat reçoit le suffixe \verb{_appelant}) et \code{desaccords}.
 }
 \description{
 Applique la règle de \code{docs/regle-carhab-par-unite.md}. CarHab est une prédiction : rien n'est

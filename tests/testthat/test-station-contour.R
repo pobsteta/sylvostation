@@ -121,7 +121,7 @@ synth_gradients <- function(trophic, hydric) {
   names(r) <- c("trophic", "hydric")
   r
 }
-ref <- data.frame(grad_trophique = 1:9, grad_hydrique = -(9:1))  # terciles ~3,7 et 6,3
+ref <- data.frame(trophic = 1:9, hydric = -(9:1))  # terciles ~3,7 et 6,3
 
 test_that("verdicts : d'accord, pas d'accord, pas comparable", {
   u <- sf::st_sf(geometry = carre(801000, 6601000))
@@ -187,11 +187,144 @@ test_that("classeur Tichy absent et téléchargement impossible : message clair"
   expect_error(sylvostation:::.assurer_tichy(tmp), "Classeur Tichy absent")
 })
 
-test_that("les références régionales sont lues dans le magasin, sinon NULL", {
+test_that("les références sont les placettes classées par la chaîne (hors sac), sinon NULL", {
   tmp <- withr::local_tempdir()
   expect_null(sylvostation:::.references_regionales(tmp))
   dir.create(file.path(tmp, "meta")); dir.create(file.path(tmp, "objects"))
-  saveRDS(sf::st_sf(grad_trophique = 1, geometry = carre(0, 0)),
+  saveRDS(data.frame(grad_trophique = 9, grad_hydrique = 9),
           file.path(tmp, "objects", "ifn_gradients"))
-  expect_identical(sylvostation:::.references_regionales(tmp)$grad_trophique, 1)
+  saveRDS(data.frame(trophic = 1, hydric = -2, bioclim = 0),
+          file.path(tmp, "objects", "placettes_greco"))
+  expect_identical(sylvostation:::.references_regionales(tmp)$trophic, 1)
+})
+
+# --- reprise après relecture de la PR 18 ---
+rect <- function(x0, y0, x1, y1) {
+  sf::st_sfc(sf::st_polygon(list(rbind(c(x0, y0), c(x1, y0), c(x1, y1), c(x0, y1), c(x0, y0)))),
+             crs = 2154)
+}
+plan_de <- function(contour, src, tmp) {
+  plan_station(contour, file.path(tmp, "d"), file.path(tmp, "c"), sources = src)
+}
+
+test_that("une forêt qui touche le bord du contour ne vide pas le masque", {
+  tmp <- withr::local_tempdir()
+  src <- synth_sources(tmp)
+  src$bdforet <- function(bbox, cache) sf::st_sf(
+    code_tfv = c("FF1-00", "FF1-00"),
+    geometry = c(rect(801000, 6601000, 801300, 6601300), rect(801400, 6601000, 801500, 6601300)))
+  p <- plan_de(rect(801000, 6601000, 801400, 6601300), src, tmp)
+  cfg <- read_config(prepare_station_dir(p))
+  g <- build_grid(c(xmin = 801000, ymin = 6601000, xmax = 801400, ymax = 6601300), 20)
+  m <- forest_mask_file(cfg$forest_mask_fichier, g, layer = cfg$forest_mask_couche)
+  expect_identical(sum(terra::values(m[["foret"]]) == 1, na.rm = TRUE), 225L)
+})
+
+test_that("un contour que make_valid rend en collection garde ses polygones", {
+  x <- sf::st_sfc(sf::st_polygon(list(rbind(c(801000, 6601000), c(801300, 6601000),
+    c(801300, 6601300), c(801150, 6601300), c(801150, 6601400), c(801150, 6601300),
+    c(801000, 6601300), c(801000, 6601000)))), crs = 2154)
+  g <- sylvostation:::.lire_contour(x)
+  expect_true(all(sf::st_geometry_type(g) %in% c("POLYGON", "MULTIPOLYGON")))
+  expect_equal(sum(as.numeric(sf::st_area(g))), 9e4, tolerance = 1)
+})
+
+test_that("masque sans aucune cellule : arrêt avant le calcul, avec la raison", {
+  tmp <- withr::local_tempdir()
+  src <- synth_sources(tmp)
+  src$bdforet <- function(bbox, cache) sf::st_sf(code_tfv = "FF1-00",
+                                                 geometry = rect(801000, 6601000, 801005, 6601005))
+  appels <- 0L
+  r <- station_from_contour(rect(801000, 6601000, 801300, 6601300), file.path(tmp, "d"),
+                            file.path(tmp, "c"), sources = src,
+                            runner = function(...) appels <<- appels + 1L)
+  expect_identical(r$statut, "masque_vide")
+  expect_identical(appels, 0L)
+})
+
+test_that("outre-mer et pays lointain : hors_france ; contour vide : message clair", {
+  tmp <- withr::local_tempdir()
+  src <- synth_sources(tmp)
+  for (ll in list(guadeloupe = c(-61.55, 16.2), reunion = c(55.5, -21.1), japon = c(139, 36))) {
+    x <- sf::st_sfc(sf::st_polygon(list(cbind(ll[1] + c(0, .01, .01, 0, 0),
+                                              ll[2] + c(0, 0, .01, .01, 0)))), crs = 4326)
+    expect_identical(plan_de(x, src, tmp)$statut, "hors_france", info = paste(ll, collapse = " "))
+  }
+  v <- plan_de(sf::st_sfc(sf::st_polygon(), crs = 2154), src, tmp)
+  expect_identical(v$statut, "contour_illisible")
+  expect_match(v$message, "vide")
+})
+
+test_that("aucune formation BD Forêt dans l'emprise : sans_foret", {
+  tmp <- withr::local_tempdir()
+  testthat::local_mocked_bindings(.download_retry = function(url, dest, ...) writeLines(
+    '{"type":"FeatureCollection","features":[]}', dest), .package = "sylvostation")
+  src <- synth_sources(tmp)
+  src$bdforet <- NULL
+  expect_identical(plan_de(rect(801000, 6601000, 801300, 6601300), src, tmp)$statut, "sans_foret")
+})
+
+test_that("une comparaison périmée est effacée, même si CarHab manque ensuite", {
+  tmp <- withr::local_tempdir()
+  s <- file.path(tmp, "d", "sorties", "C20")
+  dir.create(s, recursive = TRUE)
+  vieux <- file.path(s, c("comparaison_carhab.gpkg", "comparaison_carhab.csv"))
+  writeLines("vieux", vieux[1]); writeLines("vieux", vieux[2])
+  faux <- function(depot, config, store) list(sortie = s, contrat = file.path(s, "x.json"))
+  r <- station_from_contour(carre(801000, 6601000), file.path(tmp, "d"), file.path(tmp, "c"),
+                            sources = synth_sources(tmp), runner = faux,
+                            progression = function(...) NULL)
+  expect_identical(r$carhab$statut, "indisponible")
+  expect_false(any(file.exists(vieux)))
+})
+
+test_that("l'identifiant de l'unité de l'appelant est gardé", {
+  u <- sf::st_sf(ugf = "12a", unite = "P7", geometry = carre(801000, 6601000))
+  r <- compare_station_carhab(synth_gradients(8, -8), synth_carhab("basique", "assez sec"), u,
+                              ref)$unites
+  expect_identical(r$ugf, "12a")
+  expect_identical(r$unite, "P7")
+  expect_identical(r$rang_unite, 1L)
+})
+
+test_that("changement de version de sylvostation : le magasin est recalculé", {
+  tmp <- withr::local_tempdir()
+  p <- plan_de(carre(801000, 6601000), synth_sources(tmp), tmp)
+  prepare_station_dir(p)
+  v <- file.path(p$dossier, "sylvostation-version.txt")
+  expect_true(file.exists(v))
+  temoin <- file.path(p$dossier, "_targets", "temoin")
+  dir.create(dirname(temoin)); writeLines("x", temoin)
+  prepare_station_dir(p)
+  expect_true(file.exists(temoin))  # même version : reprise
+  writeLines("2000.1.1", v)
+  expect_message(prepare_station_dir(p), "recalcul")
+  expect_false(file.exists(temoin))
+})
+
+test_that("place insuffisante avertie, données nationales absentes comptées", {
+  tmp <- withr::local_tempdir()
+  testthat::local_mocked_bindings(.place_libre_mo = function(chemin) 100, .package = "sylvostation")
+  expect_warning(p <- plan_de(carre(801000, 6601000), synth_sources(tmp), tmp), "Place libre")
+  expect_true(p$place_insuffisante)
+  expect_gt(p$place_donnees_mo, 5000)
+  expect_match(p$message, "Place libre")
+})
+
+test_that("un LiDAR qui ne couvre qu'une partie du contour est dit", {
+  tmp <- withr::local_tempdir()
+  p <- plan_de(rect(801000, 6600000, 803000, 6601000), synth_sources(tmp), tmp)
+  expect_equal(p$part_lidar, 0.5, tolerance = 0.01)
+  expect_match(p$message, "LiDAR HD ne couvre que 50 %")
+})
+
+test_that("« repris » n'est dit que du fichier vraiment copié", {
+  tmp <- withr::local_tempdir()
+  src <- file.path(tmp, "src"); dir.create(src)
+  writeLines("appelant", file.path(src, "synth_a.copc.laz"))
+  d <- file.path(tmp, "c", "lidar", "laz"); dir.create(d, recursive = TRUE)
+  writeLines("cache", file.path(d, "synth_a.copc.laz"))
+  res <- reuse_station_files(src, synth_sources(tmp)$tiles(NULL), file.path(tmp, "c"))
+  expect_length(res$repris, 0L)
+  expect_match(res$ignores$raison, "d\u00e9j\u00e0 dans le cache")
 })

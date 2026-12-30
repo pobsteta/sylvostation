@@ -8,6 +8,9 @@
 # Départements BD Charm-50 sous les placettes de la GRECO C (config-marsannay.yml, provisoire)
 .BDCHARM_C <- c("021", "052", "055", "070", "054", "008", "057", "038", "089", "071", "088", "001",
                 "039", "025", "067", "068")
+# Données nationales à télécharger (Mo), relevé sur le cache de D11 et C20 le 2026-12-30
+.DONNEES_MO <- c(ser = 11, ifn = 478, taxref = 362, tichy = 19, safran = 5400, bdcharm = 440,
+                 bdalti = 16, soilgrids = 390)
 .TICHY <- "Indicator.values-tables-2022-11-07-Zenodo.v2.xlsx"
 .TICHY_MD5 <- "3519d41639647dde8d80042fc98b2ef5"  # docs/referentiels.md § 14
 # Adresse directe : à vérifier (la somme MD5 protège d'un mauvais fichier).
@@ -59,11 +62,32 @@
   }
   g <- sf::st_geometry(contour)
   if (is.na(sf::st_crs(g))) stop("Contour sans syst\u00e8me de coordonn\u00e9es.", call. = FALSE)
-  g <- sf::st_make_valid(sf::st_transform(g, 2154))
-  if (!length(g) || !all(sf::st_dimension(g) == 2L)) {
+  if (!length(g) || all(sf::st_is_empty(g))) stop("Le contour est vide.", call. = FALSE)
+  g <- g[!sf::st_is_empty(g)]
+  if (!all(sf::st_dimension(g) == 2L)) {
     stop("Le contour doit \u00eatre un ou plusieurs polygones.", call. = FALSE)
   }
-  sf::st_union(g)
+  g <- .polygones(sf::st_make_valid(sf::st_transform(g, 2154)))
+  if (!length(g)) stop("Le contour est vide.", call. = FALSE)
+  g
+}
+
+# Union des seuls polygones : une GEOMETRYCOLLECTION (bord partagé, épine) est sautée par
+# `terra::vect()`, le masque serait vide sans rien dire.
+.polygones <- function(g) {
+  collection <- sf::st_geometry_type(g) == "GEOMETRYCOLLECTION"
+  if (any(collection)) {
+    g <- c(g[!collection], sf::st_collection_extract(g[collection], "POLYGON"))
+  }
+  g <- g[!sf::st_is_empty(g)]
+  g <- g[sf::st_dimension(g) == 2L]
+  if (length(g)) sf::st_union(g) else g
+}
+
+# Emprise approximative de la France métropolitaine et de la Corse, en degrés.
+.en_metropole <- function(g) {
+  b <- sf::st_bbox(sf::st_transform(g, 4326))
+  isTRUE(b[["xmin"]] >= -5.5 && b[["xmax"]] <= 10 && b[["ymin"]] >= 41 && b[["ymax"]] <= 51.5)
 }
 
 .donnees_en_cache <- function(cache) {
@@ -96,7 +120,9 @@
 #' @return Une liste : `statut` (`"ok"`, `"contour_illisible"`, `"hors_france"`, `"sans_foret"`,
 #'   `"sans_lidar"`, `"service_indisponible"`), `message`, puis si `"ok"` : `contour`, `foret`
 #'   (EPSG:2154), `ser`, `ser_parts`, `plusieurs_ser`, `ser_essayee`, `dalles`, `n_dalles`,
-#'   `place_estimee_mo` (estimation), `place_libre_mo`, `donnees_en_cache`, `departements`.
+#'   `part_lidar` (part du contour couverte par les dalles), `place_estimee_mo` (dalles) et
+#'   `place_donnees_mo` (données nationales absentes du cache), estimations, `place_libre_mo`,
+#'   `place_insuffisante` (avec avertissement), `donnees_en_cache`, `departements`.
 #' @examples
 #' \dontrun{
 #' plan_station("foret.gpkg", "travail", "cache")
@@ -112,12 +138,13 @@ plan_station <- function(contour, dossier, cache, sources = NULL) {
   g <- tryCatch(.lire_contour(contour), error = function(e) e)
   if (inherits(g, "error")) return(refus("contour_illisible", conditionMessage(g)))
 
+  hors <- "Le contour est hors des sylvo\u00e9cor\u00e9gions de l'IGN (hors de France m\u00e9tropolitaine)."
+  if (!.en_metropole(g)) return(refus("hors_france", hors))
   ser_f <- tryCatch(src$ser(cache), error = function(e) e)
   if (inherits(ser_f, "error")) return(indispo("Couche des sylvo\u00e9cor\u00e9gions", ser_f))
   com <- sf::st_sf(insee = "00000", geometry = g)
   ser <- tryCatch(suppressWarnings(deduce_ser(com, source = "file", path = ser_f)),
                   error = function(e) e)
-  hors <- "Le contour est hors des sylvo\u00e9cor\u00e9gions de l'IGN (hors de France m\u00e9tropolitaine)."
   if (inherits(ser, "error")) {
     if (grepl("recoupe aucune SER", conditionMessage(ser))) return(refus("hors_france", hors))
     return(indispo("Lecture des sylvo\u00e9cor\u00e9gions", ser))
@@ -128,9 +155,8 @@ plan_station <- function(contour, dossier, cache, sources = NULL) {
   if (inherits(bf, "error")) return(indispo("BD For\u00eat V2", bf))
   # formations foresti\u00e8res : codes TFV en F (les landes, LA*, sont \u00e9cart\u00e9es)
   bf <- bf[grepl("^F", as.character(bf$code_tfv)), ]
-  foret <- if (nrow(bf)) suppressWarnings(sf::st_intersection(
-    sf::st_union(sf::st_make_valid(sf::st_geometry(bf))), g)) else sf::st_sfc(crs = 2154)
-  if (length(foret)) foret <- foret[sf::st_dimension(foret) %in% 2L]
+  foret <- if (nrow(bf)) .polygones(suppressWarnings(sf::st_intersection(
+    sf::st_union(sf::st_make_valid(sf::st_geometry(bf))), g))) else sf::st_sfc(crs = 2154)
   if (!length(foret) || sum(as.numeric(sf::st_area(foret))) <= 0) {
     return(refus("sans_foret", "Aucune for\u00eat de la BD For\u00eat V2 dans le contour."))
   }
@@ -164,12 +190,29 @@ plan_station <- function(contour, dossier, cache, sources = NULL) {
   if (!essayee) {
     message <- paste(message, "sylvostation n'a jamais \u00e9t\u00e9 essay\u00e9 dans cette r\u00e9gion.")
   }
+  zone_lidar <- suppressWarnings(sf::st_intersection(g, sf::st_union(sf::st_geometry(dalles))))
+  part_lidar <- min(1, sum(as.numeric(sf::st_area(zone_lidar))) / sum(as.numeric(sf::st_area(g))))
+  if (part_lidar < 0.99) {
+    message <- paste0(message, sprintf(" Le LiDAR HD ne couvre que %.0f %% du contour.",
+                                       100 * part_lidar))
+  }
+  en_cache <- .donnees_en_cache(cache)
+  place_dalles <- sum(dalles$nombre_points, na.rm = TRUE) * .OCTETS_PAR_POINT / 2^20 +
+    nrow(dalles) * .DALLE_PRODUITS_MO
+  place_donnees <- sum(.DONNEES_MO[names(en_cache)[!en_cache]])
+  libre <- .place_libre_mo(cache)
+  insuffisante <- isTRUE(libre < place_dalles + place_donnees)
+  if (insuffisante) {
+    alerte <- sprintf("Place libre : %.0f Mo, pour environ %.0f Mo \u00e0 \u00e9crire.", libre,
+                      place_dalles + place_donnees)
+    warning(alerte, call. = FALSE)
+    message <- paste(message, alerte)
+  }
   list(statut = "ok", message = message, dossier = dossier, cache = cache, contour = g,
        foret = foret, ser = ser$code, ser_parts = part, plusieurs_ser = ser$multiple,
        ser_essayee = essayee, dalles = dalles, n_dalles = nrow(dalles),
-       place_estimee_mo = sum(dalles$nombre_points, na.rm = TRUE) * .OCTETS_PAR_POINT / 2^20 +
-         nrow(dalles) * .DALLE_PRODUITS_MO,
-       place_libre_mo = .place_libre_mo(cache), donnees_en_cache = .donnees_en_cache(cache),
+       part_lidar = part_lidar, place_estimee_mo = place_dalles, place_donnees_mo = place_donnees,
+       place_libre_mo = libre, place_insuffisante = insuffisante, donnees_en_cache = en_cache,
        departements = sort(unique(c(deps, d2))))
 }
 
@@ -205,6 +248,7 @@ prepare_station_dir <- function(plan) {
   if (!identical(plan$statut, "ok")) stop("`plan` doit \u00eatre un plan \u00ab ok \u00bb.", call. = FALSE)
   d <- plan$dossier
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  .noter_version(d)
   for (f in c("_targets.R", "config.yml")) {
     file.copy(.fichier_pipeline(f), file.path(d, f), overwrite = TRUE)
   }
@@ -221,6 +265,14 @@ prepare_station_dir <- function(plan) {
   aoi <- ecrire(sf::st_sf(code_insee = "00000", nom_officiel = "For\u00eat", geometry = plan$contour),
                 "aoi.gpkg", "aoi")
   masque <- ecrire(sf::st_sf(geometry = sf::st_union(plan$foret)), "forest_mask.gpkg", "forest_mask")
+  # masque vide à la maille de la chaîne : arrêter avant les dalles
+  grille <- build_grid(sf::st_bbox(plan$contour), 20)
+  m <- forest_mask_file(masque, grille, layer = "forest_mask")
+  if (!any(terra::values(m[["foret"]]) == 1, na.rm = TRUE)) {
+    stop(structure(class = c("sylvostation_masque_vide", "error", "condition"), list(
+      message = paste("Masque de for\u00eat vide \u00e0 la maille de 20 m : aucune cellule n'est",
+                      "bois\u00e9e \u00e0 moiti\u00e9 au moins."), call = NULL)))
+  }
   cfg <- list(
     base = "config.yml", ser_code = plan$ser, demo = FALSE, offline = FALSE, emprise = "commune",
     max_tiles = NULL, data_dir = plan$cache, cache_dir = plan$cache,
@@ -235,6 +287,23 @@ prepare_station_dir <- function(plan) {
   # « max_tiles: ~ » (toutes les dalles) doit rester écrit : une clé absente reprendrait la base
   writeLines(c(yaml::as.yaml(cfg[names(cfg) != "max_tiles"]), "max_tiles: ~"), f)
   f
+}
+
+# Version et commit de sylvostation gardés dans le dossier : targets ne suit pas le code du paquet,
+# le magasin d'une autre version est donc effacé (il est à nous : dossier déjà préparé).
+.noter_version <- function(d) {
+  commit <- tryCatch(as.character(producer_commit()), error = function(e) "inconnu")
+  version <- paste(as.character(utils::packageVersion("sylvostation")), commit)
+  f <- file.path(d, "sylvostation-version.txt")
+  avant <- if (file.exists(f)) readLines(f, warn = FALSE) else ""
+  store <- file.path(d, "_targets")
+  if (file.exists(file.path(d, "config-station.yml")) && dir.exists(store) &&
+      !identical(avant, version)) {
+    message("Version de sylvostation chang\u00e9e : recalcul complet (magasin effac\u00e9).")
+    unlink(store, recursive = TRUE)
+  }
+  writeLines(version, f)
+  invisible(version)
 }
 
 #' Reprendre les fichiers déjà présents chez l'appelant
@@ -274,12 +343,17 @@ reuse_station_files <- function(fichiers, dalles, cache, resolution_m = 1) {
     if (!file.exists(autre)) return("MNT ou MHC manquant (il faut les deux)")
     ""
   }, "")
-  ok <- f[!nzchar(raison)]
-  for (x in ok) {
+  for (x in f[!nzchar(raison)]) {
     d <- file.path(cache, "lidar", if (grepl("\\.tif$", x)) "" else "laz")
     dir.create(d, recursive = TRUE, showWarnings = FALSE)
-    file.copy(x, file.path(d, basename(x)), overwrite = FALSE)
+    dest <- file.path(d, basename(x))
+    if (file.exists(dest)) {
+      raison[[x]] <- "d\u00e9j\u00e0 dans le cache (celui du cache sert)"
+    } else if (!isTRUE(file.copy(x, dest))) {
+      raison[[x]] <- "copie impossible"
+    }
   }
+  ok <- f[!nzchar(raison)]
   list(repris = unname(ok),
        ignores = data.frame(fichier = unname(f[nzchar(raison)]), raison = unname(raison[nzchar(raison)])))
 }
@@ -335,7 +409,10 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
   p <- plan_station(contour, dossier, cache, sources)
   if (p$statut != "ok") return(p[c("statut", "message")])
   progression("preparation", p$message)
-  config <- prepare_station_dir(p)
+  config <- tryCatch(prepare_station_dir(p), sylvostation_masque_vide = function(e) e)
+  if (inherits(config, "condition")) {
+    return(list(statut = "masque_vide", message = conditionMessage(config)))
+  }
   repris <- if (!is.null(fichiers)) reuse_station_files(fichiers, p$dalles, p$cache)
   if (identical(runner, run_station)) .assurer_tichy(p$cache)
   progression("calcul", paste(p$n_dalles, "dalle(s) LiDAR"))
@@ -345,6 +422,8 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
                 sortie = res$sortie, plan = p))
   }
   progression("carhab", "comparaison par unit\u00e9")
+  # une comparaison d'un calcul précédent ne doit pas passer pour celle-ci
+  unlink(file.path(res$sortie, c("comparaison_carhab.gpkg", "comparaison_carhab.csv")))
   carhab <- tryCatch({
     u <- if (is.null(unites)) sf::st_sf(geometry = p$contour) else {
       if (is.character(unites)) unites <- sf::st_read(unites, quiet = TRUE)
@@ -366,8 +445,7 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
 .references_regionales <- function(store) {
   if (!dir.exists(file.path(store, "meta"))) return(NULL)
   tryCatch({
-    x <- readRDS(file.path(store, "objects", "ifn_gradients"))
-    sf::st_drop_geometry(x)
+    readRDS(file.path(store, "objects", "placettes_greco"))
   }, error = function(e) NULL)
 }
 
@@ -385,9 +463,11 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
 #' @param gradients `SpatRaster` en EPSG:2154 à bandes `trophic` et `hydric`.
 #' @param carhab Polygones CarHab (`acidite_edaphique`, `humidite_edaphique`).
 #' @param unites Polygones des unités (`sf`).
-#' @param reference Placettes de la région : colonnes `grad_trophique`, `grad_hydrique`, ou `NULL`.
+#' @param reference Placettes de la région classées par la chaîne ([greco_plot_values()]) : colonnes
+#'   `trophic` (prédiction hors sac) et `hydric`, ou `NULL`.
 #' @param methode_hydrique `"repli_ru"` rend l'eau non comparable.
-#' @return Liste : `unites` (`sf`, un verdict par unité et par axe) et `desaccords`.
+#' @return Liste : `unites` (`sf` : les colonnes de l'appelant, `rang_unite`, un verdict par axe ;
+#'   une colonne de même nom qu'un résultat reçoit le suffixe `_appelant`) et `desaccords`.
 #' @examples
 #' \dontrun{
 #' compare_station_carhab(gradients, polys, unites, reference)
@@ -412,8 +492,8 @@ compare_station_carhab <- function(gradients, carhab, unites, reference,
     x <- x[is.finite(x)]
     if (length(x) >= 3L) unname(stats::quantile(x, c(1, 2) / 3))
   }
-  s_t <- seuils("grad_trophique")
-  s_h <- seuils("grad_hydrique")
+  s_t <- seuils("trophic")
+  s_h <- seuils("hydric")
   dominant <- function(niv) {
     if (!length(niv)) return(NA_integer_)
     t <- table(niv)
@@ -443,12 +523,16 @@ compare_station_carhab <- function(gradients, carhab, unites, reference,
     } else NA_integer_
     st_t <- station(v$trophic, s_t)
     st_h <- station(v$hydric, s_h)
-    data.frame(unite = i, n_cellules = nrow(v),
+    data.frame(rang_unite = i, n_cellules = nrow(v),
                acidite_station = noms[st_t], acidite_carhab = noms[ac], acidite = verdict(st_t, ac),
                eau_station = noms[st_h], eau_carhab = noms[eau], eau = verdict(st_h, eau),
                part_engorgee_carhab = engorge, engorgement = "pas comparable")
   })
-  u <- sf::st_sf(do.call(rbind, lignes), geometry = sf::st_geometry(unites))
+  resultat <- do.call(rbind, lignes)
+  appelant <- sf::st_drop_geometry(unites)
+  double <- names(appelant) %in% names(resultat)
+  names(appelant)[double] <- paste0(names(appelant)[double], "_appelant")
+  u <- sf::st_sf(cbind(appelant, resultat), geometry = sf::st_geometry(unites))
   list(unites = u, desaccords = u[u$acidite == "pas d'accord" | u$eau == "pas d'accord", ])
 }
 

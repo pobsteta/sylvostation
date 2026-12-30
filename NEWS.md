@@ -10,6 +10,12 @@
 - `compare_station_carhab()` : verdicts par unité selon `docs/regle-carhab-par-unite.md`, écrite avant
   tout résultat. CarHab est une prédiction ; rien n'est calé dessus.
 - `run_station()` et les configurations existantes sont inchangés (ADR 0010).
+- Après relecture : le masque de forêt et le contour ne gardent que leurs polygones (un bord touché vidait
+  le masque sans rien dire) ; masque vide : arrêt avant les dalles ; outre-mer et pays lointain :
+  `hors_france` ; emprise sans BD Forêt : `sans_foret` (`fetch_bdforet()` rend une table vide) ; contour
+  vide dit ; ancienne comparaison CarHab effacée ; terciles de richesse sur les prédictions hors sac ;
+  identifiants des unités gardés ; recalcul si la version change ; place et couverture LiDAR dites ;
+  « repris » seulement pour un fichier copié.
 
 ## Mission 384 : `type_station.tif` et versions comme nemeton
 

@@ -19,8 +19,21 @@ de l'unité qui ont une valeur de station.
 | Eau, CarHab `humidite_edaphique` | assez sec | mésique | légèrement humide |
 | Station (`trophic`, `hydric`, médiane de l'unité) | sous le 1er tercile | entre les deux | au-dessus du 2e tercile |
 
-Les terciles de la station sont ceux des **placettes IFN de la région** (GRECO) utilisées par le calcul :
-ils ne dépendent ni de CarHab ni de la forêt comparée. Plus haut = plus riche, plus humide.
+Les terciles de la station sont ceux des **placettes IFN de la région** (GRECO) telles que la chaîne les
+classe (`greco_plot_values()`, cible `placettes_greco`) : richesse = **prédiction hors sac** du modèle
+aux placettes ; eau = contrainte hydrique calculée aux placettes. Ils ne dépendent ni de CarHab ni de la
+forêt comparée. Plus haut = plus riche, plus humide.
+
+### Note du 2026-12-30 (relecture de la PR 18), changement fait avant tout résultat réel
+La première écriture prenait la richesse **observée** (`grad_trophique`, flore). La carte est une
+prédiction, plus resserrée : ses unités seraient tombées trop souvent dans le niveau moyen. On prend la
+prédiction hors sac, comme les bornes des types (mission 048). Aucune comparaison sur un vrai livrable
+n'avait tourné, et aucun résultat CarHab n'a été regardé pour ce choix.
+
+Pour l'eau, la question existe en partie (la carte ajoute l'ensoleillement et une réserve utile
+apprise), mais il n'y a pas de prédiction hors sac de la contrainte hydrique. On garde les valeurs des
+placettes, comme les bornes hydriques des types (décision de Pascal, mission 048). L'écart de répartition
+entre carte et placettes, mesuré alors en D11, reste une limite de la comparaison de l'eau.
 
 ## Engorgement, à part de la réserve en eau
 Les classes « humide à nappe circulante » et « détrempé à nappe stagnante » parlent de nappe, pas de

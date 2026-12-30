@@ -9,6 +9,19 @@ r <- station_from_contour("foret.gpkg", "travail", "cache", unites = "ugf.gpkg")
 `station_progress("travail/_targets")`. Arrêt : arrêter le processus qui appelle. Voir ADR 0010 et
 `regle-carhab-par-unite.md`. La carte reste **non validée sur le terrain**.
 
+## Pour l'application appelante (mission 417)
+- **Ancien livrable pendant un nouveau calcul** : `sorties/<SER>/station-gradients.json` d'un calcul
+  précédent reste en place tant que le nouveau n'a pas écrit le sien (et après un échec ou un arrêt).
+  La présence du fichier ne dit pas que le calcul est fini : seul le retour `statut = "ok"` le dit.
+- Une comparaison CarHab précédente est effacée avant la nouvelle.
+- `sylvostation-version.txt` : si la version ou le commit change, le magasin `_targets` est effacé et tout
+  est recalculé (les dalles du cache restent).
+- Statuts : ceux de `plan_station()`, puis `masque_vide` (aucune cellule de 20 m boisée à moitié) et
+  `sans_contrat`.
+- `plan_station()` donne `part_lidar`, `place_insuffisante` (avec un avertissement) et
+  `place_donnees_mo` (données nationales absentes du cache, tailles relevées en D11 et C20).
+- Comparaison : les colonnes des unités de l'appelant sont gardées ; `rang_unite` est leur rang.
+
 ## Marsannay : configuration préparée contre `config-marsannay.yml` (2026-12-30)
 Contour : `aoi.gpkg` de sylvigenese (2 376 ha). Clés différentes : chemins (`data_dir`, `cache_dir`,
 `laz_dir`, `out_dir`, `tichy_path`), `commune` (faux code `00000`), masque, `ser_code` (la chaîne le
