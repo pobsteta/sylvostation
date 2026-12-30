@@ -16,7 +16,8 @@ plan_station(contour, dossier, cache, sources = NULL)
 \item{sources}{Fonctions d'accès aux données (pour les tests) ; \code{NULL} = les services réels.}
 }
 \value{
-Une liste : \code{statut} (\code{"ok"}, \code{"contour_illisible"}, \code{"hors_france"}, \code{"sans_foret"},
+Une liste : \code{statut} (\code{"ok"}, \code{"dossier_occupe"} (un autre projet \code{targets} y est),
+\code{"contour_illisible"}, \code{"hors_france"}, \code{"sans_foret"},
 \code{"sans_lidar"}, \code{"service_indisponible"}), \code{message}, puis si \code{"ok"} : \code{contour}, \code{foret}
 (EPSG:2154), \code{ser}, \code{ser_parts}, \code{plusieurs_ser}, \code{ser_essayee}, \code{dalles}, \code{n_dalles},
 \code{part_lidar} (part du contour couverte par les dalles), \code{place_estimee_mo} (dalles) et

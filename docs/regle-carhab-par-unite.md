@@ -35,6 +35,12 @@ apprise), mais il n'y a pas de prédiction hors sac de la contrainte hydrique. O
 placettes, comme les bornes hydriques des types (décision de Pascal, mission 048). L'écart de répartition
 entre carte et placettes, mesuré alors en D11, reste une limite de la comparaison de l'eau.
 
+### Note du 2026-12-30 (seconde relecture), avant tout résultat CarHab réel : l'eau distingue très peu
+L'eau de la carte est un **calcul**, pas une prédiction : elle garde les seuils des placettes. Sur le
+livrable C20 (relevé du relecteur, sans regarder CarHab), **96,6 % des cellules tombent en « bas » et
+aucune en « haut »**. L'axe de l'eau distingue donc très peu, et **un accord sur l'eau ne prouve pas
+grand-chose**. Les seuils ne sont pas changés.
+
 ## Engorgement, à part de la réserve en eau
 Les classes « humide à nappe circulante » et « détrempé à nappe stagnante » parlent de nappe, pas de
 réserve utile : elles sont **retirées** de la comparaison de l'eau, et leur part est donnée à part

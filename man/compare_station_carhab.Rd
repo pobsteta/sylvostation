@@ -26,7 +26,8 @@ compare_station_carhab(
 }
 \value{
 Liste : \code{unites} (\code{sf} : les colonnes de l'appelant, \code{rang_unite}, un verdict par axe ;
-une colonne de même nom qu'un résultat reçoit le suffixe \verb{_appelant}) et \code{desaccords}.
+une colonne \code{fid}, \code{geom} ou de même nom (casse ignorée) qu'une autre reçoit le suffixe
+\verb{_appelant}) et \code{desaccords}.
 }
 \description{
 Applique la règle de \code{docs/regle-carhab-par-unite.md}. CarHab est une prédiction : rien n'est

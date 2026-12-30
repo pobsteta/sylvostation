@@ -16,7 +16,8 @@ reuse_station_files(fichiers, dalles, cache, resolution_m = 1)
 \item{resolution_m}{Maille LiDAR attendue (m).}
 }
 \value{
-Liste : \code{repris} (chemins copiés) et \code{ignores} (\code{fichier}, \code{raison}).
+Liste : \code{repris} (chemins copiés), \code{deja_presents} (le cache a déjà un fichier de ce nom,
+c'est lui qui sert) et \code{ignores} (\code{fichier}, \code{raison}).
 }
 \description{
 Copie dans le cache les MNT et MHC (\verb{mnt_<dalle>.tif}, \verb{mhc_<dalle>.tif}, par paire, maille et

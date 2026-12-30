@@ -90,6 +90,17 @@
   isTRUE(b[["xmin"]] >= -5.5 && b[["xmax"]] <= 10 && b[["ymin"]] >= 41 && b[["ymax"]] <= 51.5)
 }
 
+# Raison de refuser un dossier qui porte un projet targets qui n'est pas de nous, sinon NULL.
+.dossier_occupe <- function(d) {
+  if (file.exists(file.path(d, "sylvostation-version.txt"))) return(NULL)
+  la <- c("_targets.R", "config.yml", "_targets")
+  la <- la[file.exists(file.path(d, la))]
+  if (length(la)) {
+    paste0("Le dossier ", d, " contient d\u00e9j\u00e0 un projet targets (", paste(la, collapse = ", "),
+           ") qui n'est pas de sylvostation : donner un autre dossier.")
+  }
+}
+
 .donnees_en_cache <- function(cache) {
   un <- function(...) file.exists(file.path(cache, ...))
   plein <- function(d) length(list.files(file.path(cache, d))) > 0L
@@ -117,7 +128,8 @@
 #' @param dossier Dossier de travail de cette forêt.
 #' @param cache Dossier de cache partagé entre les forêts.
 #' @param sources Fonctions d'accès aux données (pour les tests) ; `NULL` = les services réels.
-#' @return Une liste : `statut` (`"ok"`, `"contour_illisible"`, `"hors_france"`, `"sans_foret"`,
+#' @return Une liste : `statut` (`"ok"`, `"dossier_occupe"` (un autre projet `targets` y est),
+#'   `"contour_illisible"`, `"hors_france"`, `"sans_foret"`,
 #'   `"sans_lidar"`, `"service_indisponible"`), `message`, puis si `"ok"` : `contour`, `foret`
 #'   (EPSG:2154), `ser`, `ser_parts`, `plusieurs_ser`, `ser_essayee`, `dalles`, `n_dalles`,
 #'   `part_lidar` (part du contour couverte par les dalles), `place_estimee_mo` (dalles) et
@@ -135,6 +147,8 @@ plan_station <- function(contour, dossier, cache, sources = NULL) {
   refus <- function(statut, message) list(statut = statut, message = message)
   indispo <- function(quoi, e) refus("service_indisponible",
                                      paste0(quoi, " : ", conditionMessage(e)))
+  occupe <- .dossier_occupe(dossier)
+  if (!is.null(occupe)) return(refus("dossier_occupe", occupe))
   g <- tryCatch(.lire_contour(contour), error = function(e) e)
   if (inherits(g, "error")) return(refus("contour_illisible", conditionMessage(g)))
 
@@ -247,6 +261,8 @@ plan_station <- function(contour, dossier, cache, sources = NULL) {
 prepare_station_dir <- function(plan) {
   if (!identical(plan$statut, "ok")) stop("`plan` doit \u00eatre un plan \u00ab ok \u00bb.", call. = FALSE)
   d <- plan$dossier
+  occupe <- .dossier_occupe(d)
+  if (!is.null(occupe)) stop(occupe, call. = FALSE)
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
   .noter_version(d)
   for (f in c("_targets.R", "config.yml")) {
@@ -289,21 +305,32 @@ prepare_station_dir <- function(plan) {
   f
 }
 
-# Version et commit de sylvostation gardés dans le dossier : targets ne suit pas le code du paquet,
-# le magasin d'une autre version est donc effacé (il est à nous : dossier déjà préparé).
+# Version et commit de sylvostation gardés dans le dossier : targets ne suit pas le code du paquet.
+# Seul un changement de VERSION met le magasin de côté (un seul ancien, marqué comme nôtre) ; commit
+# illisible ou seul commit changé : rien.
 .noter_version <- function(d) {
-  commit <- tryCatch(as.character(producer_commit()), error = function(e) "inconnu")
-  version <- paste(as.character(utils::packageVersion("sylvostation")), commit)
+  commit <- tryCatch(as.character(producer_commit()), error = function(e) NA_character_)
+  version <- as.character(utils::packageVersion("sylvostation"))
   f <- file.path(d, "sylvostation-version.txt")
-  avant <- if (file.exists(f)) readLines(f, warn = FALSE) else ""
+  deja <- file.exists(f)
+  if (deja && is.na(commit)) return(invisible())
+  avant <- if (deja) sub(" .*", "", readLines(f, n = 1L, warn = FALSE)) else version
   store <- file.path(d, "_targets")
-  if (file.exists(file.path(d, "config-station.yml")) && dir.exists(store) &&
-      !identical(avant, version)) {
-    message("Version de sylvostation chang\u00e9e : recalcul complet (magasin effac\u00e9).")
-    unlink(store, recursive = TRUE)
+  if (!identical(avant, version) && dir.exists(store)) {
+    ancien <- paste0(store, ".sylvostation-ancien")
+    if (file.exists(ancien)) {
+      if (!file.exists(file.path(ancien, "sylvostation-ancien.txt"))) {
+        stop(ancien, " n'est pas de sylvostation : le d\u00e9placer avant de relancer.", call. = FALSE)
+      }
+      unlink(ancien, recursive = TRUE)
+    }
+    if (!file.rename(store, ancien)) stop("Magasin impossible \u00e0 renommer : ", store, call. = FALSE)
+    writeLines(avant, file.path(ancien, "sylvostation-ancien.txt"))
+    message("Version de sylvostation chang\u00e9e : recalcul complet (ancien magasin gard\u00e9 dans ",
+            ancien, ").")
   }
-  writeLines(version, f)
-  invisible(version)
+  writeLines(paste(version, if (is.na(commit)) "inconnu" else commit), f)
+  invisible()
 }
 
 #' Reprendre les fichiers déjà présents chez l'appelant
@@ -315,7 +342,8 @@ prepare_station_dir <- function(plan) {
 #' @param dalles Table des dalles (`plan_station()$dalles`).
 #' @param cache Dossier de cache partagé.
 #' @param resolution_m Maille LiDAR attendue (m).
-#' @return Liste : `repris` (chemins copiés) et `ignores` (`fichier`, `raison`).
+#' @return Liste : `repris` (chemins copiés), `deja_presents` (le cache a déjà un fichier de ce nom,
+#'   c'est lui qui sert) et `ignores` (`fichier`, `raison`).
 #' @examples
 #' \dontrun{
 #' reuse_station_files("mes_dalles", p$dalles, "cache")
@@ -343,18 +371,19 @@ reuse_station_files <- function(fichiers, dalles, cache, resolution_m = 1) {
     if (!file.exists(autre)) return("MNT ou MHC manquant (il faut les deux)")
     ""
   }, "")
+  deja <- character(0)
   for (x in f[!nzchar(raison)]) {
     d <- file.path(cache, "lidar", if (grepl("\\.tif$", x)) "" else "laz")
     dir.create(d, recursive = TRUE, showWarnings = FALSE)
     dest <- file.path(d, basename(x))
     if (file.exists(dest)) {
-      raison[[x]] <- "d\u00e9j\u00e0 dans le cache (celui du cache sert)"
+      deja <- c(deja, x)
     } else if (!isTRUE(file.copy(x, dest))) {
       raison[[x]] <- "copie impossible"
     }
   }
-  ok <- f[!nzchar(raison)]
-  list(repris = unname(ok),
+  ok <- setdiff(f[!nzchar(raison)], deja)
+  list(repris = unname(ok), deja_presents = unname(deja),
        ignores = data.frame(fichier = unname(f[nzchar(raison)]), raison = unname(raison[nzchar(raison)])))
 }
 
@@ -416,14 +445,20 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
   repris <- if (!is.null(fichiers)) reuse_station_files(fichiers, p$dalles, p$cache)
   if (identical(runner, run_station)) .assurer_tichy(p$cache)
   progression("calcul", paste(p$n_dalles, "dalle(s) LiDAR"))
+  debut <- Sys.time()
   res <- runner(depot = p$dossier, config = basename(config), store = "_targets")
-  if (is.na(res$contrat)) {
-    return(list(statut = "sans_contrat", message = paste(attr(res$contrat, "raison"), collapse = " "),
-                sortie = res$sortie, plan = p))
+  perime <- !is.na(res$contrat) && !.contrat_de_ce_calcul(res$contrat, res$sortie, debut)
+  if (is.na(res$contrat) || perime) {
+    if (!is.na(res$sortie)) .effacer_comparaison(res$sortie)
+    raison <- if (perime) {
+      paste("Ce calcul n'a pas \u00e9crit de contrat ; celui du dossier vient d'un calcul pr\u00e9c\u00e9dent",
+            "(voir etat_de_preuve.csv).")
+    } else paste(attr(res$contrat, "raison"), collapse = " ")
+    return(list(statut = "sans_contrat", message = raison, sortie = res$sortie, plan = p))
   }
   progression("carhab", "comparaison par unit\u00e9")
   # une comparaison d'un calcul précédent ne doit pas passer pour celle-ci
-  unlink(file.path(res$sortie, c("comparaison_carhab.gpkg", "comparaison_carhab.csv")))
+  .effacer_comparaison(res$sortie)
   carhab <- tryCatch({
     u <- if (is.null(unites)) sf::st_sf(geometry = p$contour) else {
       if (is.character(unites)) unites <- sf::st_read(unites, quiet = TRUE)
@@ -440,6 +475,19 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
   list(statut = "ok", message = p$message, livrable = res$contrat,
        type_station = file.path(res$sortie, "type_station.tif"), sortie = res$sortie, plan = p,
        fichiers = repris, carhab = carhab)
+}
+
+# Bon s'il est écrit par ce calcul ou, quand targets n'a rien refait, s'il n'est pas plus ancien que
+# les gradients (write_outputs() les écrit juste avant lui).
+.contrat_de_ce_calcul <- function(contrat, sortie, debut) {
+  t <- file.mtime(contrat)
+  if (is.na(t)) return(FALSE)
+  g <- file.mtime(file.path(sortie, "gradients.tif"))
+  as.numeric(t) >= as.numeric(debut) - 0.05 || (!is.na(g) && t >= g)
+}
+
+.effacer_comparaison <- function(sortie) {
+  unlink(file.path(sortie, c("comparaison_carhab.gpkg", "comparaison_carhab.csv")))
 }
 
 .references_regionales <- function(store) {
@@ -467,7 +515,8 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
 #'   `trophic` (prédiction hors sac) et `hydric`, ou `NULL`.
 #' @param methode_hydrique `"repli_ru"` rend l'eau non comparable.
 #' @return Liste : `unites` (`sf` : les colonnes de l'appelant, `rang_unite`, un verdict par axe ;
-#'   une colonne de même nom qu'un résultat reçoit le suffixe `_appelant`) et `desaccords`.
+#'   une colonne `fid`, `geom` ou de même nom (casse ignorée) qu'une autre reçoit le suffixe
+#'   `_appelant`) et `desaccords`.
 #' @examples
 #' \dontrun{
 #' compare_station_carhab(gradients, polys, unites, reference)
@@ -530,10 +579,26 @@ compare_station_carhab <- function(gradients, carhab, unites, reference,
   })
   resultat <- do.call(rbind, lignes)
   appelant <- sf::st_drop_geometry(unites)
-  double <- names(appelant) %in% names(resultat)
-  names(appelant)[double] <- paste0(names(appelant)[double], "_appelant")
+  names(appelant) <- .noms_appelant(names(appelant), names(resultat))
   u <- sf::st_sf(cbind(appelant, resultat), geometry = sf::st_geometry(unites))
   list(unites = u, desaccords = u[u$acidite == "pas d'accord" | u$eau == "pas d'accord", ])
+}
+
+# Le GeoPackage ignore la casse et réserve `fid` et `geom` : ces colonnes de l'appelant prennent le
+# suffixe `_appelant`, valeurs inchangées.
+.noms_appelant <- function(noms, resultat) {
+  pris <- tolower(c(resultat, "fid", "geom", "geometry"))
+  for (i in seq_along(noms)) {
+    n <- noms[i]
+    k <- 1L
+    while (tolower(n) %in% pris) {
+      k <- k + 1L
+      n <- paste0(noms[i], "_appelant", if (k > 2L) k - 1L)
+    }
+    noms[i] <- n
+    pris <- c(pris, tolower(n))
+  }
+  noms
 }
 
 # Écrit la comparaison à côté du livrable.

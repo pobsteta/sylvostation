@@ -270,7 +270,10 @@ test_that("une comparaison périmée est effacée, même si CarHab manque ensuit
   dir.create(s, recursive = TRUE)
   vieux <- file.path(s, c("comparaison_carhab.gpkg", "comparaison_carhab.csv"))
   writeLines("vieux", vieux[1]); writeLines("vieux", vieux[2])
-  faux <- function(depot, config, store) list(sortie = s, contrat = file.path(s, "x.json"))
+  faux <- function(depot, config, store) {
+    writeLines("{}", file.path(s, "x.json"))
+    list(sortie = s, contrat = file.path(s, "x.json"))
+  }
   r <- station_from_contour(carre(801000, 6601000), file.path(tmp, "d"), file.path(tmp, "c"),
                             sources = synth_sources(tmp), runner = faux,
                             progression = function(...) NULL)
@@ -289,6 +292,8 @@ test_that("l'identifiant de l'unité de l'appelant est gardé", {
 
 test_that("changement de version de sylvostation : le magasin est recalculé", {
   tmp <- withr::local_tempdir()
+  testthat::local_mocked_bindings(producer_commit = function(...) "abcdef1",
+                                  .package = "sylvostation")
   p <- plan_de(carre(801000, 6601000), synth_sources(tmp), tmp)
   prepare_station_dir(p)
   v <- file.path(p$dossier, "sylvostation-version.txt")
@@ -297,7 +302,7 @@ test_that("changement de version de sylvostation : le magasin est recalculé", {
   dir.create(dirname(temoin)); writeLines("x", temoin)
   prepare_station_dir(p)
   expect_true(file.exists(temoin))  # même version : reprise
-  writeLines("2000.1.1", v)
+  writeLines("2000.1.1 abcdef1", v)
   expect_message(prepare_station_dir(p), "recalcul")
   expect_false(file.exists(temoin))
 })
@@ -326,5 +331,120 @@ test_that("« repris » n'est dit que du fichier vraiment copié", {
   writeLines("cache", file.path(d, "synth_a.copc.laz"))
   res <- reuse_station_files(src, synth_sources(tmp)$tiles(NULL), file.path(tmp, "c"))
   expect_length(res$repris, 0L)
-  expect_match(res$ignores$raison, "d\u00e9j\u00e0 dans le cache")
+  expect_identical(basename(res$deja_presents), "synth_a.copc.laz")
+  expect_identical(nrow(res$ignores), 0L)
+})
+
+# --- reprise 2 après relecture de la PR 18 ---
+calcul_simule <- function(contrat = TRUE, recalcul = TRUE) function(depot, config, store) {
+  o <- file.path(depot, "sorties", "C20")
+  dir.create(o, recursive = TRUE, showWarnings = FALSE)
+  j <- file.path(o, "station-gradients.json")
+  if (recalcul) {  # même ordre que write_outputs() : les gradients, puis le contrat
+    terra::writeRaster(synth_gradients(8, -8), file.path(o, "gradients.tif"), overwrite = TRUE)
+    if (contrat) writeLines("{}", j)
+  }
+  list(sortie = o, contrat = j)
+}
+lancer <- function(tmp, runner, contour = carre(801000, 6601000), ...) {
+  station_from_contour(contour, file.path(tmp, "d"), file.path(tmp, "c"),
+                       sources = synth_sources(withr::local_tempdir(),
+                                               carhab = synth_carhab("basique", "assez sec")),
+                       runner = runner, progression = function(...) NULL, ...)
+}
+
+test_that("un contrat d'un calcul précédent n'est pas rendu comme bon", {
+  tmp <- withr::local_tempdir()
+  r <- lancer(tmp, calcul_simule())
+  expect_identical(r$statut, "ok")
+  compare <- r$carhab$fichiers
+  Sys.sleep(1.1)
+  r2 <- lancer(tmp, calcul_simule(recalcul = FALSE))  # rien recalculé : le contrat reste valable
+  expect_identical(r2$statut, "ok")
+  Sys.sleep(1.1)
+  r3 <- lancer(tmp, calcul_simule(contrat = FALSE), carre(801000, 6601000, 500))
+  expect_identical(r3$statut, "sans_contrat")
+  expect_null(r3$livrable)
+  expect_false(any(file.exists(compare)))
+  r4 <- lancer(tmp, calcul_simule(recalcul = FALSE), carre(801000, 6601000, 500))
+  expect_identical(r4$statut, "sans_contrat")
+})
+
+test_that("un dossier qui porte un autre projet targets est refusé sans rien y toucher", {
+  for (nom in c("_targets.R", "config.yml", "_targets")) {
+    tmp <- withr::local_tempdir()
+    d <- file.path(tmp, "d")
+    dir.create(d)
+    f <- file.path(d, nom)
+    if (nom == "_targets") {
+      dir.create(f)
+      writeLines("moi", file.path(f, "x"))
+    } else writeLines("moi", f)
+    r <- lancer(tmp, calcul_simule())
+    expect_identical(r$statut, "dossier_occupe", info = nom)
+    expect_match(r$message, "autre dossier", info = nom)
+    expect_identical(list.files(d), nom)
+    expect_identical(readLines(if (nom == "_targets") file.path(f, "x") else f), "moi")
+  }
+})
+
+test_that("magasin mis de côté au changement de version, et seulement alors", {
+  tmp <- withr::local_tempdir()
+  commit <- "abcdef1"
+  testthat::local_mocked_bindings(producer_commit = function(...) {
+    if (is.na(commit)) stop("git muet") else commit
+  }, .package = "sylvostation")
+  p <- plan_de(carre(801000, 6601000), synth_sources(tmp), tmp)
+  prepare_station_dir(p)
+  v <- file.path(p$dossier, "sylvostation-version.txt")
+  store <- file.path(p$dossier, "_targets")
+  ancien <- file.path(p$dossier, "_targets.sylvostation-ancien")
+  magasin <- function(x) {
+    dir.create(store, showWarnings = FALSE)
+    writeLines(x, file.path(store, "temoin"))
+  }
+  magasin("un")
+  commit <- "abcdef2"  # seul le commit change
+  prepare_station_dir(p)
+  expect_true(file.exists(file.path(store, "temoin")))
+  writeLines("2000.1.1 abcdef1", v)
+  commit <- NA  # commit illisible : rien
+  prepare_station_dir(p)
+  expect_true(file.exists(file.path(store, "temoin")))
+  expect_identical(readLines(v), "2000.1.1 abcdef1")
+  commit <- "abcdef2"
+  suppressMessages(prepare_station_dir(p))
+  expect_false(dir.exists(store))
+  expect_identical(readLines(file.path(ancien, "temoin")), "un")
+  magasin("deux")
+  writeLines("2000.1.2 abcdef1", v)
+  suppressMessages(prepare_station_dir(p))
+  expect_identical(readLines(file.path(ancien, "temoin")), "deux")  # un seul ancien gardé
+  unlink(ancien, recursive = TRUE)
+  dir.create(ancien)
+  writeLines("pas à nous", file.path(ancien, "x"))
+  magasin("trois")
+  writeLines("2000.1.3 abcdef1", v)
+  expect_error(prepare_station_dir(p), "n'est pas de sylvostation")
+  expect_true(file.exists(file.path(ancien, "x")))
+  expect_true(file.exists(file.path(store, "temoin")))
+})
+
+test_that("colonnes fid ou en majuscules de l'appelant : GeoPackage écrit, identifiant lisible", {
+  geom <- c(carre(801000, 6601000, 500), carre(801500, 6601000, 500))
+  cas <- list(list(fid = c("a", "b")), list(fid = c(1.5, 1.5)), list(fid = c(3L, 3L)),
+              list(EAU = 1:2), list(eau = 1:2), list(geom = 1:2),
+              list(ugf = 1:2, UGF = 3:4))
+  for (k in cas) {
+    u <- do.call(sf::st_sf, c(k, list(geometry = geom)))
+    tmp <- withr::local_tempdir()
+    r <- lancer(tmp, calcul_simule(), unites = u)
+    expect_identical(r$carhab$statut, "ok", info = toString(names(k)))
+    lu <- sf::st_read(r$carhab$fichiers[1], layer = "unites", quiet = TRUE)
+    for (n in names(k)) {
+      col <- intersect(c(n, paste0(n, "_appelant")), names(lu))
+      expect_true(any(vapply(col, function(x) identical(as.vector(lu[[x]]), as.vector(k[[n]])), TRUE)),
+                  info = toString(names(k)))
+    }
+  }
 })

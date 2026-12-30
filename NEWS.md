@@ -16,6 +16,9 @@
   vide dit ; ancienne comparaison CarHab effacée ; terciles de richesse sur les prédictions hors sac ;
   identifiants des unités gardés ; recalcul si la version change ; place et couverture LiDAR dites ;
   « repris » seulement pour un fichier copié.
+- Seconde relecture : un contrat d'un calcul précédent donne `sans_contrat` ; dossier d'un autre projet
+  `targets` refusé ; au changement de version (et seulement lui) le magasin est renommé, pas effacé ;
+  colonnes `fid` ou en majuscules des unités sans échec d'écriture ; fichiers « déjà présents » à la reprise.
 
 ## Mission 384 : `type_station.tif` et versions comme nemeton
 

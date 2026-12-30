@@ -14,13 +14,19 @@ r <- station_from_contour("foret.gpkg", "travail", "cache", unites = "ugf.gpkg")
   précédent reste en place tant que le nouveau n'a pas écrit le sien (et après un échec ou un arrêt).
   La présence du fichier ne dit pas que le calcul est fini : seul le retour `statut = "ok"` le dit.
 - Une comparaison CarHab précédente est effacée avant la nouvelle.
-- `sylvostation-version.txt` : si la version ou le commit change, le magasin `_targets` est effacé et tout
-  est recalculé (les dalles du cache restent).
-- Statuts : ceux de `plan_station()`, puis `masque_vide` (aucune cellule de 20 m boisée à moitié) et
+- Dossier : un dossier qui a `_targets.R`, `config.yml` ou `_targets` sans `sylvostation-version.txt`
+  est refusé (`dossier_occupe`), rien n'y est touché.
+- `sylvostation-version.txt` : si la **version** change, le magasin est renommé
+  `_targets.sylvostation-ancien` (un seul gardé) et tout est recalculé. Commit illisible, ou seul commit
+  changé : rien. En développement (`….9000`), effacer le dossier pour forcer un recalcul.
+- `sans_contrat` aussi quand le contrat présent vient d'un calcul précédent : le fichier reste, ne pas le lire.
+- `reuse_station_files()` : `repris`, `deja_presents`, `ignores`.
+- Statuts : ceux de `plan_station()`, puis `dossier_occupe`, `masque_vide` (aucune cellule de 20 m boisée à moitié) et
   `sans_contrat`.
 - `plan_station()` donne `part_lidar`, `place_insuffisante` (avec un avertissement) et
   `place_donnees_mo` (données nationales absentes du cache, tailles relevées en D11 et C20).
-- Comparaison : les colonnes des unités de l'appelant sont gardées ; `rang_unite` est leur rang.
+- Comparaison : les colonnes des unités de l'appelant sont gardées (`fid`, `geom` ou un nom déjà pris,
+  casse ignorée, reçoivent `_appelant`) ; `rang_unite` est leur rang.
 
 ## Marsannay : configuration préparée contre `config-marsannay.yml` (2026-12-30)
 Contour : `aoi.gpkg` de sylvigenese (2 376 ha). Clés différentes : chemins (`data_dir`, `cache_dir`,
