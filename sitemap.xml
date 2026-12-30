@@ -58,6 +58,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/commune_extent.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/compare_gradients.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/compare_local_regional.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/compare_station_carhab.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/comparison_res.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/compute_gradients.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/deduce_ser.html</loc></url>
@@ -140,10 +141,12 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/model_climate_vars.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/mosaic_tiles.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/oof_target_encoding.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/plan_station.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/plot_types_table.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/point_lidar_metrics.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/polygon_mask.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/predict_raster.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/prepare_station_dir.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/producer_commit.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/r2_block_ci.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/raster_at_points.html</loc></url>
@@ -172,6 +175,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/real_type_legend.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/recode_3digits.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/recode_lithology.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/reuse_station_files.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/ru_by_safran_cell.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/ru_coefficients.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/ru_fill_by_cell.html</loc></url>
@@ -200,6 +204,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/spatial_cv.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/species_optima.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/stack_soil_layers.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/station_from_contour.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/station_progress.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/sylvostation-package.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/synth_demo_biotic.html</loc></url>

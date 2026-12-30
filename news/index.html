@@ -40,6 +40,21 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="sylvostation-20261289000">sylvostation 2026.12.8.9000<a class="anchor" aria-label="anchor" href="#sylvostation-20261289000"></a></h2>
 <div class="section level3">
+<h3 id="mission--la-station-à-partir-du-seul-contour-dune-forêt-2026-12-8-9000">Mission 416 : la station à partir du seul contour d’une forêt<a class="anchor" aria-label="anchor" href="#mission--la-station-%C3%A0-partir-du-seul-contour-dune-for%C3%AAt-2026-12-8-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/station_from_contour.html">station_from_contour()</a></code> : contour, dossier de travail, cache partagé ; configuration préparée, masque de forêt de la BD Forêt V2, chaîne lancée sans dépôt cloné, livrable au contrat.</li>
+<li>
+<code><a href="../reference/plan_station.html">plan_station()</a></code> : sylvoécorégion, dalles LiDAR, place, cache, régions déjà essayées (D11, C20), et un refus clair hors de France, sans forêt ou sans LiDAR HD.</li>
+<li>
+<code><a href="../reference/prepare_station_dir.html">prepare_station_dir()</a></code>, <code><a href="../reference/reuse_station_files.html">reuse_station_files()</a></code> (dalles, MNT et MHC de l’appelant).</li>
+<li>
+<code><a href="../reference/compare_station_carhab.html">compare_station_carhab()</a></code> : verdicts par unité selon <code>docs/regle-carhab-par-unite.md</code>, écrite avant tout résultat. CarHab est une prédiction ; rien n’est calé dessus.</li>
+<li>
+<code><a href="../reference/run_station.html">run_station()</a></code> et les configurations existantes sont inchangés (ADR 0010).</li>
+<li>Après relecture : le masque de forêt et le contour ne gardent que leurs polygones (un bord touché vidait le masque sans rien dire) ; masque vide : arrêt avant les dalles ; outre-mer et pays lointain : <code>hors_france</code> ; emprise sans BD Forêt : <code>sans_foret</code> (<code><a href="../reference/fetch_bdforet.html">fetch_bdforet()</a></code> rend une table vide) ; contour vide dit ; ancienne comparaison CarHab effacée ; terciles de richesse sur les prédictions hors sac ; identifiants des unités gardés ; recalcul si la version change ; place et couverture LiDAR dites ; « repris » seulement pour un fichier copié.</li>
+<li>Seconde relecture : un contrat d’un calcul précédent donne <code>sans_contrat</code> ; dossier d’un autre projet <code>targets</code> refusé ; au changement de version (et seulement lui) le magasin est renommé, pas effacé ; colonnes <code>fid</code> ou en majuscules des unités sans échec d’écriture ; fichiers « déjà présents » à la reprise.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="mission--type_stationtif-et-versions-comme-nemeton-2026-12-8-9000">Mission 384 : <code>type_station.tif</code> et versions comme nemeton<a class="anchor" aria-label="anchor" href="#mission--type_stationtif-et-versions-comme-nemeton-2026-12-8-9000"></a></h3>
 <ul><li>
 <strong>Rupture</strong> : la carte des types s’appelle <code>type_station.tif</code> (<code>synth_type_station.tif</code> en démonstration), sans repli sur l’ancien nom. <code>types.gpkg</code>, <code>types.csv</code> et <code>legende_types.csv</code> ne changent pas. Sur un magasin <code>targets</code> déjà calculé, voir <code>docs/pipeline.md</code>.</li>

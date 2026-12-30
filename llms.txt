@@ -156,6 +156,16 @@ Point d’entrée de lancement, prérequis et progression (mission 316).
   : Vérifier les prérequis d'un lancement du pipeline
 - [`station_progress()`](https://pobsteta.github.io/sylvostation/reference/station_progress.md)
   : Lire la progression d'un calcul, sans lancer de calcul
+- [`station_from_contour()`](https://pobsteta.github.io/sylvostation/reference/station_from_contour.md)
+  : Station d'une forêt à partir de son contour
+- [`plan_station()`](https://pobsteta.github.io/sylvostation/reference/plan_station.md)
+  : Ce que demandera la station d'une forêt, avant de calculer
+- [`prepare_station_dir()`](https://pobsteta.github.io/sylvostation/reference/prepare_station_dir.md)
+  : Préparer le dossier de travail d'une forêt
+- [`reuse_station_files()`](https://pobsteta.github.io/sylvostation/reference/reuse_station_files.md)
+  : Reprendre les fichiers déjà présents chez l'appelant
+- [`compare_station_carhab()`](https://pobsteta.github.io/sylvostation/reference/compare_station_carhab.md)
+  : Comparer la station à CarHab par unité
 
 ## 
 

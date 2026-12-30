@@ -76,5 +76,5 @@ d <- tempfile("cache")
 dir.create(d)
 writeLines("x", file.path(d, "a.csv"))
 fetch_cached("https://exemple.invalid/a.csv", d, offline = TRUE)
-#> [1] "/tmp/RtmpWDUfiU/cache25b828f44f78/a.csv"
+#> [1] "/tmp/RtmpvXF0cK/cache266b2ed4cee8/a.csv"
 ```

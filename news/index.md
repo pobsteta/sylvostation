@@ -2,6 +2,41 @@
 
 ## sylvostation 2026.12.8.9000
 
+### Mission 416 : la station à partir du seul contour d’une forêt
+
+- [`station_from_contour()`](https://pobsteta.github.io/sylvostation/reference/station_from_contour.md)
+  : contour, dossier de travail, cache partagé ; configuration préparée,
+  masque de forêt de la BD Forêt V2, chaîne lancée sans dépôt cloné,
+  livrable au contrat.
+- [`plan_station()`](https://pobsteta.github.io/sylvostation/reference/plan_station.md)
+  : sylvoécorégion, dalles LiDAR, place, cache, régions déjà essayées
+  (D11, C20), et un refus clair hors de France, sans forêt ou sans LiDAR
+  HD.
+- [`prepare_station_dir()`](https://pobsteta.github.io/sylvostation/reference/prepare_station_dir.md),
+  [`reuse_station_files()`](https://pobsteta.github.io/sylvostation/reference/reuse_station_files.md)
+  (dalles, MNT et MHC de l’appelant).
+- [`compare_station_carhab()`](https://pobsteta.github.io/sylvostation/reference/compare_station_carhab.md)
+  : verdicts par unité selon `docs/regle-carhab-par-unite.md`, écrite
+  avant tout résultat. CarHab est une prédiction ; rien n’est calé
+  dessus.
+- [`run_station()`](https://pobsteta.github.io/sylvostation/reference/run_station.md)
+  et les configurations existantes sont inchangés (ADR 0010).
+- Après relecture : le masque de forêt et le contour ne gardent que
+  leurs polygones (un bord touché vidait le masque sans rien dire) ;
+  masque vide : arrêt avant les dalles ; outre-mer et pays lointain :
+  `hors_france` ; emprise sans BD Forêt : `sans_foret`
+  ([`fetch_bdforet()`](https://pobsteta.github.io/sylvostation/reference/fetch_bdforet.md)
+  rend une table vide) ; contour vide dit ; ancienne comparaison CarHab
+  effacée ; terciles de richesse sur les prédictions hors sac ;
+  identifiants des unités gardés ; recalcul si la version change ; place
+  et couverture LiDAR dites ; « repris » seulement pour un fichier
+  copié.
+- Seconde relecture : un contrat d’un calcul précédent donne
+  `sans_contrat` ; dossier d’un autre projet `targets` refusé ; au
+  changement de version (et seulement lui) le magasin est renommé, pas
+  effacé ; colonnes `fid` ou en majuscules des unités sans échec
+  d’écriture ; fichiers « déjà présents » à la reprise.
+
 ### Mission 384 : `type_station.tif` et versions comme nemeton
 
 - **Rupture** : la carte des types s’appelle `type_station.tif`
