@@ -629,7 +629,7 @@ if (!isTRUE(cfg$demo)) {
     # trophique regional, sans le peuplement (ADR 0008). Rien ne les lit dans les bandes, les types
     # ou la cle. Le pH SoilGrids est un predicteur : il ne peut pas servir de controle.
     tar_target(ph_azote_modeles, sylvostation::fit_ph_azote(
-      train$trophic, vars_modele$trophic, block_size = cfg$cv_block_m,
+      train$trophic, vars_modele$trophic, block_size = cvs$trophic$block_size,
       block_sensibilite = cfg$cv_block_sensibilite_m, k = cfg$litho_encoding_k,
       ifn_precision_m = cfg$ifn_precision_m)),
     tar_target(ph_azote_reference, sylvostation::ph_reference(ph_azote_modeles, ifn_gradients)),
