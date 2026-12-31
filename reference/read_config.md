@@ -63,21 +63,23 @@ classe retenue quand deux classes ont la même probabilité maximale ;
 `"ponctuelle"` avec `etp_carte: penman` est le seul couple qui redonne
 la carte d'avant la mission 056), la calibration sur la GRECO (mission
 035, provisoires) : `litho_min_cover` (0,5), `litho_encoding_k` (10),
-`soilgrids_ph` (`TRUE`), `cv_block_m` (`NULL` : portée estimée de la
-réponse) `cv_block_sensibilite_m` (8 358 m) et `cv_min_blocs_par_pli`
-(4), les choix de la mission 039 : `climat_temperature` (`"corrigee"` ou
-`"bilineaire"`), `trophique_climat` (`"sans"` par défaut, décision de
-Pascal du 2026-11-20 ; options `"actuel"` et `"corrige"`), `ru_carte`
-(`"apprise"` ou `"maille"`), `mnt_large_res_m` (250), `bilan_lateral`
-(`FALSE`), `bilan_lateral_ru_mm` (−30, 0, 60) et `bilan_lateral_coef`
-(coefficients du tableau 20 de Piedallu et al. 2006, à vérifier),
-l'entrée optionnelle `mnt_large_path` (MNT de 250 m local, mode hors
-ligne), l'entrée optionnelle `soilgrids_texture_path` (`NULL` par défaut
-: GeoTIFF à 24 couches de textures et cailloux SoilGrids, mode hors
-ligne, mission 039b), `ifn_archive_url` et `taxref_url` (sans valeur par
-défaut : seule source, config.yml ; exigées en ligne), et les entrées
-optionnelles `gnss_path`, `reference_path`, `soil_paths`, `tichy_path`
-(`NULL` si absentes : jamais remplacées).
+`soilgrids_ph` (`TRUE`), `controle_sols` (`FALSE` : contrôle par la
+carte des sols d'INRAE, licence de la couche non trouvée), `cv_block_m`
+(`NULL` : portée estimée de la réponse) `cv_block_sensibilite_m` (8 358
+m) et `cv_min_blocs_par_pli` (4), les choix de la mission 039 :
+`climat_temperature` (`"corrigee"` ou `"bilineaire"`),
+`trophique_climat` (`"sans"` par défaut, décision de Pascal du
+2026-11-20 ; options `"actuel"` et `"corrige"`), `ru_carte` (`"apprise"`
+ou `"maille"`), `mnt_large_res_m` (250), `bilan_lateral` (`FALSE`),
+`bilan_lateral_ru_mm` (−30, 0, 60) et `bilan_lateral_coef` (coefficients
+du tableau 20 de Piedallu et al. 2006, à vérifier), l'entrée optionnelle
+`mnt_large_path` (MNT de 250 m local, mode hors ligne), l'entrée
+optionnelle `soilgrids_texture_path` (`NULL` par défaut : GeoTIFF à 24
+couches de textures et cailloux SoilGrids, mode hors ligne, mission
+039b), `ifn_archive_url` et `taxref_url` (sans valeur par défaut : seule
+source, config.yml ; exigées en ligne), et les entrées optionnelles
+`gnss_path`, `reference_path`, `soil_paths`, `tichy_path` (`NULL` si
+absentes : jamais remplacées).
 
 ## Examples
 

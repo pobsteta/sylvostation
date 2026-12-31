@@ -8,7 +8,7 @@ reprise ne refasse pas ce qui est fini.
 ## Usage
 
 ``` r
-prepare_station_dir(plan)
+prepare_station_dir(plan, controle_sols = FALSE)
 ```
 
 ## Arguments
@@ -17,6 +17,12 @@ prepare_station_dir(plan)
 
   Résultat `"ok"` de
   [`plan_station()`](https://pobsteta.github.io/sylvostation/reference/plan_station.md).
+
+- controle_sols:
+
+  Allume le contrôle par la carte des sols d'INRAE
+  ([`write_soil_control()`](https://pobsteta.github.io/sylvostation/reference/write_soil_control.md))
+  ; éteint par défaut : licence de la couche non trouvée.
 
 ## Value
 

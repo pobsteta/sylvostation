@@ -52,7 +52,8 @@ calé ni corrigé sur lui.</p>
 <span>  <span class="va">carhab</span>,</span>
 <span>  <span class="va">unites</span>,</span>
 <span>  <span class="va">reference</span>,</span>
-<span>  methode_hydrique <span class="op">=</span> <span class="st">"stress"</span></span>
+<span>  methode_hydrique <span class="op">=</span> <span class="st">"stress"</span>,</span>
+<span>  ph <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -74,11 +75,17 @@ calé ni corrigé sur lui.</p>
 
 <dt id="arg-reference">reference<a class="anchor" aria-label="anchor" href="#arg-reference"></a></dt>
 <dd><p>Placettes de la région classées par la chaîne (<code><a href="greco_plot_values.html">greco_plot_values()</a></code>) : colonnes
-<code>trophic</code> (prédiction hors sac) et <code>hydric</code>, ou <code>NULL</code>.</p></dd>
+<code>hydric</code> et <code>ph</code> (pH prédit hors sac), ou <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-methode-hydrique">methode_hydrique<a class="anchor" aria-label="anchor" href="#arg-methode-hydrique"></a></dt>
 <dd><p><code>"repli_ru"</code> rend l'eau non comparable.</p></dd>
+
+
+<dt id="arg-ph">ph<a class="anchor" aria-label="anchor" href="#arg-ph"></a></dt>
+<dd><p><code>SpatRaster</code> à bande <code>ph</code> (<code>ph_azote.tif</code> : indice de pH donné par les plantes, pas un
+pH mesuré) ; <code>NULL</code> (carte pH non livrée) : acidité
+« pas comparable ».</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -91,7 +98,7 @@ une colonne <code>fid</code>, <code>geom</code> ou de même nom (casse ignorée)
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="fu">compare_station_carhab</span><span class="op">(</span><span class="va">gradients</span>, <span class="va">polys</span>, <span class="va">unites</span>, <span class="va">reference</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">compare_station_carhab</span><span class="op">(</span><span class="va">gradients</span>, <span class="va">polys</span>, <span class="va">unites</span>, <span class="va">reference</span>, ph <span class="op">=</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">rast</a></span><span class="op">(</span><span class="st">"ph_azote.tif"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

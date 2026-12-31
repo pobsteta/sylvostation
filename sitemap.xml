@@ -90,6 +90,7 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/filter_greco.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/filter_releves.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/fit_gradient.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/fit_ph_azote.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/flag_out_of_domain.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/forest_mask.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/forest_mask_file.html</loc></url>
@@ -141,10 +142,12 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/model_climate_vars.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/mosaic_tiles.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/oof_target_encoding.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/ph_reference.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/plan_station.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/plot_types_table.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/point_lidar_metrics.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/polygon_mask.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/predict_ph_azote.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/predict_raster.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/prepare_station_dir.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/producer_commit.html</loc></url>
@@ -233,8 +236,10 @@
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_hydric_grid.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_layers.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_outputs.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/write_ph_azote.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_safran_mailles.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_sampling_plan.html</loc></url>
+<url><loc>https://pobsteta.github.io/sylvostation/reference/write_soil_control.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_station_contract.html</loc></url>
 <url><loc>https://pobsteta.github.io/sylvostation/reference/write_types_gpkg_real.html</loc></url>
 </urlset>

@@ -2,6 +2,29 @@
 
 ## sylvostation 2026.12.8.9000
 
+### Mission 425 : l’acidité à part de l’azote, et un contrôle par la carte des sols
+
+- `ph_azote.tif` (pH et azote prédits à part, axes livrés seulement) et
+  `ph_azote_validation.csv`.
+- Libellés : « Richesse du sol (pH et azote réunis, pas l’acidité) » ;
+  codes des types inchangés.
+- CarHab : l’acidité se compare au pH (`compare_station_carhab(ph = )`),
+  règle datée.
+- `controle_sols.csv` et `controle_sols_unites.csv` (carte des sols
+  INRAE), aussi dans le rapport.
+- Bandes `trophic`, `hydric`, `bioclim`, types, seuils, clé et contrat
+  inchangés.
+- `ph` est un **indice de pH donné par les plantes, pas un pH mesuré**
+  (moyenne des valeurs indicatrices des espèces, sans unité) ; `azote`
+  de même. Les noms de colonnes ne changent pas.
+- Contrôle par la carte des sols **éteint par défaut** (aucune licence
+  trouvée pour la couche) : `controle_sols: true` dans la configuration,
+  ou `station_from_contour(controle_sols = TRUE)`. La réponse du flux
+  est lue par pages ; « incomplet » si la suite ne vient pas.
+- Un dossier **déjà calculé garde les anciens libellés** : avant de
+  relancer,
+  `targets::tar_invalidate(type_libelles, store = file.path(dossier, "_targets"))`.
+
 ### Mission 416 : la station à partir du seul contour d’une forêt
 
 - [`station_from_contour()`](https://pobsteta.github.io/sylvostation/reference/station_from_contour.md)

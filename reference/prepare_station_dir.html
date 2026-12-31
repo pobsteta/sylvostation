@@ -50,7 +50,7 @@ changent, pour que la reprise ne refasse pas ce qui est fini.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">prepare_station_dir</span><span class="op">(</span><span class="va">plan</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">prepare_station_dir</span><span class="op">(</span><span class="va">plan</span>, controle_sols <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -59,6 +59,11 @@ changent, pour que la reprise ne refasse pas ce qui est fini.</p>
 
 <dl><dt id="arg-plan">plan<a class="anchor" aria-label="anchor" href="#arg-plan"></a></dt>
 <dd><p>Résultat <code>"ok"</code> de <code><a href="plan_station.html">plan_station()</a></code>.</p></dd>
+
+
+<dt id="arg-controle-sols">controle_sols<a class="anchor" aria-label="anchor" href="#arg-controle-sols"></a></dt>
+<dd><p>Allume le contrôle par la carte des sols d'INRAE (<code><a href="write_soil_control.html">write_soil_control()</a></code>) ;
+éteint par défaut : licence de la couche non trouvée.</p></dd>
 
 </dl></div>
     <div class="section level2">

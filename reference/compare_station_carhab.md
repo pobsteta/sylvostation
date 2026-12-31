@@ -11,7 +11,8 @@ compare_station_carhab(
   carhab,
   unites,
   reference,
-  methode_hydrique = "stress"
+  methode_hydrique = "stress",
+  ph = NULL
 )
 ```
 
@@ -33,11 +34,17 @@ compare_station_carhab(
 
   Placettes de la région classées par la chaîne
   ([`greco_plot_values()`](https://pobsteta.github.io/sylvostation/reference/greco_plot_values.md))
-  : colonnes `trophic` (prédiction hors sac) et `hydric`, ou `NULL`.
+  : colonnes `hydric` et `ph` (pH prédit hors sac), ou `NULL`.
 
 - methode_hydrique:
 
   `"repli_ru"` rend l'eau non comparable.
+
+- ph:
+
+  `SpatRaster` à bande `ph` (`ph_azote.tif` : indice de pH donné par les
+  plantes, pas un pH mesuré) ; `NULL` (carte pH non livrée) : acidité «
+  pas comparable ».
 
 ## Value
 
@@ -49,6 +56,6 @@ ignorée) qu'une autre reçoit le suffixe `_appelant`) et `desaccords`.
 
 ``` r
 if (FALSE) { # \dontrun{
-compare_station_carhab(gradients, polys, unites, reference)
+compare_station_carhab(gradients, polys, unites, reference, ph = terra::rast("ph_azote.tif"))
 } # }
 ```

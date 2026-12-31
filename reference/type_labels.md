@@ -89,9 +89,9 @@ type_labels(c("T1-H1-B1", "T4-H3-B2"), th, gradient_info(), gradients = g)
 #>       type                                          libelle_court
 #> 1 T1-H1-B1 T1-H1-B1 · très pauvre (1/4) · très faible (1/4) · 1/4
 #> 2 T4-H3-B2           T4-H3-B2 · riche (4/4) · moyenne (3/4) · 2/4
-#>                                                                                                                                                         libelle_long
-#> 1 T1-H1-B1 · Richesse du sol : très pauvre (1/4, indice moyen 3,4) · Alimentation en eau : très faible (1/4, Istress moyen 35,2) · gradient bioclim : classe 1 sur 4
-#> 2          T4-H3-B2 · Richesse du sol : riche (4/4, indice moyen 5,75) · Alimentation en eau : moyenne (3/4, Istress moyen 21,8) · gradient bioclim : classe 2 sur 4
+#>                                                                                                                                                                                             libelle_long
+#> 1 T1-H1-B1 · Richesse du sol (pH et azote réunis, pas l'acidité) : très pauvre (1/4, indice moyen 3,4) · Alimentation en eau : très faible (1/4, Istress moyen 35,2) · gradient bioclim : classe 1 sur 4
+#> 2          T4-H3-B2 · Richesse du sol (pH et azote réunis, pas l'acidité) : riche (4/4, indice moyen 5,75) · Alimentation en eau : moyenne (3/4, Istress moyen 21,8) · gradient bioclim : classe 2 sur 4
 #>                     libelle_statut
 #> 1 provisoire, seuils par quantiles
 #> 2 provisoire, seuils par quantiles

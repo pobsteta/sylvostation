@@ -40,6 +40,20 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="sylvostation-20261289000">sylvostation 2026.12.8.9000<a class="anchor" aria-label="anchor" href="#sylvostation-20261289000"></a></h2>
 <div class="section level3">
+<h3 id="mission--lacidité-à-part-de-lazote-et-un-contrôle-par-la-carte-des-sols-2026-12-8-9000">Mission 425 : l’acidité à part de l’azote, et un contrôle par la carte des sols<a class="anchor" aria-label="anchor" href="#mission--lacidit%C3%A9-%C3%A0-part-de-lazote-et-un-contr%C3%B4le-par-la-carte-des-sols-2026-12-8-9000"></a></h3>
+<ul><li>
+<code>ph_azote.tif</code> (pH et azote prédits à part, axes livrés seulement) et <code>ph_azote_validation.csv</code>.</li>
+<li>Libellés : « Richesse du sol (pH et azote réunis, pas l’acidité) » ; codes des types inchangés.</li>
+<li>CarHab : l’acidité se compare au pH (<code>compare_station_carhab(ph = )</code>), règle datée.</li>
+<li>
+<code>controle_sols.csv</code> et <code>controle_sols_unites.csv</code> (carte des sols INRAE), aussi dans le rapport.</li>
+<li>Bandes <code>trophic</code>, <code>hydric</code>, <code>bioclim</code>, types, seuils, clé et contrat inchangés.</li>
+<li>
+<code>ph</code> est un <strong>indice de pH donné par les plantes, pas un pH mesuré</strong> (moyenne des valeurs indicatrices des espèces, sans unité) ; <code>azote</code> de même. Les noms de colonnes ne changent pas.</li>
+<li>Contrôle par la carte des sols <strong>éteint par défaut</strong> (aucune licence trouvée pour la couche) : <code>controle_sols: true</code> dans la configuration, ou <code>station_from_contour(controle_sols = TRUE)</code>. La réponse du flux est lue par pages ; « incomplet » si la suite ne vient pas.</li>
+<li>Un dossier <strong>déjà calculé garde les anciens libellés</strong> : avant de relancer, <code>targets::tar_invalidate(type_libelles, store = file.path(dossier, "_targets"))</code>.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="mission--la-station-à-partir-du-seul-contour-dune-forêt-2026-12-8-9000">Mission 416 : la station à partir du seul contour d’une forêt<a class="anchor" aria-label="anchor" href="#mission--la-station-%C3%A0-partir-du-seul-contour-dune-for%C3%AAt-2026-12-8-9000"></a></h3>
 <ul><li>
 <code><a href="../reference/station_from_contour.html">station_from_contour()</a></code> : contour, dossier de travail, cache partagé ; configuration préparée, masque de forêt de la BD Forêt V2, chaîne lancée sans dépôt cloné, livrable au contrat.</li>
