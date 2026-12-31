@@ -44,7 +44,8 @@ nombre de quantiles de la RU), \code{hydrique_egalite} (\code{"seche"} par défa
 \code{"mediane"} : classe retenue quand deux classes ont la même probabilité maximale ; \code{"ponctuelle"}
 avec \code{etp_carte: penman} est le seul couple qui redonne la carte d'avant la mission 056),
 la calibration sur la GRECO
-(mission 035, provisoires) : \code{litho_min_cover} (0,5), \code{litho_encoding_k} (10), \code{soilgrids_ph} (\code{TRUE}), \code{cv_block_m} (\code{NULL} : portée
+(mission 035, provisoires) : \code{litho_min_cover} (0,5), \code{litho_encoding_k} (10), \code{soilgrids_ph} (\code{TRUE}), \code{controle_sols} (\code{FALSE} : contrôle par la carte des sols d'INRAE,
+licence de la couche non trouvée), \code{cv_block_m} (\code{NULL} : portée
 estimée de la réponse) \code{cv_block_sensibilite_m} (8 358 m) et \code{cv_min_blocs_par_pli} (4),
 les choix de la mission 039 : \code{climat_temperature} (\code{"corrigee"} ou \code{"bilineaire"}),
 \code{trophique_climat} (\code{"sans"} par défaut, décision de Pascal du 2026-11-20 ;

@@ -252,13 +252,15 @@ plan_station <- function(contour, dossier, cache, sources = NULL) {
 #' changent, pour que la reprise ne refasse pas ce qui est fini.
 #'
 #' @param plan Résultat `"ok"` de [plan_station()].
+#' @param controle_sols Allume le contrôle par la carte des sols d'INRAE ([write_soil_control()]) ;
+#'   éteint par défaut : licence de la couche non trouvée.
 #' @return Le chemin de `config-station.yml`.
 #' @examples
 #' \dontrun{
 #' prepare_station_dir(plan_station("foret.gpkg", "travail", "cache"))
 #' }
 #' @export
-prepare_station_dir <- function(plan) {
+prepare_station_dir <- function(plan, controle_sols = FALSE) {
   if (!identical(plan$statut, "ok")) stop("`plan` doit \u00eatre un plan \u00ab ok \u00bb.", call. = FALSE)
   d <- plan$dossier
   occupe <- .dossier_occupe(d)
@@ -298,7 +300,8 @@ prepare_station_dir <- function(plan) {
     # 20 ans hors de la GRECO D : 30 ans ont épuisé la mémoire en GRECO C (config-marsannay.yml)
     safran_annees = if (startsWith(plan$ser, "D")) c(1996L, 2025L) else c(2006L, 2025L),
     commune = list(insee = "00000", buffer_m = 0L, fichier = aoi, couche = "aoi"),
-    forest_mask_fichier = masque, forest_mask_couche = "forest_mask")
+    forest_mask_fichier = masque, forest_mask_couche = "forest_mask",
+    controle_sols = isTRUE(controle_sols))
   f <- file.path(d, "config-station.yml")
   # « max_tiles: ~ » (toutes les dalles) doit rester écrit : une clé absente reprendrait la base
   writeLines(c(yaml::as.yaml(cfg[names(cfg) != "max_tiles"]), "max_tiles: ~"), f)
@@ -423,6 +426,7 @@ reuse_station_files <- function(fichiers, dalles, cache, resolution_m = 1) {
 #' @param progression `function(etape, detail)` appelée à chaque étape (`"plan"`, `"preparation"`,
 #'   `"calcul"`, `"carhab"`, `"fini"`).
 #' @param runner Fonction de calcul (pour les tests).
+#' @inheritParams prepare_station_dir
 #' @return Liste : `statut` et `message` (voir [plan_station()]) ; si `"ok"` : `livrable`
 #'   (`station-gradients.json`), `type_station`, `sortie`, `plan`, `fichiers`, `carhab`.
 #' @examples
@@ -432,13 +436,13 @@ reuse_station_files <- function(fichiers, dalles, cache, resolution_m = 1) {
 #' @export
 station_from_contour <- function(contour, dossier, cache, unites = NULL, fichiers = NULL,
                                  progression = function(etape, detail) message(etape, " : ", detail),
-                                 sources = NULL, runner = run_station) {
+                                 sources = NULL, runner = run_station, controle_sols = FALSE) {
   src <- utils::modifyList(.sources_defaut(), as.list(sources))
   progression("plan", "sylvo\u00e9cor\u00e9gion, for\u00eat, dalles")
   p <- plan_station(contour, dossier, cache, sources)
   if (p$statut != "ok") return(p[c("statut", "message")])
   progression("preparation", p$message)
-  config <- tryCatch(prepare_station_dir(p), sylvostation_masque_vide = function(e) e)
+  config <- tryCatch(prepare_station_dir(p, controle_sols), sylvostation_masque_vide = function(e) e)
   if (inherits(config, "condition")) {
     return(list(statut = "masque_vide", message = conditionMessage(config)))
   }
@@ -520,7 +524,8 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
 #' @param reference Placettes de la région classées par la chaîne ([greco_plot_values()]) : colonnes
 #'   `hydric` et `ph` (pH prédit hors sac), ou `NULL`.
 #' @param methode_hydrique `"repli_ru"` rend l'eau non comparable.
-#' @param ph `SpatRaster` à bande `ph` (`ph_azote.tif`) ; `NULL` (carte pH non livrée) : acidité
+#' @param ph `SpatRaster` à bande `ph` (`ph_azote.tif` : indice de pH donné par les plantes, pas un
+#'   pH mesuré) ; `NULL` (carte pH non livrée) : acidité
 #'   « pas comparable ».
 #' @return Liste : `unites` (`sf` : les colonnes de l'appelant, `rang_unite`, un verdict par axe ;
 #'   une colonne `fid`, `geom` ou de même nom (casse ignorée) qu'une autre reçoit le suffixe

@@ -25,7 +25,8 @@ compare_station_carhab(
 
 \item{methode_hydrique}{\code{"repli_ru"} rend l'eau non comparable.}
 
-\item{ph}{\code{SpatRaster} à bande \code{ph} (\code{ph_azote.tif}) ; \code{NULL} (carte pH non livrée) : acidité
+\item{ph}{\code{SpatRaster} à bande \code{ph} (\code{ph_azote.tif} : indice de pH donné par les plantes, pas un
+pH mesuré) ; \code{NULL} (carte pH non livrée) : acidité
 « pas comparable ».}
 }
 \value{

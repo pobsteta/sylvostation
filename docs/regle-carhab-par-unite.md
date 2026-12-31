@@ -46,7 +46,7 @@ grand-chose**. Les seuils ne sont pas changés.
 en azote y tombe au milieu ou en bas, et CarHab `acidite_edaphique` ne parle que d'acidité.
 **Aveu** : le résultat de Couchey était connu au moment du changement (270 ha sur 677,5 dits pauvres
 ou très pauvres sur des sols presque tous calcaires). Couchey ne prouve donc rien sur ce point.
-Mêmes niveaux, même verdict. Station = carte `ph` (`ph_azote.tif`) ; terciles = pH **prédit hors
+Mêmes niveaux, même verdict. Station = carte `ph` (`ph_azote.tif`, indice de pH des plantes, pas un pH mesuré) ; terciles = pH **prédit hors
 sac** aux placettes IFN de la GRECO. Carte pH non livrée (seuil de `ph-azote-controle-sols.md`) :
 acidité « pas comparable ». La ligne « richesse » ci-dessus ne vaut plus pour l'acidité.
 

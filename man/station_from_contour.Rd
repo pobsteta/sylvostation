@@ -12,7 +12,8 @@ station_from_contour(
   fichiers = NULL,
   progression = function(etape, detail) message(etape, " : ", detail),
   sources = NULL,
-  runner = run_station
+  runner = run_station,
+  controle_sols = FALSE
 )
 }
 \arguments{
@@ -33,6 +34,9 @@ contour.}
 \item{sources}{Fonctions d'accès aux données (pour les tests) ; \code{NULL} = les services réels.}
 
 \item{runner}{Fonction de calcul (pour les tests).}
+
+\item{controle_sols}{Allume le contrôle par la carte des sols d'INRAE (\code{\link[=write_soil_control]{write_soil_control()}}) ;
+éteint par défaut : licence de la couche non trouvée.}
 }
 \value{
 Liste : \code{statut} et \code{message} (voir \code{\link[=plan_station]{plan_station()}}) ; si \code{"ok"} : \code{livrable}

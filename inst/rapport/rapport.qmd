@@ -291,17 +291,24 @@ calcul n'est fait dans le rapport.
 cat("« Richesse » réunit l'acidité et l'azote des plantes : ce n'est pas une acidité, et « pauvre » ne veut pas dire « acide ».\n\n")
 va <- lire("ph_azote_validation")
 if (!is.null(va)) {
-  cat("pH et azote prédits à part (`ph_azote.tif`, axes livrés seulement). Le pH SoilGrids est un prédicteur : il ne peut pas servir de contrôle.\n\n")
+  cat("pH et azote prédits à part (`ph_azote.tif`, axes livrés seulement). `ph` est un **indice de pH donné par les plantes, pas un pH mesuré** (moyenne des valeurs indicatrices des espèces, sans unité) ; `azote` est un indice de même nature. Le pH SoilGrids est un prédicteur : il ne peut pas servir de contrôle.\n\n")
   print(knitr::kable(va[, c("axe", "n", "r2", "r2_ic_bas", "r2_ic_haut", "rmse", "seuil_r2", "livre")], digits = 2))
   cat("\n\n")
 }
 cs <- lire("controle_sols")
 if (!is.null(cs)) {
-  if (cs$statut[1] != "ok") cat("Contrôle par la carte des sols indisponible :", cs$message[1], "\n\n") else {
-    cat("Carte des sols INRAE au 1/250 000 (Licence Ouverte). Rien n'est calé dessus : des écarts à aller voir. `signale` : le sol n'est dominant qu'à moins de la moitié d'au moins une de ses unités.\n\n")
+  if (cs$statut[1] != "ok") {
+    etat <- c(desactive = "non fait", incomplet = "incomplet", indisponible = "indisponible")
+    cat("Contrôle par la carte des sols", etat[[cs$statut[1]]], ":", cs$message[1], "\n\n")
+  } else {
+    cat("Carte des sols INRAE au 1/250 000 (licence de la couche non trouvée ; contrôle allumé par la configuration). `ph` : indice de pH donné par les plantes, pas un pH mesuré. Rien n'est calé dessus : des écarts à aller voir. `signale` : le sol n'est dominant qu'à moins de la moitié d'au moins une de ses unités.\n\n")
     print(knitr::kable(cs[, setdiff(names(cs), "statut")], digits = 2))
     u <- lire("controle_sols_unites")
-    if (!is.null(u)) cat("\n\nPart de la forêt couverte par la plus grande unité :", round(100 * u$part_plus_grande_unite[1]), "%.\n\n")
+    if (!is.null(u)) {
+      p <- u$part_plus_grande_unite[1]
+      if (is.na(p)) cat("\n\nLa forêt est entièrement hors de la carte des sols : aucune unité à mesurer.\n\n") else
+        cat("\n\nPart de la forêt couverte par la plus grande unité :", round(100 * p), "%.\n\n")
+    }
   }
 }
 ```

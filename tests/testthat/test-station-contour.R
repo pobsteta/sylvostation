@@ -466,3 +466,13 @@ test_that("CarHab : l'acidité se compare au pH, plus à la richesse", {
   sans <- compare_station_carhab(g, synth_carhab("très acide", "assez sec"), u, ref)
   expect_identical(sans$unites$acidite, "pas comparable")
 })
+
+test_that("le contrôle des sols n'est allumé que sur demande explicite", {
+  lu <- function(...) {
+    tmp <- withr::local_tempdir()
+    lancer(tmp, calcul_simule(), ...)
+    yaml::read_yaml(file.path(tmp, "d", "config-station.yml"))$controle_sols
+  }
+  expect_false(lu())
+  expect_true(lu(controle_sols = TRUE))
+})

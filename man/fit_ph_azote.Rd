@@ -30,6 +30,10 @@ fit_ph_azote(
 Liste : \code{fits} et \code{validation}.
 }
 \description{
+\code{ph} désigne partout un \strong{indice de pH donné par les plantes, pas un pH mesuré} : la moyenne des
+valeurs indicatrices des espèces (\code{grad_ph}), sans unité ; \code{azote} de même (\code{grad_azote}).
+}
+\details{
 Ajuste et valide un modèle par axe ; \code{data} = placettes d'apprentissage du trophique
 (avec \code{coarse_litho_700m} et \code{coarse_formation_700m}), maille large seulement.
 }

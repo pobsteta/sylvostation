@@ -1020,7 +1020,32 @@ test_that("mode réel hors ligne : 0 appel réseau, reprise après interruption,
   expect_identical(va$axe, c("ph", "azote"))
   expect_identical(file.exists(file.path(out, "ph_azote.tif")), any(va$livre))
   cs <- utils::read.delim(file.path(out, "controle_sols.csv"), sep = ";")
-  expect_identical(cs$statut, "indisponible")
+  expect_identical(cs$statut, "desactive")
+  # les bandes de départ gardent leurs VALEURS : chacune est celle de sa source d'avant la 425
+  g <- terra::rast(file.path(out, "gradients.tif"))
+  masque <- targets::tar_read(forest)
+  decoupe <- targets::tar_read(emprise_masque)
+  source_de <- function(r) {
+    if (!is.null(masque)) r <- terra::mask(r, masque[["foret"]])
+    sans_nan(clip_raster(r, decoupe))
+  }
+  sans_nan <- function(r) {   # NaN (lu sur disque) et NA (en mémoire) : la même cellule vide
+    v <- terra::values(r, mat = FALSE)
+    v[is.nan(v)] <- NA
+    v
+  }
+  axe <- attr(targets::tar_read(ifn_gradients), "bioclim_axis")
+  t_fine <- targets::tar_read(t_corr_grid)
+  avant <- list(
+    trophic = targets::tar_read(maps)$trophic[["pred"]],
+    hydric = targets::tar_read(hydric_grid)$grad,
+    bioclim = if (!is.null(t_fine) && "coarse_t_corr_700m" %in% axe$vars) {
+      apply_bioclim(c(targets::tar_read(predictors), t_fine), axe,
+                    layers = c(coarse_t_corr_700m = "t_corr"))
+    } else apply_bioclim(targets::tar_read(predictors), axe))
+  for (b in names(avant)) {
+    expect_equal(sans_nan(g[[b]]), source_de(avant[[b]]), tolerance = 1e-6, info = b)
+  }
   f <- targets::tar_read(lidar_files)
   unlink(f[startsWith(basename(f), "mnt_")])
   targets::tar_make(callr_function = NULL, reporter = "silent")

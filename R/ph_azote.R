@@ -8,6 +8,9 @@
 
 #' Modèles du pH et de l'azote
 #'
+#' `ph` désigne partout un **indice de pH donné par les plantes, pas un pH mesuré** : la moyenne des
+#' valeurs indicatrices des espèces (`grad_ph`), sans unité ; `azote` de même (`grad_azote`).
+#'
 #' Ajuste et valide un modèle par axe ; `data` = placettes d'apprentissage du trophique
 #' (avec `coarse_litho_700m` et `coarse_formation_700m`), maille large seulement.
 #'
@@ -58,6 +61,8 @@ fit_ph_azote <- function(data, vars, block_size, block_sensibilite = NULL, k = 1
 
 #' Cartes du pH et de l'azote
 #'
+#' Bande `ph` : indice de pH donné par les plantes, pas un pH mesuré (sans unité).
+#'
 #' Cartes des seuls axes livrables, sur les prédicteurs du trophique (lithologie et formation
 #' réencodées par la réponse de l'axe).
 #'
@@ -104,6 +109,9 @@ ph_reference <- function(modeles, placettes) {
 }
 
 #' Écrire ph_azote.tif et sa validation
+#'
+#' Bande `ph` : indice de pH donné par les plantes, pas un pH mesuré ; bande `azote` : indice des
+#' plantes. Sans unité.
 #'
 #' Écrit ph_azote.tif (axes livrés seulement ; l'ancien est retiré s'il n'y en a plus) et la
 #' validation de chaque axe. `maps` : liste nommée de SpatRaster.

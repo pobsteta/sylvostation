@@ -1,5 +1,10 @@
 # pH, azote et carte des sols : règles et attendus
 
+Partout ici, **« pH » est un indice de pH donné par les plantes, pas un pH mesuré** : la moyenne des
+valeurs indicatrices des espèces (colonne `ph`, sans unité). « azote » est un indice de même nature.
+Le contrôle par la carte des sols est **éteint par défaut** : licence de la couche non trouvée
+(`referentiels.md`).
+
 Écrit le 2026-12-31 (mission 425), **avant le calcul du pH, de l'azote et du contrôle** sur toute
 forêt. Ce qui était déjà connu : sur Couchey, 270 ha sur 677,5 dits « pauvre » ou « très pauvre »
 (indice `trophic`), et les calcosols un peu plus secs que les rendosols (classe « très faible » 35 %
@@ -21,6 +26,12 @@ Rien n'est calé dessus ; un écart dit où aller voir, sans « juste » ni « f
 
 - **pH** : plus élevé (calcaire) sur rendosols, calcosols et calcisols ; plus bas sur brunisols,
   luvisols, néoluvisols, et le plus bas sur sols acides (alocrisols, podzosols).
+  Source (ajoutée le 2026-12-31, après les résultats) : GIS Sol, *Les sols dominants en France
+  métropolitaine, descriptions des grandes familles de sols*, 2019
+  (`http://gissol.fr/gissol/fiches_geoportail/fiches_descriptives_ger.pdf`) : rendosols « au pH
+  basique », calcosols « leur pH est donc basique », calcisols « un pH neutre à basique », brunisols
+  « non calcaires », alocrisols « acides à très acides ». Le rang des luvisols, néoluvisols et
+  podzosols est un usage **non sourcé** ici, comme les attendus sur l'eau.
 - **Eau** (`hydric`, plus haut = plus humide) et **réserve utile** : plus sèches et plus faibles sur
   lithosols et rendosols (sols minces), puis calcosols ; plus humides et plus fortes sur calcisols,
   brunisols, luvisols, fluviosols. (À Couchey, l'ordre rendosols / calcosols est déjà connu contraire.)
@@ -51,8 +62,11 @@ Couchey montre l'effet, il ne prouve rien. Données et caches de la mission 416,
 | facteur solaire k (avril à septembre) | 0,994 | 0,998 |
 | réserve utile apprise (mm) | 77 | 85 |
 
-Régression `eau ~ k + réserve utile` sur ces cellules (R² 0,95), en moyennes : la réserve utile rend les
-calcosols **plus secs de 1,5 point**, l'exposition les rend plus humides de 1,0 (un peu moins de soleil),
-solde nul en moyenne. L'écart des médianes et des classes « très faible » vient donc de la **réserve
-utile**, pas de la pente ni de l'exposition. Cette réserve est apprise (géologie et SoilGrids dans
+Régression `eau ~ k + réserve utile` sur ces cellules (R² 0,95), appliquée aux moyennes : la réserve
+utile rend les calcosols **plus secs de 1,5 point**, l'exposition les rend plus humides de 1,0 (un peu
+moins de soleil). Solde prévu : **calcosols plus secs de 0,5**. Les moyennes observées sont pourtant
+presque égales (-47,22 contre -47,24) : la régression laisse 0,5 point inexpliqué entre les deux sols.
+L'écart des **médianes** (et de la classe « très faible ») va dans le sens de la réserve utile et contre
+celui de l'exposition ; la pente n'agit ici que par `k`, et cette régression en moyennes n'explique pas
+à elle seule la différence de répartition. Cette réserve est apprise (géologie et SoilGrids dans
 700 m), pas tirée de la carte des sols. Rien n'est corrigé.

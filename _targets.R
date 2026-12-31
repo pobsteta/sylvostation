@@ -654,7 +654,8 @@ if (!isTRUE(cfg$demo)) {
       if (!is.null(forest)) ru <- terra::mask(ru, couches[["eau"]])
       names(ru) <- "ru_mm"
       sylvostation::write_soil_control(c(couches, ru), sf::st_bbox(emprise),
-                                       file.path(cfg$out_dir, cfg$ser_code), offline = hors_ligne)
+                                       file.path(cfg$out_dir, cfg$ser_code), offline = hors_ligne,
+                                       actif = isTRUE(cfg$controle_sols))
     }, format = "file", cue = targets::tar_cue(mode = "always")),
     tar_target(anchors, if (hors_ligne) NULL else {
       occ <- sylvostation::get_gbif(emprise, method = if (cfg$gbif_method == "download" && gbif_ok())

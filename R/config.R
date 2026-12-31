@@ -38,7 +38,8 @@
 #'   `"mediane"` : classe retenue quand deux classes ont la même probabilité maximale ; `"ponctuelle"`
 #'   avec `etp_carte: penman` est le seul couple qui redonne la carte d'avant la mission 056),
 #'   la calibration sur la GRECO
-#'   (mission 035, provisoires) : `litho_min_cover` (0,5), `litho_encoding_k` (10), `soilgrids_ph` (`TRUE`), `cv_block_m` (`NULL` : portée
+#'   (mission 035, provisoires) : `litho_min_cover` (0,5), `litho_encoding_k` (10), `soilgrids_ph` (`TRUE`), `controle_sols` (`FALSE` : contrôle par la carte des sols d'INRAE,
+#'   licence de la couche non trouvée), `cv_block_m` (`NULL` : portée
 #'   estimée de la réponse) `cv_block_sensibilite_m` (8 358 m) et `cv_min_blocs_par_pli` (4),
 #'   les choix de la mission 039 : `climat_temperature` (`"corrigee"` ou `"bilineaire"`),
 #'   `trophique_climat` (`"sans"` par défaut, décision de Pascal du 2026-11-20 ;
@@ -172,6 +173,7 @@ read_config <- function(path = "config.yml") {
   # verifier (docs/referentiels.md, section 36)
   essence_part_pure = 0.75, essence_min_placettes = 15L, essence_alerte_ecart = 0.5,
   essence_alerte_ratio = 0.5, essence_alerte_pente = 0.2,
+  controle_sols = FALSE,   # carte des sols : licence non trouvée (mission 425)
   bdforet_controle = FALSE, bdforet_tampon_m = 50, bdforet_min_polygones = 5L,
   # carte trophique locale (ancrages GBIF) : ne remplace la regionale que si elle fait mieux en
   # validation croisee (mission 037) ; valeurs provisoires, sans source, a verifier
@@ -212,6 +214,7 @@ read_config <- function(path = "config.yml") {
   logique("azonal")
   logique("soilgrids_ph")
   logique("bdforet_controle")
+  logique("controle_sols")
   est_chaine_cfg <- function(x) is.character(x) && length(x) == 1L && !is.na(x)
   entier_pos <- function(k, x = cfg[[k]]) {
     if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 1 || x != round(x)) {

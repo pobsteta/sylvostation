@@ -15,6 +15,9 @@ predict_ph_azote(modeles, predictors, geol_dom, geol_sf, grid, radius = 700)
 Liste nommée de \code{SpatRaster} (axes livrés).
 }
 \description{
+Bande \code{ph} : indice de pH donné par les plantes, pas un pH mesuré (sans unité).
+}
+\details{
 Cartes des seuls axes livrables, sur les prédicteurs du trophique (lithologie et formation
 réencodées par la réponse de l'axe).
 }
