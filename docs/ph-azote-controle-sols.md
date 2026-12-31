@@ -27,3 +27,32 @@ Rien n'est calé dessus ; un écart dit où aller voir, sans « juste » ni « f
 - **Azote** : pas d'attendu (la carte des sols n'en dit rien).
 
 Un sol dominant à moins de 50 % de son unité est signalé (`signale`).
+
+## Résultats de Couchey (ajoutés le 2026-12-31, après les règles ci-dessus)
+Couchey montre l'effet, il ne prouve rien. Données et caches de la mission 416, copiés.
+
+- `gradients.tif`, `type_station.tif`, `seuils_types.csv` : identiques à ceux de la 416 (écart 0).
+- **pH livré** : R² 0,42 (IC 0,25 à 0,55), blocs de 136 km (ceux du trophique ; 0,61 à 8 km).
+- **Azote non livré** : R² 0,10 (IC -0,09 à 0,31) ; 0,31 à 8 km, mais le seuil porte sur les blocs du
+  trophique. Les grands blocs sont peu nombreux : chiffre fragile, comme pour le trophique.
+- Un premier essai validait pH et azote sur leurs propres blocs (172 et 156 km : R² 0,41 et 0,03),
+  contrairement à la règle écrite ; corrigé, même verdict.
+- CarHab, acidité : « d'accord » (haut / haut) ; avec `trophic` : « pas comparable » (moyen / haut).
+- Sols (ha) : rendosols 470, calcosols 113, organosols 66, lithosols 23. Plus grande unité : 69 % de la
+  forêt. Signalés : organosols (dominants à 47 %) et une petite unité de calcosols (40 %).
+- pH médian de 6,50 à 6,68 selon le sol : **la carte pH ne sépare presque pas ces sols** (tous sur
+  calcaire). Eau : lithosols et organosols les plus secs, conforme à l'attendu pour les lithosols.
+
+### Calcosols un peu plus secs que les rendosols : la réserve utile
+| médiane | calcosols | rendosols |
+|---|---|---|
+| eau (`hydric`, plus haut = plus humide) | -48,8 | -46,8 |
+| pente (°) | 11,5 | 3,5 |
+| facteur solaire k (avril à septembre) | 0,994 | 0,998 |
+| réserve utile apprise (mm) | 77 | 85 |
+
+Régression `eau ~ k + réserve utile` sur ces cellules (R² 0,95), en moyennes : la réserve utile rend les
+calcosols **plus secs de 1,5 point**, l'exposition les rend plus humides de 1,0 (un peu moins de soleil),
+solde nul en moyenne. L'écart des médianes et des classes « très faible » vient donc de la **réserve
+utile**, pas de la pente ni de l'exposition. Cette réserve est apprise (géologie et SoilGrids dans
+700 m), pas tirée de la carte des sols. Rien n'est corrigé.
