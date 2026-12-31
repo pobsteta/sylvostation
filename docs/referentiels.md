@@ -2778,3 +2778,18 @@ qu'en 039), pas un thermomètre : aucun gain de justesse sous couvert ou à 20 m
 recoupe avec `ser_l93.zip`, `commune_extent()` applique le tampon (`commune.buffer_m`, 1 000 m par
 défaut, **provisoire**). Avec `emprise: commune`, `ser_code` du fichier de configuration n'est pas lu :
 la SER déduite le remplace partout (dossier de sortie, GRECO du modèle régional).
+
+## Carte des sols dominants d'INRAE (mission 425, vérifié le 2026-12-31)
+
+- WFS `https://data.geopf.fr/wfs/ows`, couche `INRAE_CARTE-SOLS:sols_dominants_france_metropolitaine`
+  (EPSG:2154 ; `nom_ucs`, `nom_sol_dominant`, `pourcent_sol_dominant`), 1/250 000.
+- **Licence Ouverte / Open License Etalab** (compatible ODC-BY, CC-BY 2.0), lue à la source : fiche
+  `INRAE_CARTE-DES-SOLS` du catalogue de la Géoplateforme (`https://data.geopf.fr/geonetwork`),
+  « Base de données soumise aux conditions de la licence ouverte Etalab » ; CGU
+  `https://cartes.gouv.fr/cgu`. Usage commercial permis avec attribution.
+- **Attribution** : « Carte des sols dominants de France métropolitaine, INRAE (GIS Sol), Licence
+  Ouverte Etalab », avec la date de consultation.
+- **Risque** : la même fiche la dit « Obsolète, dépublication prévue 12/2026 », remplacée par « Les sols
+  dominants de France métropolitaine – Carte harmonisée » (GIS Sol). La couche répondait encore le
+  2026-12-31. Le schéma et la licence de la remplaçante sont **à vérifier**. Couche retirée : le
+  contrôle se dit « indisponible » et la station est rendue.

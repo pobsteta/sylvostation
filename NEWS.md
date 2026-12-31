@@ -1,5 +1,13 @@
 # sylvostation 2026.12.8.9000
 
+## Mission 425 : l'acidité à part de l'azote, et un contrôle par la carte des sols
+
+- `ph_azote.tif` (pH et azote prédits à part, axes livrés seulement) et `ph_azote_validation.csv`.
+- Libellés : « Richesse du sol (pH et azote réunis, pas l'acidité) » ; codes des types inchangés.
+- CarHab : l'acidité se compare au pH (`compare_station_carhab(ph = )`), règle datée.
+- `controle_sols.csv` et `controle_sols_unites.csv` (carte des sols INRAE), aussi dans le rapport.
+- Bandes `trophic`, `hydric`, `bioclim`, types, seuils, clé et contrat inchangés.
+
 ## Mission 416 : la station à partir du seul contour d'une forêt
 
 - `station_from_contour()` : contour, dossier de travail, cache partagé ; configuration préparée,

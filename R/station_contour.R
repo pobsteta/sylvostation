@@ -468,7 +468,10 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
     polys <- src$carhab(sf::st_bbox(p$contour), p$cache)
     ref <- .references_regionales(file.path(p$dossier, "_targets"))
     methode <- .methode_hydrique_livrable(res$contrat)
-    cmp <- compare_station_carhab(gr, polys, u, ref, methode_hydrique = methode)
+    f_ph <- file.path(res$sortie, "ph_azote.tif")
+    ph <- if (file.exists(f_ph)) terra::rast(f_ph)
+    if (!is.null(ph) && !"ph" %in% names(ph)) ph <- NULL
+    cmp <- compare_station_carhab(gr, polys, u, ref, methode_hydrique = methode, ph = ph)
     write_station_carhab(cmp, res$sortie)
   }, error = function(e) list(statut = "indisponible", message = conditionMessage(e)))
   progression("fini", res$contrat)
@@ -492,9 +495,12 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
 
 .references_regionales <- function(store) {
   if (!dir.exists(file.path(store, "meta"))) return(NULL)
-  tryCatch({
-    readRDS(file.path(store, "objects", "placettes_greco"))
-  }, error = function(e) NULL)
+  lire <- function(nom) tryCatch(suppressWarnings(readRDS(file.path(store, "objects", nom))),
+                                 error = function(e) NULL)
+  ref <- lire("placettes_greco")
+  ph <- lire("ph_azote_reference")   # mêmes placettes, même ordre (bornes du pH)
+  if (!is.null(ref) && !is.null(ph) && nrow(ph) == nrow(ref)) ref$ph <- ph$ph
+  ref
 }
 
 .methode_hydrique_livrable <- function(contrat) {
@@ -512,18 +518,20 @@ station_from_contour <- function(contour, dossier, cache, unites = NULL, fichier
 #' @param carhab Polygones CarHab (`acidite_edaphique`, `humidite_edaphique`).
 #' @param unites Polygones des unités (`sf`).
 #' @param reference Placettes de la région classées par la chaîne ([greco_plot_values()]) : colonnes
-#'   `trophic` (prédiction hors sac) et `hydric`, ou `NULL`.
+#'   `hydric` et `ph` (pH prédit hors sac), ou `NULL`.
 #' @param methode_hydrique `"repli_ru"` rend l'eau non comparable.
+#' @param ph `SpatRaster` à bande `ph` (`ph_azote.tif`) ; `NULL` (carte pH non livrée) : acidité
+#'   « pas comparable ».
 #' @return Liste : `unites` (`sf` : les colonnes de l'appelant, `rang_unite`, un verdict par axe ;
 #'   une colonne `fid`, `geom` ou de même nom (casse ignorée) qu'une autre reçoit le suffixe
 #'   `_appelant`) et `desaccords`.
 #' @examples
 #' \dontrun{
-#' compare_station_carhab(gradients, polys, unites, reference)
+#' compare_station_carhab(gradients, polys, unites, reference, ph = terra::rast("ph_azote.tif"))
 #' }
 #' @export
 compare_station_carhab <- function(gradients, carhab, unites, reference,
-                                   methode_hydrique = "stress") {
+                                   methode_hydrique = "stress", ph = NULL) {
   assert_crs_2154(gradients)
   assert_crs_2154(carhab)
   assert_crs_2154(unites)
@@ -533,15 +541,17 @@ compare_station_carhab <- function(gradients, carhab, unites, reference,
     v$code <- as.integer(carhab_recode(carhab[[champ]], champ))
     terra::rasterize(v, terra::rast(gradients, nlyrs = 1), field = "code")
   }
+  # l'acidité se compare au pH (règle datée du 2026-12-31), jamais à la richesse `trophic`
+  acidite <- if (is.null(ph)) terra::rast(gradients, nlyrs = 1, vals = NA) else ph[["ph"]]
   pile <- c(gradients[[c("trophic", "hydric")]], code("acidite_edaphique"),
-            code("humidite_edaphique"))
-  names(pile) <- c("trophic", "hydric", "acid", "hum")
+            code("humidite_edaphique"), acidite)
+  names(pile) <- c("trophic", "hydric", "acid", "hum", "ph")
   seuils <- function(col) {
     x <- reference[[col]]
     x <- x[is.finite(x)]
     if (length(x) >= 3L) unname(stats::quantile(x, c(1, 2) / 3))
   }
-  s_t <- seuils("trophic")
+  s_p <- seuils("ph")
   s_h <- seuils("hydric")
   dominant <- function(niv) {
     if (!length(niv)) return(NA_integer_)
@@ -570,7 +580,7 @@ compare_station_carhab <- function(gradients, carhab, unites, reference,
     eau <- if (couvert(v$hum) && engorge < 0.5 && !identical(methode_hydrique, "repli_ru")) {
       dominant(v$hum[!is.na(v$hum) & v$hum <= 3])
     } else NA_integer_
-    st_t <- station(v$trophic, s_t)
+    st_t <- station(v$ph, s_p)
     st_h <- station(v$hydric, s_h)
     data.frame(rang_unite = i, n_cellules = nrow(v),
                acidite_station = noms[st_t], acidite_carhab = noms[ac], acidite = verdict(st_t, ac),

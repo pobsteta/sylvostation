@@ -17,7 +17,7 @@ de l'unité qui ont une valeur de station.
 |---|---|---|---|
 | Acidité / richesse, CarHab `acidite_edaphique` | très acide, légèrement acide | neutre | basique, hyperbasique |
 | Eau, CarHab `humidite_edaphique` | assez sec | mésique | légèrement humide |
-| Station (`trophic`, `hydric`, médiane de l'unité) | sous le 1er tercile | entre les deux | au-dessus du 2e tercile |
+| Station (`ph` pour l'acidité, `hydric`, médiane de l'unité) | sous le 1er tercile | entre les deux | au-dessus du 2e tercile |
 
 Les terciles de la station sont ceux des **placettes IFN de la région** (GRECO) telles que la chaîne les
 classe (`greco_plot_values()`, cible `placettes_greco`) : richesse = **prédiction hors sac** du modèle
@@ -41,6 +41,15 @@ livrable C20 (relevé du relecteur, sans regarder CarHab), **96,6 % des cellules
 aucune en « haut »**. L'axe de l'eau distingue donc très peu, et **un accord sur l'eau ne prouve pas
 grand-chose**. Les seuils ne sont pas changés.
 
+### Changement du 2026-12-31 (mission 425) : l'acidité se compare au pH, plus à `trophic`
+**Raison** : `trophic` est la moyenne des indices de pH et d'azote des plantes ; un sol calcaire pauvre
+en azote y tombe au milieu ou en bas, et CarHab `acidite_edaphique` ne parle que d'acidité.
+**Aveu** : le résultat de Couchey était connu au moment du changement (270 ha sur 677,5 dits pauvres
+ou très pauvres sur des sols presque tous calcaires). Couchey ne prouve donc rien sur ce point.
+Mêmes niveaux, même verdict. Station = carte `ph` (`ph_azote.tif`) ; terciles = pH **prédit hors
+sac** aux placettes IFN de la GRECO. Carte pH non livrée (seuil de `ph-azote-controle-sols.md`) :
+acidité « pas comparable ». La ligne « richesse » ci-dessus ne vaut plus pour l'acidité.
+
 ## Engorgement, à part de la réserve en eau
 Les classes « humide à nappe circulante » et « détrempé à nappe stagnante » parlent de nappe, pas de
 réserve utile : elles sont **retirées** de la comparaison de l'eau, et leur part est donnée à part
@@ -56,7 +65,7 @@ est toujours « pas comparable ».
   hydrique en repli (`repli_ru`, autre unité) pour l'eau.
 
 ## Limites
-L'axe trophique de la station est une richesse, pas la seule acidité. L'eau des placettes n'a pas la
+L'eau des placettes n'a pas la
 correction d'ensoleillement de la carte. Les seuils (moitié, terciles) sont des choix provisoires.
 
 ## CarHab absent ou hors ligne

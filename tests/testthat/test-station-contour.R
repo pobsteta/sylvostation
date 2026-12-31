@@ -121,12 +121,17 @@ synth_gradients <- function(trophic, hydric) {
   names(r) <- c("trophic", "hydric")
   r
 }
-ref <- data.frame(trophic = 1:9, hydric = -(9:1))  # terciles ~3,7 et 6,3
+synth_ph <- function(v) {
+  r <- synth_gradients(v, 0)[[1]]
+  names(r) <- "ph"
+  r
+}
+ref <- data.frame(trophic = 1:9, hydric = -(9:1), ph = 1:9)  # terciles ~3,7 et 6,3
 
 test_that("verdicts : d'accord, pas d'accord, pas comparable", {
   u <- sf::st_sf(geometry = carre(801000, 6601000))
   v <- function(acid, hum, t = 8, h = -8) compare_station_carhab(
-    synth_gradients(t, h), synth_carhab(acid, hum), u, ref)$unites
+    synth_gradients(t, h), synth_carhab(acid, hum), u, ref, ph = synth_ph(t))$unites
   a <- v("basique", "assez sec")
   expect_identical(a$acidite, "d'accord")
   expect_identical(a$eau, "d'accord")
@@ -142,7 +147,8 @@ test_that("verdicts : d'accord, pas d'accord, pas comparable", {
                                   ref, methode_hydrique = "repli_ru")
   expect_identical(repli$unites$eau, "pas comparable")
   d <- compare_station_carhab(synth_gradients(8, -8),
-                              synth_carhab("tr\u00e8s acide", "assez sec"), u, ref)
+                              synth_carhab("tr\u00e8s acide", "assez sec"), u, ref,
+                              ph = synth_ph(8))
   expect_identical(nrow(d$desaccords), 1L)
   loin <- v("basique", "assez sec", t = NA)
   expect_identical(loin$acidite, "pas comparable")
@@ -447,4 +453,16 @@ test_that("colonnes fid ou en majuscules de l'appelant : GeoPackage écrit, iden
                   info = toString(names(k)))
     }
   }
+})
+
+test_that("CarHab : l'acidité se compare au pH, plus à la richesse", {
+  u <- sf::st_sf(geometry = sf::st_sfc(carre(801000, 6601000), crs = 2154))
+  ref <- data.frame(trophic = 1:9, hydric = -(9:1), ph = 1:9)
+  g <- synth_gradients(9, -8)        # richesse haute...
+  ph <- g[[1]]; terra::values(ph) <- 1; names(ph) <- "ph"   # ... mais sol acide
+  r <- compare_station_carhab(g, synth_carhab("très acide", "assez sec"), u, ref, ph = ph)
+  expect_identical(r$unites$acidite_station, "bas")
+  expect_identical(r$unites$acidite, "d'accord")
+  sans <- compare_station_carhab(g, synth_carhab("très acide", "assez sec"), u, ref)
+  expect_identical(sans$unites$acidite, "pas comparable")
 })

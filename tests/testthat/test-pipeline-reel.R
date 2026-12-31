@@ -1011,7 +1011,16 @@ test_that("mode réel hors ligne : 0 appel réseau, reprise après interruption,
 
   # reprise : rien n'est refait ; une dalle perdue est recalculée seule
   targets::tar_make(callr_function = NULL, reporter = "silent")
-  expect_true(all(targets::tar_progress()$progress == "skipped"))
+  # seul le contrôle par la carte des sols est refait à chaque calcul (mission 425)
+  p <- targets::tar_progress()
+  expect_identical(p$name[p$progress != "skipped"], "controle_sols")
+  # pH et azote à part, bandes inchangées, contrôle dit « indisponible » hors ligne
+  expect_identical(names(terra::rast(file.path(out, "gradients.tif"))), c("trophic", "hydric", "bioclim"))
+  va <- utils::read.delim(file.path(out, "ph_azote_validation.csv"), sep = ";")
+  expect_identical(va$axe, c("ph", "azote"))
+  expect_identical(file.exists(file.path(out, "ph_azote.tif")), any(va$livre))
+  cs <- utils::read.delim(file.path(out, "controle_sols.csv"), sep = ";")
+  expect_identical(cs$statut, "indisponible")
   f <- targets::tar_read(lidar_files)
   unlink(f[startsWith(basename(f), "mnt_")])
   targets::tar_make(callr_function = NULL, reporter = "silent")

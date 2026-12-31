@@ -9,7 +9,8 @@ compare_station_carhab(
   carhab,
   unites,
   reference,
-  methode_hydrique = "stress"
+  methode_hydrique = "stress",
+  ph = NULL
 )
 }
 \arguments{
@@ -20,9 +21,12 @@ compare_station_carhab(
 \item{unites}{Polygones des unités (\code{sf}).}
 
 \item{reference}{Placettes de la région classées par la chaîne (\code{\link[=greco_plot_values]{greco_plot_values()}}) : colonnes
-\code{trophic} (prédiction hors sac) et \code{hydric}, ou \code{NULL}.}
+\code{hydric} et \code{ph} (pH prédit hors sac), ou \code{NULL}.}
 
 \item{methode_hydrique}{\code{"repli_ru"} rend l'eau non comparable.}
+
+\item{ph}{\code{SpatRaster} à bande \code{ph} (\code{ph_azote.tif}) ; \code{NULL} (carte pH non livrée) : acidité
+« pas comparable ».}
 }
 \value{
 Liste : \code{unites} (\code{sf} : les colonnes de l'appelant, \code{rang_unite}, un verdict par axe ;
@@ -35,6 +39,6 @@ calé ni corrigé sur lui.
 }
 \examples{
 \dontrun{
-compare_station_carhab(gradients, polys, unites, reference)
+compare_station_carhab(gradients, polys, unites, reference, ph = terra::rast("ph_azote.tif"))
 }
 }
