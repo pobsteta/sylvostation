@@ -625,6 +625,38 @@ if (!isTRUE(cfg$demo)) {
       if (!is.null(soils)) out <- c(out, soils)
       out
     }),
+    # --- pH et azote a part (mission 425) : memes predicteurs larges et meme methode que le
+    # trophique regional, sans le peuplement (ADR 0008). Rien ne les lit dans les bandes, les types
+    # ou la cle. Le pH SoilGrids est un predicteur : il ne peut pas servir de controle.
+    tar_target(ph_azote_modeles, sylvostation::fit_ph_azote(
+      train$trophic, vars_modele$trophic, block_size = cvs$trophic$block_size,
+      block_sensibilite = cfg$cv_block_sensibilite_m, k = cfg$litho_encoding_k,
+      ifn_precision_m = cfg$ifn_precision_m)),
+    tar_target(ph_azote_reference, sylvostation::ph_reference(ph_azote_modeles, ifn_gradients)),
+    tar_target(ph_azote_cartes, {
+      m <- sylvostation::predict_ph_azote(ph_azote_modeles, predictors, geol_dom, geol_sf, grid,
+                                          radius = cfg$ifn_precision_m)
+      lapply(m, function(r) terra::wrap(if (is.null(forest)) r else terra::mask(r, forest[["foret"]])))
+    }),
+    tar_target(ph_azote_sorties, sylvostation::write_ph_azote(
+      lapply(ph_azote_cartes, function(r) sylvostation::clip_raster(terra::unwrap(r), emprise_masque)),
+      ph_azote_modeles$validation,
+      file.path(cfg$out_dir, cfg$ser_code)), format = "file"),
+    # controle par la carte des sols (mission 425) : refait a chaque calcul ; rien n'est cale dessus
+    tar_target(controle_sols, {
+      couches <- gradient_sortie[["hydric"]]
+      names(couches) <- "eau"
+      f_ph <- grep("ph_azote[.]tif$", ph_azote_sorties, value = TRUE)
+      if (length(f_ph)) couches <- c(couches, terra::rast(f_ph))
+      ru <- sylvostation::clip_raster(if (is.null(ru_map)) hydric_grid$r[["ru_maille"]] else
+        ru_map, emprise_masque)
+      ru <- terra::resample(ru, couches[[1]], method = "bilinear")
+      if (!is.null(forest)) ru <- terra::mask(ru, couches[["eau"]])
+      names(ru) <- "ru_mm"
+      sylvostation::write_soil_control(c(couches, ru), sf::st_bbox(emprise),
+                                       file.path(cfg$out_dir, cfg$ser_code), offline = hors_ligne,
+                                       actif = isTRUE(cfg$controle_sols))
+    }, format = "file", cue = targets::tar_cue(mode = "always")),
     tar_target(anchors, if (hors_ligne) NULL else {
       occ <- sylvostation::get_gbif(emprise, method = if (cfg$gbif_method == "download" && gbif_ok())
         "download" else "search", path = file.path(cache, "gbif"))
@@ -1259,6 +1291,7 @@ if (requireNamespace("quarto", quietly = TRUE) && !is.null(quarto::quarto_path()
     tar_target(rapport_modele_fichiers, fichiers_modele_rapport(), format = "file"),
     tar_target(rapport, {
       outputs  # dependance : les fichiers doivent exister
+      if (!isTRUE(cfg$demo)) c(controle_sols, ph_azote_sorties)  # lus par le rapport
       rapport_modele_fichiers  # dependance : le modele et le script de rendu
       rendu <- new.env()
       sys.source(system.file("rapport", "rendre_rapport.R", package = "sylvostation"), rendu)

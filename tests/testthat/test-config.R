@@ -99,6 +99,7 @@ test_that("cles de la calibration GRECO (mission 035) : defauts et controles", {
   expect_equal(cfg$litho_min_cover, 0.5)
   expect_equal(cfg$litho_encoding_k, 10)
   expect_true(cfg$soilgrids_ph)
+  expect_false(cfg$controle_sols)   # licence de la couche non trouvée (mission 425)
   expect_null(cfg$cv_block_m)                      # portee estimee par defaut
   expect_equal(cfg$cv_block_sensibilite_m, 8358)
   expect_equal(cfg$cv_min_blocs_par_pli, 4)
@@ -108,6 +109,8 @@ test_that("cles de la calibration GRECO (mission 035) : defauts et controles", {
   expect_error(read_config(ecrire_config(list(cv_block_sensibilite_m = "a"))), "cv_block_sensibilite_m")
   expect_false(read_config(ecrire_config(list(soilgrids_ph = FALSE)))$soilgrids_ph)
   expect_error(read_config(ecrire_config(list(soilgrids_ph = "oui"))), "soilgrids_ph")
+  expect_true(read_config(ecrire_config(list(controle_sols = TRUE)))$controle_sols)
+  expect_error(read_config(ecrire_config(list(controle_sols = "oui"))), "controle_sols")
   expect_equal(read_config(ecrire_config(list(litho_min_cover = 0.8)))$litho_min_cover, 0.8)
   expect_error(read_config(ecrire_config(list(litho_min_cover = 1.5))), "litho_min_cover")
   expect_error(read_config(ecrire_config(list(litho_encoding_k = -1))), "litho_encoding_k")

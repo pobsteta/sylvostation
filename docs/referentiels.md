@@ -2778,3 +2778,30 @@ qu'en 039), pas un thermomètre : aucun gain de justesse sous couvert ou à 20 m
 recoupe avec `ser_l93.zip`, `commune_extent()` applique le tampon (`commune.buffer_m`, 1 000 m par
 défaut, **provisoire**). Avec `emprise: commune`, `ser_code` du fichier de configuration n'est pas lu :
 la SER déduite le remplace partout (dossier de sortie, GRECO du modèle régional).
+
+## Carte des sols dominants d'INRAE (mission 425, vérifié le 2026-12-31)
+
+- WFS `https://data.geopf.fr/wfs/ows`, couche `INRAE_CARTE-SOLS:sols_dominants_france_metropolitaine`
+  (EPSG:2154 ; `nom_ucs`, `nom_sol_dominant`, `pourcent_sol_dominant`), 1/250 000 : « Les sols
+  dominants de France métropolitaine – Carte harmonisée » (GIS Sol, fiche Géoplateforme
+  `osfd95caa37-436b-431c-9391-643164f010bb`). Réponses lues par pages (`COUNT`, `STARTINDEX`).
+- **Licence : non trouvée.** Rien n'est supposé : le contrôle est **éteint par défaut**
+  (`controle_sols: false`) et n'entre donc pas dans l'usage commercial par défaut.
+- Cherché, sans licence de ces données :
+  - fiche `osfd95caa37-…` (`https://data.geopf.fr/geonetwork`) : aucun champ de licence ni de contrainte ;
+  - `GetCapabilities` du WFS : « Conditions Générales d'Utilisation disponibles ici :
+    https://cartes.gouv.fr/cgu » ;
+  - `https://cartes.gouv.fr/cgu` renvoie aux métadonnées, sans donner de licence : « Les données
+    contenues dans les API sont soumises à la licence choisie et renseignée par le Fournisseur de
+    données, accessible depuis les métadonnées de données de l'API. » ;
+  - `https://www.inrae.fr/actualites/nouvelle-carte-sols-france-accessible-tous` et les fiches
+    `http://gissol.fr/gissol/fiches_geoportail/fiches_descriptives_ger.pdf` : pas de mention ;
+  - `https://www.gissol.fr/mentions-legales` (conditions « d'utilisation de ce site », pas dites
+    applicables au flux) : « Les informations diffusées sur les serveurs INRAE sont la propriété de
+    INRAE. Toute copie totale ou partielle ne peut se faire sans l'accord de l'Institut. » ;
+  - data.gouv.fr (recherche « sols dominants » : aucun jeu) et DataCite (titre « sols dominants ») ;
+  - **non consultés** : Recherche Data Gouv (maintenance, HTTP 503) et le GeoPackage de
+    `downloads.gissol.fr` (injoignable).
+- Pour trancher : écrire à INRAE Info&Sols (`info&sols@inrae.fr`).
+- La « Licence Ouverte » et la dépublication notées d'abord ici venaient de la fiche de **l'ancienne**
+  couche (`INRA.CARTE.SOLS:geoportail_vf`) : elles ne valent pas pour celle-ci.

@@ -14,7 +14,7 @@ test_that("read_type_vocabulary : table complète (n = 2 à 6) et mots changeabl
   for (g in c("trophic", "hydric", "bioclim", "bioclim_sec")) {
     for (n in 2:6) expect_equal(sort(v$rang[v$gradient == g & v$n == n]), 1:n)
   }
-  expect_equal(unique(v$nom[v$gradient == "trophic"]), "Richesse du sol")
+  expect_equal(unique(v$nom[v$gradient == "trophic"]), "Richesse du sol (pH et azote r\u00e9unis, pas l'acidit\u00e9)")
   # un autre fichier change les mots sans toucher au code
   f <- tempfile(fileext = ".csv")
   w <- v
@@ -51,7 +51,7 @@ test_that("type_labels : mot, rang k/n, moyenne de classe (Istress = -hydric), m
   expect_equal(l$libelle_court, c("T1-H1-B2 \u00b7 tr\u00e8s pauvre (1/4) \u00b7 faible (1/3) \u00b7 chaud et sec (2/2)",
                                   "T2-H2-B1 \u00b7 pauvre (2/4) \u00b7 moyenne (2/3) \u00b7 frais et humide (1/2)",
                                   "T4-H3-B1 \u00b7 riche (4/4) \u00b7 bonne (3/3) \u00b7 frais et humide (1/2)"))
-  expect_match(l$libelle_long[1], "Richesse du sol : tr\u00e8s pauvre (1/4, indice moyen 3)", fixed = TRUE)
+  expect_match(l$libelle_long[1], "Richesse du sol (pH et azote r\u00e9unis, pas l'acidit\u00e9) : tr\u00e8s pauvre (1/4, indice moyen 3)", fixed = TRUE)
   expect_match(l$libelle_long[1], "Alimentation en eau : faible (1/3, Istress moyen 35)", fixed = TRUE)
   expect_match(l$libelle_long[1], "Climat : chaud et sec (2/2, score moyen 1)", fixed = TRUE)
   expect_match(l$libelle_long[3], "Alimentation en eau : bonne (3/3, Istress moyen 10)", fixed = TRUE)
