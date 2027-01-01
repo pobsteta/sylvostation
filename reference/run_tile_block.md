@@ -68,6 +68,6 @@ f <- system.file("extdata", "LHD_FXX_1015_6794_extrait.laz", package = "sylvosta
 if (nzchar(f) && requireNamespace("lasR", quietly = TRUE)) {
   run_tile_block(tile_blocks(local_tiles(f))[[1]], tempfile("lidar"), buffer = 0)
 }
-#> [1] "/tmp/RtmpFhIsre/lidar25807ad326bb/mnt_1015-6794.tif"
-#> [2] "/tmp/RtmpFhIsre/lidar25807ad326bb/mhc_1015-6794.tif"
+#> [1] "/tmp/RtmpUk1j5u/lidar263a66b75927/mnt_1015-6794.tif"
+#> [2] "/tmp/RtmpUk1j5u/lidar263a66b75927/mhc_1015-6794.tif"
 ```

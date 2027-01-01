@@ -63,10 +63,10 @@ classe retenue quand deux classes ont la même probabilité maximale ;
 `"ponctuelle"` avec `etp_carte: penman` est le seul couple qui redonne
 la carte d'avant la mission 056), la calibration sur la GRECO (mission
 035, provisoires) : `litho_min_cover` (0,5), `litho_encoding_k` (10),
-`soilgrids_ph` (`TRUE`), `controle_sols` (`FALSE` : contrôle par la
-carte des sols d'INRAE, licence de la couche non trouvée), `cv_block_m`
-(`NULL` : portée estimée de la réponse) `cv_block_sensibilite_m` (8 358
-m) et `cv_min_blocs_par_pli` (4), les choix de la mission 039 :
+`soilgrids_ph` (`TRUE`), `controle_sols` (`TRUE` : contrôle par la carte
+des sols d'INRAE, `FALSE` l'éteint), `cv_block_m` (`NULL` : portée
+estimée de la réponse) `cv_block_sensibilite_m` (8 358 m) et
+`cv_min_blocs_par_pli` (4), les choix de la mission 039 :
 `climat_temperature` (`"corrigee"` ou `"bilineaire"`),
 `trophique_climat` (`"sans"` par défaut, décision de Pascal du
 2026-11-20 ; options `"actuel"` et `"corrige"`), `ru_carte` (`"apprise"`

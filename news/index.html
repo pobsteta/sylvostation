@@ -40,6 +40,13 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="sylvostation-20261289000">sylvostation 2026.12.8.9000<a class="anchor" aria-label="anchor" href="#sylvostation-20261289000"></a></h2>
 <div class="section level3">
+<h3 id="mission--le-contrôle-par-la-carte-des-sols-allumé-par-défaut-2026-12-8-9000">Mission 433 : le contrôle par la carte des sols allumé par défaut<a class="anchor" aria-label="anchor" href="#mission--le-contr%C3%B4le-par-la-carte-des-sols-allum%C3%A9-par-d%C3%A9faut-2026-12-8-9000"></a></h3>
+<ul><li>
+<code>controle_sols</code> vaut <code>TRUE</code> par défaut (remplace le défaut de la mission 425) : la carte (INRAE, GIS Sol) est utilisée par décision du responsable du projet (2027-01-01) ; la fiche du producteur n’indique pas de licence. <code>controle_sols: false</code> reste respecté.</li>
+<li>Attente du serveur des sols bornée à une minute au total ; la station est rendue dans tous les cas.</li>
+<li>Aucune autre sortie ne change.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="mission--lacidité-à-part-de-lazote-et-un-contrôle-par-la-carte-des-sols-2026-12-8-9000">Mission 425 : l’acidité à part de l’azote, et un contrôle par la carte des sols<a class="anchor" aria-label="anchor" href="#mission--lacidit%C3%A9-%C3%A0-part-de-lazote-et-un-contr%C3%B4le-par-la-carte-des-sols-2026-12-8-9000"></a></h3>
 <ul><li>
 <code>ph_azote.tif</code> (pH et azote prédits à part, axes livrés seulement) et <code>ph_azote_validation.csv</code>.</li>

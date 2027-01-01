@@ -21,7 +21,7 @@ station_from_contour(
   progression = function(etape, detail) message(etape, " : ", detail),
   sources = NULL,
   runner = run_station,
-  controle_sols = FALSE
+  controle_sols = TRUE
 )
 ```
 
@@ -66,9 +66,9 @@ station_from_contour(
 
 - controle_sols:
 
-  Allume le contrôle par la carte des sols d'INRAE
-  ([`write_soil_control()`](https://pobsteta.github.io/sylvostation/reference/write_soil_control.md))
-  ; éteint par défaut : licence de la couche non trouvée.
+  Contrôle par la carte des sols d'INRAE
+  ([`write_soil_control()`](https://pobsteta.github.io/sylvostation/reference/write_soil_control.md)),
+  allumé par défaut ; `FALSE` l'éteint.
 
 ## Value
 

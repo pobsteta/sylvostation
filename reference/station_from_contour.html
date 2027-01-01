@@ -65,7 +65,7 @@ les étapes finies. L'avancement détaillé se lit avec
 <span>  progression <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">etape</span>, <span class="va">detail</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="va">etape</span>, <span class="st">" : "</span>, <span class="va">detail</span><span class="op">)</span>,</span>
 <span>  sources <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  runner <span class="op">=</span> <span class="va">run_station</span>,</span>
-<span>  controle_sols <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  controle_sols <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -108,8 +108,8 @@ contour.</p></dd>
 
 
 <dt id="arg-controle-sols">controle_sols<a class="anchor" aria-label="anchor" href="#arg-controle-sols"></a></dt>
-<dd><p>Allume le contrôle par la carte des sols d'INRAE (<code><a href="write_soil_control.html">write_soil_control()</a></code>) ;
-éteint par défaut : licence de la couche non trouvée.</p></dd>
+<dd><p>Contrôle par la carte des sols d'INRAE (<code><a href="write_soil_control.html">write_soil_control()</a></code>), allumé
+par défaut ; <code>FALSE</code> l'éteint.</p></dd>
 
 </dl></div>
     <div class="section level2">
