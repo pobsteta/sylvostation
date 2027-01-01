@@ -2,8 +2,9 @@
 
 Partout ici, **« pH » est un indice de pH donné par les plantes, pas un pH mesuré** : la moyenne des
 valeurs indicatrices des espèces (colonne `ph`, sans unité). « azote » est un indice de même nature.
-Le contrôle par la carte des sols est **éteint par défaut** : licence de la couche non trouvée
-(`referentiels.md`).
+Le contrôle par la carte des sols est **allumé par défaut** : la carte (INRAE, GIS Sol) est
+utilisée par décision du responsable du projet (2027-01-01) ; la fiche du producteur n'indique pas de
+licence (`referentiels.md`). `controle_sols: false` l'éteint.
 
 Écrit le 2026-12-31 (mission 425), **avant le calcul du pH, de l'azote et du contrôle** sur toute
 forêt. Ce qui était déjà connu : sur Couchey, 270 ha sur 677,5 dits « pauvre » ou « très pauvre »

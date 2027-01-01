@@ -467,12 +467,12 @@ test_that("CarHab : l'acidité se compare au pH, plus à la richesse", {
   expect_identical(sans$unites$acidite, "pas comparable")
 })
 
-test_that("le contrôle des sols n'est allumé que sur demande explicite", {
+test_that("le contrôle des sols est allumé par défaut et s'éteint sur demande", {
   lu <- function(...) {
     tmp <- withr::local_tempdir()
     lancer(tmp, calcul_simule(), ...)
     yaml::read_yaml(file.path(tmp, "d", "config-station.yml"))$controle_sols
   }
-  expect_false(lu())
-  expect_true(lu(controle_sols = TRUE))
+  expect_true(lu())
+  expect_false(lu(controle_sols = FALSE))
 })

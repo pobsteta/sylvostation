@@ -134,9 +134,10 @@ essence_min_placettes: 15
 essence_alerte_ecart: 0.5
 essence_alerte_ratio: 0.5
 essence_alerte_pente: 0.2
-# Contrôle par la carte des sols d'INRAE (mission 425). Éteint : aucune licence trouvée pour la couche
-# (docs/referentiels.md). true = l'allumer, sous la responsabilité de qui l'allume.
-controle_sols: false
+# Contrôle par la carte des sols d'INRAE et du GIS Sol (missions 425 et 433). Allumé : utilisée par
+# décision du responsable du projet (2027-01-01) ; la fiche du producteur n'indique pas de licence
+# (docs/referentiels.md). false = l'éteindre : rien n'est téléchargé.
+controle_sols: true
 # Option BD Forêt v2 : moyennes du trophique de la carte par classe de peuplement pur (intérieur des
 # polygones). Désactivée par défaut : licence contradictoire (docs/referentiels.md, § 33.5 bis et
 # § 36) ; rien n'est publié hors moyennes par classe. bdforet_tampon_m : valeur provisoire, sans source.

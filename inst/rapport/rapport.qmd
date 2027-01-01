@@ -301,7 +301,7 @@ if (!is.null(cs)) {
     etat <- c(desactive = "non fait", incomplet = "incomplet", indisponible = "indisponible")
     cat("Contrôle par la carte des sols", etat[[cs$statut[1]]], ":", cs$message[1], "\n\n")
   } else {
-    cat("Carte des sols INRAE au 1/250 000 (licence de la couche non trouvée ; contrôle allumé par la configuration). `ph` : indice de pH donné par les plantes, pas un pH mesuré. Rien n'est calé dessus : des écarts à aller voir. `signale` : le sol n'est dominant qu'à moins de la moitié d'au moins une de ses unités.\n\n")
+    cat("Carte des sols au 1/250 000 (source : INRAE, GIS Sol), utilisée par décision du responsable du projet (2027-01-01) ; la fiche du producteur n'indique pas de licence. Cherché sans trouver de licence de ces données : fiche Géoplateforme de la couche, GetCapabilities du WFS, CGU de cartes.gouv.fr, actualité INRAE, fiches et mentions légales du GIS Sol, data.gouv.fr, DataCite ; non consultés : Recherche Data Gouv, GeoPackage de downloads.gissol.fr. `ph` : indice de pH donné par les plantes, pas un pH mesuré. Rien n'est calé dessus : des écarts à aller voir. `signale` : le sol n'est dominant qu'à moins de la moitié d'au moins une de ses unités.\n\n")
     print(knitr::kable(cs[, setdiff(names(cs), "statut")], digits = 2))
     u <- lire("controle_sols_unites")
     if (!is.null(u)) {

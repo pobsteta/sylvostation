@@ -4,13 +4,13 @@
 \alias{prepare_station_dir}
 \title{Préparer le dossier de travail d'une forêt}
 \usage{
-prepare_station_dir(plan, controle_sols = FALSE)
+prepare_station_dir(plan, controle_sols = TRUE)
 }
 \arguments{
 \item{plan}{Résultat \code{"ok"} de \code{\link[=plan_station]{plan_station()}}.}
 
-\item{controle_sols}{Allume le contrôle par la carte des sols d'INRAE (\code{\link[=write_soil_control]{write_soil_control()}}) ;
-éteint par défaut : licence de la couche non trouvée.}
+\item{controle_sols}{Contrôle par la carte des sols d'INRAE (\code{\link[=write_soil_control]{write_soil_control()}}), allumé
+par défaut ; \code{FALSE} l'éteint.}
 }
 \value{
 Le chemin de \code{config-station.yml}.
