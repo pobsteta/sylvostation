@@ -1,5 +1,13 @@
 # sylvostation 2026.12.8.9000
 
+## Mission 433 : le contrôle par la carte des sols allumé par défaut
+
+- `controle_sols` vaut `TRUE` par défaut (remplace le défaut de la mission 425) : la carte (INRAE,
+  GIS Sol) est utilisée par décision du responsable du projet (2027-01-01) ; la fiche du producteur
+  n'indique pas de licence. `controle_sols: false` reste respecté.
+- Attente du serveur des sols bornée à une minute au total ; la station est rendue dans tous les cas.
+- Aucune autre sortie ne change.
+
 ## Mission 425 : l'acidité à part de l'azote, et un contrôle par la carte des sols
 
 - `ph_azote.tif` (pH et azote prédits à part, axes livrés seulement) et `ph_azote_validation.csv`.

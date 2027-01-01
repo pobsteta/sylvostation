@@ -252,15 +252,15 @@ plan_station <- function(contour, dossier, cache, sources = NULL) {
 #' changent, pour que la reprise ne refasse pas ce qui est fini.
 #'
 #' @param plan Résultat `"ok"` de [plan_station()].
-#' @param controle_sols Allume le contrôle par la carte des sols d'INRAE ([write_soil_control()]) ;
-#'   éteint par défaut : licence de la couche non trouvée.
+#' @param controle_sols Contrôle par la carte des sols d'INRAE ([write_soil_control()]), allumé
+#'   par défaut ; `FALSE` l'éteint.
 #' @return Le chemin de `config-station.yml`.
 #' @examples
 #' \dontrun{
 #' prepare_station_dir(plan_station("foret.gpkg", "travail", "cache"))
 #' }
 #' @export
-prepare_station_dir <- function(plan, controle_sols = FALSE) {
+prepare_station_dir <- function(plan, controle_sols = TRUE) {
   if (!identical(plan$statut, "ok")) stop("`plan` doit \u00eatre un plan \u00ab ok \u00bb.", call. = FALSE)
   d <- plan$dossier
   occupe <- .dossier_occupe(d)
@@ -436,7 +436,7 @@ reuse_station_files <- function(fichiers, dalles, cache, resolution_m = 1) {
 #' @export
 station_from_contour <- function(contour, dossier, cache, unites = NULL, fichiers = NULL,
                                  progression = function(etape, detail) message(etape, " : ", detail),
-                                 sources = NULL, runner = run_station, controle_sols = FALSE) {
+                                 sources = NULL, runner = run_station, controle_sols = TRUE) {
   src <- utils::modifyList(.sources_defaut(), as.list(sources))
   progression("plan", "sylvo\u00e9cor\u00e9gion, for\u00eat, dalles")
   p <- plan_station(contour, dossier, cache, sources)

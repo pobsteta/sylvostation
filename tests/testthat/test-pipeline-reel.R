@@ -1020,7 +1020,7 @@ test_that("mode réel hors ligne : 0 appel réseau, reprise après interruption,
   expect_identical(va$axe, c("ph", "azote"))
   expect_identical(file.exists(file.path(out, "ph_azote.tif")), any(va$livre))
   cs <- utils::read.delim(file.path(out, "controle_sols.csv"), sep = ";")
-  expect_identical(cs$statut, "desactive")
+  expect_identical(cs$statut, "indisponible")   # allumé par défaut (433), hors ligne
   # les bandes de départ gardent leurs VALEURS : chacune est celle de sa source d'avant la 425
   g <- terra::rast(file.path(out, "gradients.tif"))
   masque <- targets::tar_read(forest)

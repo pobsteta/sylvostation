@@ -2785,8 +2785,9 @@ la SER déduite le remplace partout (dossier de sortie, GRECO du modèle région
   (EPSG:2154 ; `nom_ucs`, `nom_sol_dominant`, `pourcent_sol_dominant`), 1/250 000 : « Les sols
   dominants de France métropolitaine – Carte harmonisée » (GIS Sol, fiche Géoplateforme
   `osfd95caa37-436b-431c-9391-643164f010bb`). Réponses lues par pages (`COUNT`, `STARTINDEX`).
-- **Licence : non trouvée.** Rien n'est supposé : le contrôle est **éteint par défaut**
-  (`controle_sols: false`) et n'entre donc pas dans l'usage commercial par défaut.
+- **Licence : non trouvée.** La carte est utilisée par décision du responsable du projet
+  (2027-01-01) ; la fiche du producteur n'indique pas de licence. Le contrôle est **allumé par
+  défaut** (`controle_sols: false` l'éteint). Attribution dans le rapport : INRAE, GIS Sol.
 - Cherché, sans licence de ces données :
   - fiche `osfd95caa37-…` (`https://data.geopf.fr/geonetwork`) : aucun champ de licence ni de contrainte ;
   - `GetCapabilities` du WFS : « Conditions Générales d'Utilisation disponibles ici :

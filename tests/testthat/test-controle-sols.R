@@ -61,21 +61,37 @@ test_that("un flux bon écrit les deux tableaux ; l'URL demande la bonne couche 
   expect_match(vu, "EPSG::2154|EPSG:2154")
 })
 
-test_that("éteint par défaut : rien n'est téléchargé, la raison est dite", {
+test_that("allumé par défaut ; éteint, rien n'est téléchargé et la raison est dite", {
   d <- withr::local_tempdir()
   appels <- 0L
   espion <- function(url, destfile, ...) {
     appels <<- appels + 1L
     sf::st_write(synth_sols(), destfile, driver = "GeoJSON", quiet = TRUE)
   }
-  f <- write_soil_control(synth_couches(), sf::st_bbox(synth_sols()), d, downloader = espion)
+  f <- write_soil_control(synth_couches(), sf::st_bbox(synth_sols()), d, downloader = espion,
+                          actif = FALSE)
   t <- utils::read.delim(f, sep = ";")
   expect_identical(appels, 0L)
   expect_identical(t$statut, "desactive")
-  expect_match(t$message, "licence")
-  expect_match(t$message, "controle_sols: true", fixed = TRUE)
-  write_soil_control(synth_couches(), sf::st_bbox(synth_sols()), d, downloader = espion, actif = TRUE)
+  expect_match(t$message, "controle_sols: false", fixed = TRUE)
+  write_soil_control(synth_couches(), sf::st_bbox(synth_sols()), d, downloader = espion)
   expect_identical(appels, 1L)
+})
+
+test_that("serveur muet : l'attente est bornée, le statut le dit, le réglage de R est rendu", {
+  port <- 47433L
+  muet <- serverSocket(port)   # la connexion s'ouvre, personne ne répond ; aucun réseau
+  withr::defer(close(muet))
+  withr::local_options(timeout = 3600)
+  dl <- function(url, destfile, ...) {
+    utils::download.file(paste0("http://127.0.0.1:", port, "/"), destfile, ...)
+  }
+  duree <- system.time(
+    e <- suppressWarnings(tryCatch(fetch_soil_map(sf::st_bbox(synth_sols()), dl, attente = 2),
+                                   error = function(e) e)))[["elapsed"]]
+  expect_s3_class(e, "error")
+  expect_lt(duree, 15)
+  expect_identical(getOption("timeout"), 3600)
 })
 
 # pages GeoServer : une ligne de `synth_sols()` par page, avec numberMatched

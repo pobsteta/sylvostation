@@ -1,11 +1,11 @@
 # Contrôle par la carte des sols d'INRAE (mission 425), au 1/250 000, à chaque calcul. Rien n'est
-# calé dessus : des écarts à aller voir. Licence : docs/referentiels.md.
+# calé dessus : des écarts à aller voir. Droits : docs/referentiels.md.
 
 .COUCHE_SOLS <- "INRAE_CARTE-SOLS:sols_dominants_france_metropolitaine"
 .PAGE_SOLS <- 5000L
 .RAISON_SOLS_ETEINT <- paste(
-  "contr\u00f4le \u00e9teint par d\u00e9faut : aucune licence trouv\u00e9e pour la couche des sols d'INRAE",
-  "(docs/referentiels.md) ; l'allumer avec `controle_sols: true` dans la configuration.")
+  "contr\u00f4le \u00e9teint par la configuration (`controle_sols: false`) : rien n'est",
+  "t\u00e9l\u00e9charg\u00e9.")
 
 soil_map_url <- function(bbox, start = 0L) {
   paste0("https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature",
@@ -44,14 +44,24 @@ soil_map_url <- function(bbox, start = 0L) {
 
 # Polygones des sols sur l'emprise, lus par pages (le serveur plafonne à 5 000 objets). Erreur claire
 # si le flux est en panne, vide ou rend une page web ; « incomplet » si la suite ne se lit pas.
-fetch_soil_map <- function(bbox, downloader = utils::download.file) {
-  p <- .page_sols(bbox, 0L, downloader)
+# `attente` (s) borne l'ensemble des pages : chaque page n'a que le temps restant.
+fetch_soil_map <- function(bbox, downloader = utils::download.file, attente = 60) {
+  old <- options(timeout = getOption("timeout"))
+  on.exit(options(old), add = TRUE)
+  fin <- Sys.time() + attente
+  page <- function(start) {
+    reste <- as.numeric(difftime(fin, Sys.time(), units = "secs"))
+    if (reste <= 0) stop("le serveur des sols n'a pas r\u00e9pondu \u00e0 temps.", call. = FALSE)
+    options(timeout = max(1, ceiling(reste)))
+    .page_sols(bbox, start, downloader)
+  }
+  p <- page(0L)
   if (!nrow(p$x)) stop("aucun sol dans l'emprise.", call. = FALSE)
   total <- p$total
   x <- p$x
   dernier <- nrow(x)
   while (if (is.na(total)) dernier >= .PAGE_SOLS else nrow(x) < total) {
-    p <- tryCatch(.page_sols(bbox, nrow(x), downloader),
+    p <- tryCatch(page(nrow(x)),
                   error = function(e) .incomplet(conditionMessage(e)))
     dernier <- nrow(p$x)
     if (!dernier) {
@@ -114,8 +124,9 @@ soil_control <- function(couches, sols) {
 
 #' Contrôle par la carte des sols d'INRAE
 #'
-#' Écrit controle_sols.csv (et controle_sols_unites.csv). **Éteint par défaut** : aucune licence n'a
-#' été trouvée pour la couche (`docs/referentiels.md`). Ne lève jamais d'erreur sur le flux : la
+#' Écrit controle_sols.csv (et controle_sols_unites.csv). **Allumé par défaut** : la carte (INRAE,
+#' GIS Sol) est utilisée par décision du responsable du projet (2027-01-01) ; la fiche du producteur
+#' n'indique pas de licence (`docs/referentiels.md`). Attente du serveur : une minute au total. Ne lève jamais d'erreur sur le flux : la
 #' station est rendue, et le statut dit « desactive », « indisponible » ou « incomplet » avec la
 #' raison. Colonnes par sol : `surface_ha`, `part_foret`, `ph` (indice de pH donné par les plantes,
 #' pas un pH mesuré, sans unité), `azote` (indice des plantes, sans unité), `eau` (`hydric`),
@@ -132,7 +143,7 @@ soil_control <- function(couches, sols) {
 #' @keywords internal
 #' @export
 write_soil_control <- function(couches, bbox, dossier, offline = FALSE,
-                               downloader = utils::download.file, actif = FALSE) {
+                               downloader = utils::download.file, actif = TRUE) {
   dir.create(dossier, recursive = TRUE, showWarnings = FALSE)
   f <- file.path(dossier, c("controle_sols.csv", "controle_sols_unites.csv"))
   unlink(f)

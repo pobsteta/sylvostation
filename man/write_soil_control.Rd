@@ -10,7 +10,7 @@ write_soil_control(
   dossier,
   offline = FALSE,
   downloader = utils::download.file,
-  actif = FALSE
+  actif = TRUE
 )
 }
 \arguments{
@@ -31,8 +31,9 @@ write_soil_control(
 Chemins écrits.
 }
 \description{
-Écrit controle_sols.csv (et controle_sols_unites.csv). \strong{Éteint par défaut} : aucune licence n'a
-été trouvée pour la couche (\code{docs/referentiels.md}). Ne lève jamais d'erreur sur le flux : la
+Écrit controle_sols.csv (et controle_sols_unites.csv). \strong{Allumé par défaut} : la carte (INRAE,
+GIS Sol) est utilisée par décision du responsable du projet (2027-01-01) ; la fiche du producteur
+n'indique pas de licence (\code{docs/referentiels.md}). Attente du serveur : une minute au total. Ne lève jamais d'erreur sur le flux : la
 station est rendue, et le statut dit « desactive », « indisponible » ou « incomplet » avec la
 raison. Colonnes par sol : \code{surface_ha}, \code{part_foret}, \code{ph} (indice de pH donné par les plantes,
 pas un pH mesuré, sans unité), \code{azote} (indice des plantes, sans unité), \code{eau} (\code{hydric}),
